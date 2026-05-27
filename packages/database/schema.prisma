@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ENUMS ───────────────────────────────────────────────────────────────────
+
+enum Rol {
+  ADMIN
+  GERENTE
+  TECNICO
+}
+
+enum EstadoOT {
+  PENDIENTE
+  EN_PROCESO
+  COMPLETADA
+  CANCELADA
+}
+
+enum Prioridad {
+  BAJA
+  MEDIA
+  ALTA
+  URGENTE
+}
+
+enum Plataforma {
+  FACEBOOK
+  INSTAGRAM
+  AMBOS
+}
+
+enum EstadoContenido {
+  BORRADOR
+  APROBADO
+  PUBLICADO
+  RECHAZADO
+}
+
+// ─── MODELOS ─────────────────────────────────────────────────────────────────
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  nombre    String
+  apellido  String
+  telefono  String?
+  rol       Rol      @default(TECNICO)
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ordenes   OrdenTrabajo[] @relation("TecnicoOrdenes")
+
+  @@map("users")
+}
+
+model Cliente {
+  id        String   @id @default(cuid())
+  nombre    String
+  empresa   String?
+  telefono  String
+  email     String?
+  direccion String?
+  ruc       String?
+  notas     String?
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ordenes      OrdenTrabajo[]
+  cotizaciones Cotizacion[]
+
+  @@map("clientes")
+}
+
+model OrdenTrabajo {
+  id            String    @id @default(cuid())
+  numero        String    @unique // OT-2025-001
+  descripcion   String
+  estado        EstadoOT  @default(PENDIENTE)
+  prioridad     Prioridad @default(MEDIA)
+  clienteId     String
+  tecnicoId     String
+  fechaInicio   DateTime
+  fechaFin      DateTime?
+  observaciones String?
+  totalCosto    Decimal?  @db.Decimal(10, 2)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  cliente    Cliente              @relation(fields: [clienteId], references: [id])
+  tecnico    User                 @relation("TecnicoOrdenes", fields: [tecnicoId], references: [id])
+  imagenes   Imagen[]
+  contenidos ContenidoMarketing[]
+
+  @@map("ordenes_trabajo")
+}
+
+model Imagen {
+  id        String   @id @default(cuid())
+  url       String   // Cloudinary URL
+  publicId  String   // Cloudinary public_id
+  nombre    String?
+  ordenId   String
+  createdAt DateTime @default(now())
+
+  orden OrdenTrabajo @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+
+  @@map("imagenes")
+}
+
+model ContenidoMarketing {
+  id          String          @id @default(cuid())
+  titulo      String
+  texto       String          // Caption generado por Gemini
+  hashtags    String[]
+  imagenUrl   String?
+  plataforma  Plataforma
+  estado      EstadoContenido @default(BORRADOR)
+  publicadoAt DateTime?
+  postId      String?         // ID retornado por Meta Graph API
+  postUrl     String?         // URL del post publicado
+  ordenId     String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  orden OrdenTrabajo? @relation(fields: [ordenId], references: [id])
+
+  @@map("contenido_marketing")
+}
+
+model Cotizacion {
+  id          String   @id @default(cuid())
+  numero      String   @unique // COT-2025-001
+  clienteId   String
+  descripcion String
+  items       Json     // Array de { concepto, cantidad, precio }
+  subtotal    Decimal  @db.Decimal(10, 2)
+  igv         Decimal  @db.Decimal(10, 2)
+  total       Decimal  @db.Decimal(10, 2)
+  estado      String   @default("PENDIENTE") // PENDIENTE, ACEPTADA, RECHAZADA
+  validaHasta DateTime
+  notas       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cliente Cliente @relation(fields: [clienteId], references: [id])
+
+  @@map("cotizaciones")
+}
