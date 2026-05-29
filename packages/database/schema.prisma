@@ -15,6 +15,20 @@ enum Rol {
   TECNICO
 }
 
+enum TipoCliente {
+  EMPRESA
+  PERSONA_NATURAL
+}
+
+enum EstadoCotizacion {
+  BORRADOR
+  ENVIADA
+  APROBADA
+  RECHAZADA
+  VENCIDA
+  CONVERTIDA_OT
+}
+
 enum EstadoOT {
   PENDIENTE
   EN_PROCESO
@@ -27,6 +41,13 @@ enum Prioridad {
   MEDIA
   ALTA
   URGENTE
+}
+
+enum TipoImagen {
+  ANTES
+  DURANTE
+  DESPUES
+  EVIDENCIA_GENERAL
 }
 
 enum Plataforma {
@@ -44,10 +65,11 @@ enum EstadoContenido {
 
 // ─── MODELOS ─────────────────────────────────────────────────────────────────
 
+/// Usuarios internos del sistema (Admin, Gerente, Técnico)
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
-  password  String
+  password  String   // bcrypt hash
   nombre    String
   apellido  String
   telefono  String?
@@ -56,46 +78,117 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  ordenes   OrdenTrabajo[] @relation("TecnicoOrdenes")
+  ordenesComoTecnico OrdenTrabajo[] @relation("TecnicoOrdenes")
 
   @@map("users")
 }
 
+/// Clientes de Hidrofluid (empresas o personas naturales)
 model Cliente {
-  id        String   @id @default(cuid())
-  nombre    String
-  empresa   String?
-  telefono  String
-  email     String?
-  direccion String?
-  ruc       String?
-  notas     String?
-  activo    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id               String      @id @default(cuid())
+  tipoCliente      TipoCliente
+  /// Nombre de la empresa o nombre completo de la persona
+  nombre           String
+  /// Solo para EMPRESA
+  razonSocial      String?
+  /// Solo para EMPRESA — validar unicidad si se provee
+  ruc              String?     @unique
+  /// Persona de contacto dentro de la empresa
+  contactoPrincipal String?
+  telefono         String
+  email            String?
+  direccion        String?
+  notas            String?
+  activo           Boolean     @default(true)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
-  ordenes      OrdenTrabajo[]
   cotizaciones Cotizacion[]
+  equipos      Equipo[]
 
   @@map("clientes")
 }
 
-model OrdenTrabajo {
-  id            String    @id @default(cuid())
-  numero        String    @unique // OT-2025-001
-  descripcion   String
-  estado        EstadoOT  @default(PENDIENTE)
-  prioridad     Prioridad @default(MEDIA)
-  clienteId     String
-  tecnicoId     String
-  fechaInicio   DateTime
-  fechaFin      DateTime?
-  observaciones String?
-  totalCosto    Decimal?  @db.Decimal(10, 2)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+/// Equipos del cliente con historial de reparaciones
+/// Ejemplo: Cliente "Taller ABC" → Equipo "Karcher K5 #003"
+model Equipo {
+  id          String  @id @default(cuid())
+  clienteId   String
+  nombre      String  // Ej: "Hidrolavadora Karcher K5"
+  marca       String?
+  modelo      String?
+  serie       String?
+  descripcion String?
+  activo      Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
+  cliente Cliente        @relation(fields: [clienteId], references: [id])
+  ordenes OrdenTrabajo[]
+
+  @@map("equipos")
+}
+
+/// Cotización generada antes de crear una OT
+/// Flujo: BORRADOR → ENVIADA → APROBADA → CONVERTIDA_OT
+model Cotizacion {
+  id          String           @id @default(cuid())
+  /// Formato: COT-2025-001 — generado automáticamente en el service
+  numero      String           @unique
+  clienteId   String
+  descripcion String
+  /// JSON array: [{ concepto, cantidad, precioUnit, subtotal }]
+  items       Json
+  subtotal    Decimal          @db.Decimal(10, 2)
+  igv         Decimal          @db.Decimal(10, 2) // 18% del subtotal
+  total       Decimal          @db.Decimal(10, 2)
+  estado      EstadoCotizacion @default(BORRADOR)
+  validaHasta DateTime
+  notas       String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  cliente Cliente        @relation(fields: [clienteId], references: [id])
+  /// Una cotización aprobada genera exactamente una OT
+  orden   OrdenTrabajo?
+
+  @@map("cotizaciones")
+}
+
+/// Orden de Trabajo — solo se crea desde una cotización APROBADA
+model OrdenTrabajo {
+  id          String    @id @default(cuid())
+  /// Formato: OT-2025-001 — generado automáticamente en el service
+  numero      String    @unique
+  /// La cotización que originó esta OT (requerido)
+  cotizacionId String   @unique
+  clienteId   String
+  /// El equipo que se está reparando (opcional si no está registrado)
+  equipoId    String?
+  tecnicoId   String
+  estado      EstadoOT  @default(PENDIENTE)
+  prioridad   Prioridad @default(MEDIA)
+
+  /// Descripción del problema que reportó el cliente
+  problemaReportado String
+  /// Diagnóstico del técnico (se llena durante la ejecución)
+  diagnostico       String?
+  /// Descripción del trabajo realizado al completar
+  trabajoRealizado  String?
+  /// Observaciones adicionales del técnico
+  observaciones     String?
+
+  /// Puede diferir del total de la cotización (materiales extra, ajustes)
+  costoEjecutado Decimal?  @db.Decimal(10, 2)
+
+  fechaInicio DateTime
+  fechaFin    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  cotizacion Cotizacion           @relation(fields: [cotizacionId], references: [id])
   cliente    Cliente              @relation(fields: [clienteId], references: [id])
+  equipo     Equipo?              @relation(fields: [equipoId], references: [id])
   tecnico    User                 @relation("TecnicoOrdenes", fields: [tecnicoId], references: [id])
   imagenes   Imagen[]
   contenidos ContenidoMarketing[]
@@ -103,55 +196,44 @@ model OrdenTrabajo {
   @@map("ordenes_trabajo")
 }
 
+/// Fotografías del trabajo (antes, durante, después, evidencia general)
 model Imagen {
-  id        String   @id @default(cuid())
-  url       String   // Cloudinary URL
-  publicId  String   // Cloudinary public_id
-  nombre    String?
-  ordenId   String
-  createdAt DateTime @default(now())
+  id       String     @id @default(cuid())
+  ordenId  String
+  url      String     // URL pública de Cloudinary
+  publicId String     // ID en Cloudinary para gestión (delete, transform)
+  tipo     TipoImagen @default(EVIDENCIA_GENERAL)
+  nombre   String?
+  createdAt DateTime  @default(now())
 
   orden OrdenTrabajo @relation(fields: [ordenId], references: [id], onDelete: Cascade)
 
   @@map("imagenes")
 }
 
+/// Contenido de marketing generado por IA (Gemini)
+/// Flujo: BORRADOR → APROBADO → PUBLICADO (o RECHAZADO)
 model ContenidoMarketing {
   id          String          @id @default(cuid())
+  /// OT que originó este contenido (opcional — puede crearse manualmente)
+  ordenId     String?
   titulo      String
-  texto       String          // Caption generado por Gemini
+  /// Caption generado por Gemini
+  texto       String
   hashtags    String[]
   imagenUrl   String?
   plataforma  Plataforma
   estado      EstadoContenido @default(BORRADOR)
+  /// Fecha en que se publicó en redes
   publicadoAt DateTime?
-  postId      String?         // ID retornado por Meta Graph API
-  postUrl     String?         // URL del post publicado
-  ordenId     String?
+  /// ID del post retornado por Meta Graph API
+  postId      String?
+  /// URL pública del post en FB/IG
+  postUrl     String?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
   orden OrdenTrabajo? @relation(fields: [ordenId], references: [id])
 
   @@map("contenido_marketing")
-}
-
-model Cotizacion {
-  id          String   @id @default(cuid())
-  numero      String   @unique // COT-2025-001
-  clienteId   String
-  descripcion String
-  items       Json     // Array de { concepto, cantidad, precio }
-  subtotal    Decimal  @db.Decimal(10, 2)
-  igv         Decimal  @db.Decimal(10, 2)
-  total       Decimal  @db.Decimal(10, 2)
-  estado      String   @default("PENDIENTE") // PENDIENTE, ACEPTADA, RECHAZADA
-  validaHasta DateTime
-  notas       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  cliente Cliente @relation(fields: [clienteId], references: [id])
-
-  @@map("cotizaciones")
 }
