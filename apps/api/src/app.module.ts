@@ -4,6 +4,9 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ClientesModule } from './modules/clientes/clientes.module';
+import { CotizacionesModule } from './modules/cotizaciones/cotizaciones.module';
+import { OrdenesModule } from './modules/ordenes/ordenes.module';
 
 @Module({
   imports: [
@@ -27,8 +30,11 @@ import { AuthModule } from './modules/auth/auth.module';
     // Módulo de base de datos Prisma (global)
     PrismaModule,
 
-    // Módulo de autenticación
+    // Módulos de dominio
     AuthModule,
+    ClientesModule,
+    CotizacionesModule,
+    OrdenesModule,
   ],
 })
 export class AppModule {}

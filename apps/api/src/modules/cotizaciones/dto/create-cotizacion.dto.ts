@@ -1,0 +1,45 @@
+import {
+  IsArray,
+  IsDateString,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+
+// Ítem individual dentro de la cotización
+export class ItemCotizacionDto {
+  @IsString()
+  concepto!: string;
+
+  @IsNumber()
+  @IsPositive({ message: 'La cantidad debe ser mayor a cero' })
+  cantidad!: number;
+
+  @IsNumber()
+  @Min(0, { message: 'El precio unitario no puede ser negativo' })
+  precioUnit!: number;
+}
+
+export class CreateCotizacionDto {
+  @IsString()
+  clienteId!: string;
+
+  @IsString()
+  descripcion!: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ItemCotizacionDto)
+  items!: ItemCotizacionDto[];
+
+  @IsDateString({}, { message: 'La fecha de vencimiento debe tener formato ISO 8601' })
+  validaHasta!: string;
+
+  @IsOptional()
+  @IsString()
+  notas?: string;
+}
