@@ -1,0 +1,45 @@
+import { NestFactory, Reflector } from '@nestjs/core';
+import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AppModule } from './app.module';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create(AppModule);
+  const config = app.get(ConfigService);
+
+  // Prefijo global para todos los endpoints
+  app.setGlobalPrefix('api/v1');
+
+  // CORS — permite solicitudes desde el frontend
+  app.enableCors({
+    origin: config.get<string>('FRONTEND_URL', 'http://localhost:3000'),
+    credentials: true,
+  });
+
+  // Validación global de DTOs
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+
+  // Filtro global de excepciones HTTP
+  app.useGlobalFilters(new HttpExceptionFilter());
+
+  // Interceptor global de respuestas exitosas
+  app.useGlobalInterceptors(
+    new ClassSerializerInterceptor(app.get(Reflector)),
+    new ResponseInterceptor(),
+  );
+
+  const puerto = config.get<number>('PORT', 3001);
+  await app.listen(puerto);
+
+  console.log(`🚀 Servidor Hidrofluid API corriendo en: http://localhost:${puerto}/api/v1`);
+}
+
+bootstrap();

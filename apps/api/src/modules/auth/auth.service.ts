@@ -1,0 +1,140 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Rol } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import { PrismaService } from '@/modules/prisma/prisma.service';
+import { LoginDto } from './dto/login.dto';
+import { RegistroDto } from './dto/registro.dto';
+import { CambiarPasswordDto } from './dto/cambiar-password.dto';
+import { JwtPayload, RespuestaLogin, UsuarioAutenticado } from './interfaces/jwt-payload.interface';
+
+const SALT_ROUNDS = 10;
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwtService: JwtService,
+  ) {}
+
+  async login(dto: LoginDto): Promise<RespuestaLogin> {
+    const usuario = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (!usuario) {
+      throw new UnauthorizedException('Credenciales incorrectas');
+    }
+
+    if (!usuario.activo) {
+      throw new UnauthorizedException('La cuenta está desactivada. Contacta al administrador');
+    }
+
+    const passwordValida = await bcrypt.compare(dto.password, usuario.password);
+    if (!passwordValida) {
+      throw new UnauthorizedException('Credenciales incorrectas');
+    }
+
+    const payload: JwtPayload = {
+      sub: usuario.id,
+      email: usuario.email,
+      rol: usuario.rol,
+    };
+
+    const { password: _password, ...usuarioSinPassword } = usuario;
+
+    return {
+      accessToken: this.generarToken(payload),
+      usuario: usuarioSinPassword,
+    };
+  }
+
+  async registrar(dto: RegistroDto): Promise<UsuarioAutenticado> {
+    // Verificar que el email no esté registrado
+    const existe = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (existe) {
+      throw new BadRequestException('El email ya está registrado en el sistema');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
+
+    const usuario = await this.prisma.user.create({
+      data: {
+        email: dto.email,
+        password: passwordHash,
+        nombre: dto.nombre,
+        apellido: dto.apellido,
+        telefono: dto.telefono,
+        rol: dto.rol ?? Rol.TECNICO,
+      },
+      select: {
+        id: true,
+        email: true,
+        nombre: true,
+        apellido: true,
+        rol: true,
+        activo: true,
+      },
+    });
+
+    return usuario;
+  }
+
+  async perfil(userId: string): Promise<UsuarioAutenticado> {
+    const usuario = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        nombre: true,
+        apellido: true,
+        rol: true,
+        activo: true,
+      },
+    });
+
+    if (!usuario) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    return usuario;
+  }
+
+  async cambiarPassword(userId: string, dto: CambiarPasswordDto): Promise<void> {
+    const usuario = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!usuario) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    const passwordValida = await bcrypt.compare(dto.passwordActual, usuario.password);
+    if (!passwordValida) {
+      throw new UnauthorizedException('La contraseña actual es incorrecta');
+    }
+
+    if (dto.passwordActual === dto.passwordNueva) {
+      throw new BadRequestException('La nueva contraseña no puede ser igual a la actual');
+    }
+
+    const nuevoHash = await bcrypt.hash(dto.passwordNueva, SALT_ROUNDS);
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { password: nuevoHash },
+    });
+  }
+
+  private generarToken(payload: JwtPayload): string {
+    return this.jwtService.sign(payload);
+  }
+}
