@@ -144,6 +144,8 @@ model Cotizacion {
   igv         Decimal          @db.Decimal(10, 2) // 18% del subtotal
   total       Decimal          @db.Decimal(10, 2)
   estado      EstadoCotizacion @default(BORRADOR)
+  /// Moneda de la cotización: "PEN" (Soles) o "USD" (Dólares)
+  moneda      String           @default("PEN")
   validaHasta DateTime
   notas       String?
   createdAt   DateTime         @default(now())

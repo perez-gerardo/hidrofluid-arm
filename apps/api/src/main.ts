@@ -1,3 +1,5 @@
+import { config as dotenvConfig } from 'dotenv';
+dotenvConfig(); // carga .env ANTES de que cualquier módulo instancie PrismaClient
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';

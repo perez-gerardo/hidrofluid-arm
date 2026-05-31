@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsDateString,
+  IsIn,
   IsNumber,
   IsOptional,
   IsPositive,
@@ -38,6 +39,10 @@ export class CreateCotizacionDto {
 
   @IsDateString({}, { message: 'La fecha de vencimiento debe tener formato ISO 8601' })
   validaHasta!: string;
+
+  @IsOptional()
+  @IsIn(['PEN', 'USD'], { message: 'La moneda debe ser PEN o USD' })
+  moneda?: string;
 
   @IsOptional()
   @IsString()

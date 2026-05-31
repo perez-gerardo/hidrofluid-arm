@@ -66,11 +66,11 @@ export class CotizacionesService {
         numero,
         clienteId: dto.clienteId,
         descripcion: dto.descripcion,
-        // Cast a Prisma.InputJsonValue requerido para campos Json
         items: items as unknown as Prisma.InputJsonValue,
         subtotal,
         igv,
         total,
+        moneda: dto.moneda ?? 'PEN',
         validaHasta: new Date(dto.validaHasta),
         notas: dto.notas,
       },
@@ -96,7 +96,12 @@ export class CotizacionesService {
     const cotizacion = await this.prisma.cotizacion.findUnique({
       where: { id },
       include: {
-        cliente: { select: { id: true, nombre: true, ruc: true, telefono: true, email: true } },
+        cliente: {
+          select: {
+            id: true, nombre: true, razonSocial: true,
+            ruc: true, telefono: true, email: true, direccion: true,
+          },
+        },
         orden: { select: { id: true, numero: true, estado: true } },
       },
     });

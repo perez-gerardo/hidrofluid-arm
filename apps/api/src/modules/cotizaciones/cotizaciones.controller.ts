@@ -8,12 +8,15 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { Rol } from '@prisma/client';
 import { CotizacionesService } from './cotizaciones.service';
 import { CreateCotizacionDto } from './dto/create-cotizacion.dto';
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
+import { CotizacionPdfService } from './pdf/cotizacion-pdf.service';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
@@ -22,7 +25,10 @@ import { Roles } from '@/common/decorators/roles.decorator';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Rol.ADMIN, Rol.GERENTE)
 export class CotizacionesController {
-  constructor(private readonly cotizacionesService: CotizacionesService) {}
+  constructor(
+    private readonly cotizacionesService: CotizacionesService,
+    private readonly cotizacionPdfService: CotizacionPdfService,
+  ) {}
 
   // POST /api/v1/cotizaciones
   @Post()
@@ -67,5 +73,47 @@ export class CotizacionesController {
   @HttpCode(HttpStatus.OK)
   rechazar(@Param('id') id: string) {
     return this.cotizacionesService.rechazar(id);
+  }
+
+  // GET /api/v1/cotizaciones/:id/pdf — descarga el PDF de la cotización
+  @Get(':id/pdf')
+  async descargarPdf(@Param('id') id: string, @Res() res: Response) {
+    const cotizacion = await this.cotizacionesService.buscarPorId(id);
+
+    const cliente = cotizacion.cliente as {
+      nombre: string; razonSocial?: string | null; ruc?: string | null;
+      telefono: string; email?: string | null; direccion?: string | null;
+    };
+
+    const datos = {
+      numero: cotizacion.numero,
+      descripcion: cotizacion.descripcion,
+      items: cotizacion.items as unknown as Array<{
+        concepto: string; cantidad: number; precioUnit: number; subtotal: number;
+      }>,
+      subtotal: cotizacion.subtotal.toNumber(),
+      igv: cotizacion.igv.toNumber(),
+      total: cotizacion.total.toNumber(),
+      moneda: cotizacion.moneda ?? 'PEN',
+      validaHasta: cotizacion.validaHasta,
+      notas: cotizacion.notas,
+      cliente: {
+        nombre: cliente.nombre,
+        razonSocial: cliente.razonSocial,
+        ruc: cliente.ruc,
+        telefono: cliente.telefono,
+        email: cliente.email,
+        direccion: cliente.direccion,
+      },
+    };
+
+    const buffer = await this.cotizacionPdfService.generarPdf(datos);
+
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="cotizacion-${cotizacion.numero}.pdf"`,
+      'Content-Length': buffer.length,
+    });
+    res.end(buffer);
   }
 }
