@@ -1,0 +1,45 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-brand-blue: #00D1FF;
+  --color-brand-neon: #10B981;
+  --color-bg-main: #090B0F;
+  --color-bg-card: rgba(21, 25, 33, 0.7);
+  --color-bg-sidebar: rgba(11, 14, 20, 0.95);
+  --color-border-subtle: rgba(255, 255, 255, 0.08);
+  --color-text-primary: #F8FAFC;
+  --color-text-secondary: #94A3B8;
+}
+
+@layer base {
+  body {
+    @apply bg-bg-main text-text-primary font-sans antialiased;
+    background-image:
+      radial-gradient(circle at 0% 0%, rgba(0, 209, 255, 0.08) 0%, transparent 40%),
+      radial-gradient(circle at 100% 100%, rgba(16, 185, 129, 0.05) 0%, transparent 40%);
+    background-attachment: fixed;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-bg-card border border-border-subtle rounded-2xl shadow-xl backdrop-blur-[10px];
+  }
+
+  .neon-glow-blue {
+    box-shadow: 0 0 15px rgba(0, 209, 255, 0.3);
+  }
+
+  .neon-glow-green {
+    box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);
+  }
+
+  .ai-gradient-card {
+    background: linear-gradient(135deg, rgba(0, 209, 255, 0.1), rgba(16, 185, 129, 0.1));
+    border: 1px solid rgba(0, 209, 255, 0.2);
+  }
+}

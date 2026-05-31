@@ -6,13 +6,27 @@
 
 ---
 
+## Credenciales de acceso (desarrollo local)
+
+| Campo | Valor |
+|-------|-------|
+| **URL** | `http://localhost:3000` |
+| **Email** | `admin@hidrofluid.com` |
+| **Password** | `Admin123!` |
+| **Rol** | Administrador |
+
+> Para crear más usuarios usar `POST /api/v1/auth/registro` con un token de Admin.
+
+---
+
 ## Stack
 
 | Capa | Tecnología |
 |------|-----------|
-| Frontend | Next.js 15 + TypeScript + Tailwind + shadcn/ui |
-| Backend | NestJS + Prisma + PostgreSQL |
-| Cache / Queue | Redis + BullMQ |
+| Frontend | Next.js 15 + TypeScript + Tailwind CSS 4 + Turbopack |
+| Backend | NestJS 11 + Prisma 5 + PostgreSQL 16 |
+| Auth | JWT + next-auth v5 |
+| Cache / Queue | Redis 7 + BullMQ |
 | IA | Google Gemini API |
 | Social | Meta Graph API (FB/IG) |
 | Automatización | n8n (self-hosted) |
@@ -23,36 +37,88 @@
 ## Estructura
 
 ```
-apps/web    ← Next.js 15
-apps/api    ← NestJS
-packages/database  ← Prisma schema
+apps/web    ← Next.js 15 App Router (frontend)
+apps/api    ← NestJS 11 (backend API)
+packages/database  ← Prisma schema + migrations
 packages/types     ← DTOs compartidos
 ```
 
 ## Inicio rápido
 
 ```bash
-# 1. Levantar servicios locales
-docker-compose up -d
+# 1. Levantar servicios locales (PostgreSQL + Redis + n8n)
+docker compose up -d
 
 # 2. Instalar dependencias
 npm install
 
 # 3. Variables de entorno
 cp apps/api/.env.example apps/api/.env
-cp apps/web/.env.example apps/web/.env
+cp apps/web/.env.example apps/web/.env.local
+# Editar ambos archivos con tus valores
 
 # 4. Migración de base de datos
-npm run db:migrate
+DATABASE_URL="postgresql://hidrofluid:hidrofluid_secret@localhost:5432/hidrofluid_dev" \
+  npx prisma migrate dev --schema=packages/database/schema.prisma
 
-# 5. Iniciar en desarrollo
-npm run dev
+# 5. Crear usuario admin inicial
+# Ejecutar el seed desde apps/api/:
+node -e "
+const bcrypt = require('./node_modules/bcrypt');
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient({ datasources: { db: { url: 'postgresql://hidrofluid:hidrofluid_secret@localhost:5432/hidrofluid_dev' } } });
+bcrypt.hash('Admin123!', 10).then(hash =>
+  prisma.user.upsert({
+    where: { email: 'admin@hidrofluid.com' },
+    update: {},
+    create: { email: 'admin@hidrofluid.com', password: hash, nombre: 'Gerardo', apellido: 'Perez', rol: 'ADMIN', activo: true }
+  })
+).then(() => { console.log('Admin creado'); return prisma.\$disconnect(); });
+"
+
+# 6. Iniciar en desarrollo
+npm run dev --filter=api   # API en :3001
+npm run dev --filter=web   # Frontend en :3000 (con Turbopack)
 ```
 
-## Módulos MVP
+## Variables de entorno necesarias
 
-- **Fase 1**: Auth, CRM Clientes, Órdenes de Trabajo, Dashboard KPIs
-- **Fase 2**: Generador IA, Banco de Contenido, Publicación Meta Graph
-- **Fase 3**: Cotizaciones, n8n Flows, Meta Ads Dashboard
+**`apps/api/.env`**
+```env
+DATABASE_URL="postgresql://hidrofluid:hidrofluid_secret@localhost:5432/hidrofluid_dev"
+JWT_SECRET="tu-jwt-secret"
+JWT_EXPIRES_IN="7d"
+REDIS_URL="redis://localhost:6379"
+PORT=3001
+NODE_ENV=development
+FRONTEND_URL="http://localhost:3000"
+```
+
+**`apps/web/.env.local`**
+```env
+NEXT_PUBLIC_API_URL=http://localhost:3001
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=tu-nextauth-secret
+```
+
+## Módulos implementados
+
+### Fase 1 — Core Operativo ✅
+- Auth completo (login, JWT, Guards, Roles)
+- Módulo Clientes (CRUD)
+- Módulo Cotizaciones (CRUD)
+- Módulo Órdenes de Trabajo (CRUD)
+- Dashboard UI con navegación completa
+- Login con next-auth v5
+
+### Fase 2 — IA y Marketing (en progreso)
+- [ ] Generador IA (Gemini)
+- [ ] Banco de Contenido
+- [ ] Publicación Meta Graph API
+
+### Fase 3 — Bonus
+- [ ] Meta Ads Dashboard
+- [ ] n8n Flows automáticos
+- [ ] Cotizaciones PDF
 
 > Ver `CONTEXTO_PROYECTO.md` para documentación completa del proyecto, decisiones arquitectónicas y modelo de datos.
