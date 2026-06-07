@@ -15,9 +15,9 @@
 | Fase | Sprint | Estado | Período | % completado |
 |------|--------|--------|---------|--------------|
 | 0 — Planificación | 0 | ✅ Completo | Abr–May 2026 | 100% |
-| 1 — Fundación | 1 | 🔜 Próximo | Jun 2026 | 0% |
-| 1 — Fundación | 2 | ⏳ Pendiente | Jun 2026 | 0% |
-| 2 — Núcleo operativo | 3 | ⏳ Pendiente | Jul 2026 | 0% |
+| 1 — Fundación | 1 | ✅ Completo | Jun 2026 | 100% |
+| 1 — Fundación | 2 | 🔄 En progreso | Jun 2026 | 75% |
+| 2 — Núcleo operativo | 3 | 🔄 En progreso | Jul 2026 | 20% |
 | 2 — Núcleo operativo | 4 | ⏳ Pendiente | Jul 2026 | 0% |
 | 3 — IA + Marketing | 5 | ⏳ Pendiente | Ago 2026 | 0% |
 | 3 — IA + Marketing | 6 | ⏳ Pendiente | Ago 2026 | 0% |
@@ -58,11 +58,11 @@
 - **BullMQ + n8n** conviven: BullMQ para jobs del sistema, n8n para flujos de negocio visuales
 
 ### Lecciones aprendidas
-- El scaffold de NestJS quedó anidado en `apps/api/api/` → corregir en Sprint 1
+- El scaffold de NestJS quedó anidado en `apps/api/api/` → corregido en Sprint 1
 
 ---
 
-## Sprint 1 — Fundación del Monorepo 🔜
+## Sprint 1 — Fundación del Monorepo ✅
 
 **Período estimado:** 1–14 junio 2026
 **Objetivo:** Monorepo Turborepo funcional, Docker operativo, Prisma con migraciones, módulo Auth.
@@ -71,33 +71,33 @@
 
 | # | Tarea | Tipo | Responsable | Estado | Puntos |
 |---|-------|------|-------------|--------|--------|
-| 1.1 | Corregir anidamiento `apps/api/api/` → `apps/api/` | Fix | Gerardo | ⏳ | 2 |
-| 1.2 | Crear `apps/api/package.json` con deps correctas | Config | Gerardo | ⏳ | 1 |
-| 1.3 | Crear `packages/database/package.json` con scripts Prisma | Config | Gerardo | ⏳ | 1 |
-| 1.4 | Verificar `docker-compose up -d` levanta Postgres + Redis + n8n | Infra | Gerardo | ⏳ | 1 |
-| 1.5 | Primera migración Prisma: `migrate dev --name init` | DB | Gerardo | ⏳ | 2 |
-| 1.6 | Crear `PrismaService` + `PrismaModule` en NestJS | Backend | Gerardo | ⏳ | 2 |
-| 1.7 | Módulo Auth: register, login, JWT, Guards, RolesGuard | Backend | Gerardo | ⏳ | 5 |
-| 1.8 | Decoradores `@CurrentUser()` y `@Roles()` | Backend | Gerardo | ⏳ | 2 |
-| 1.9 | Seed inicial: usuario ADMIN | Backend | Gerardo | ⏳ | 1 |
-| 1.10 | Scaffold `apps/web` con Next.js 15 App Router | Frontend | Santiago | ⏳ | 3 |
-| 1.11 | Instalar shadcn/ui + Tailwind 4 en apps/web | Frontend | Santiago | ⏳ | 2 |
-| 1.12 | Página de Login (`/login`) con next-auth 5 | Frontend | Santiago | ⏳ | 3 |
-| 1.13 | Layout principal del dashboard (sidebar + navbar) | Frontend | Santiago | ⏳ | 4 |
-| 1.14 | Verificar `npm run dev` levanta web (3000) + api (3001) | QA | Ambos | ⏳ | 1 |
+| 1.1 | Corregir anidamiento `apps/api/api/` → `apps/api/` | Fix | Gerardo | ✅ | 2 |
+| 1.2 | Crear `apps/api/package.json` con deps correctas | Config | Gerardo | ✅ | 1 |
+| 1.3 | Crear `packages/database/package.json` con scripts Prisma | Config | Gerardo | ✅ | 1 |
+| 1.4 | Verificar `docker-compose up -d` levanta Postgres + Redis + n8n | Infra | Gerardo | ✅ | 1 |
+| 1.5 | Primera migración Prisma: `migrate dev --name init` | DB | Gerardo | ✅ | 2 |
+| 1.6 | Crear `PrismaService` + `PrismaModule` en NestJS | Backend | Gerardo | ✅ | 2 |
+| 1.7 | Módulo Auth: register, login, JWT, Guards, RolesGuard | Backend | Gerardo | ✅ | 5 |
+| 1.8 | Decoradores `@CurrentUser()` y `@Roles()` | Backend | Gerardo | ✅ | 2 |
+| 1.9 | Seed inicial: usuario ADMIN | Backend | Gerardo | ✅ | 1 |
+| 1.10 | Scaffold `apps/web` con Next.js 15 App Router | Frontend | Santiago | ✅ | 3 |
+| 1.11 | Instalar shadcn/ui + Tailwind 4 en apps/web | Frontend | Santiago | ✅ | 2 |
+| 1.12 | Página de Login (`/login`) con next-auth 5 | Frontend | Santiago | ✅ | 3 |
+| 1.13 | Layout principal del dashboard (sidebar + navbar) | Frontend | Santiago | ✅ | 4 |
+| 1.14 | Verificar `npm run dev` levanta web (3000) + api (3001) | QA | Ambos | ✅ | 1 |
 
-**Total puntos:** 30 | **Velocidad objetivo:** 30 puntos en 2 semanas
+**Total puntos:** 30 / 30
 
 ### Criterios de aceptación del sprint
-- [ ] `npm run dev` desde root levanta frontend en `:3000` y API en `:3001`
-- [ ] `POST /auth/login` devuelve JWT válido
-- [ ] `GET /auth/perfil` protegido con `JwtAuthGuard` funciona
-- [ ] Página de login en Next.js redirige al dashboard tras autenticar
-- [ ] Prisma migrations aplicadas sin errores
+- [x] `npm run dev` desde root levanta frontend en `:3000` y API en `:3001`
+- [x] `POST /auth/login` devuelve JWT válido
+- [x] `GET /auth/perfil` protegido con `JwtAuthGuard` funciona
+- [x] Página de login en Next.js redirige al dashboard tras autenticar
+- [x] Prisma migrations aplicadas sin errores
 
 ---
 
-## Sprint 2 — Módulos Clientes y OT ⏳
+## Sprint 2 — Módulos Clientes y OT 🔄
 
 **Período estimado:** 15–30 junio 2026
 **Objetivo:** CRUD completo de Clientes y Órdenes de Trabajo (backend + frontend).
@@ -106,31 +106,31 @@
 
 | # | Tarea | Tipo | Responsable | Estado |
 |---|-------|------|-------------|--------|
-| 2.1 | Módulo Clientes — CRUD completo (NestJS) | Backend | Gerardo | ⏳ |
-| 2.2 | Módulo OT — CRUD + estados + técnico asignado | Backend | Gerardo | ⏳ |
+| 2.1 | Módulo Clientes — CRUD completo (NestJS) | Backend | Gerardo | ✅ |
+| 2.2 | Módulo OT — CRUD + estados + técnico asignado | Backend | Gerardo | ✅ |
 | 2.3 | Upload de imágenes a Cloudinary en OT | Backend | Gerardo | ⏳ |
-| 2.4 | Página `/clientes` con tabla + búsqueda + paginación | Frontend | Santiago | ⏳ |
-| 2.5 | Formulario crear/editar cliente (React Hook Form + Zod) | Frontend | Santiago | ⏳ |
-| 2.6 | Página `/ordenes` con lista de OTs por estado | Frontend | Santiago | ⏳ |
-| 2.7 | Formulario crear OT + asignar técnico + subir foto | Frontend | Santiago | ⏳ |
+| 2.4 | Página `/clientes` con tabla + búsqueda + paginación | Frontend | Santiago | ✅ |
+| 2.5 | Formulario crear/editar cliente (React Hook Form + Zod) | Frontend | Santiago | ✅ |
+| 2.6 | Página `/ordenes` con lista de OTs por estado | Frontend | Santiago | ✅ |
+| 2.7 | Formulario crear OT + asignar técnico + subir foto | Frontend | Santiago | ✅ |
 | 2.8 | Worker email: confirmación de servicio (BullMQ + Resend) | Backend | Gerardo | ⏳ |
 
 ---
 
-## Sprint 3 — Dashboard + KPIs ⏳
+## Sprint 3 — Dashboard + KPIs 🔄
 
 **Período estimado:** 1–14 julio 2026
 **Objetivo:** Dashboard operativo con KPIs en tiempo real via SSE.
 
 ### Backlog del sprint (preliminar)
 
-| # | Tarea | Tipo |
-|---|-------|------|
-| 3.1 | Endpoint SSE `/dashboard/eventos` con KPIs calculados | Backend |
-| 3.2 | Módulo Dashboard con servicio de métricas | Backend |
-| 3.3 | Página `/dashboard` con tarjetas KPI + Recharts | Frontend |
-| 3.4 | Conexión SSE en el cliente (EventSource) | Frontend |
-| 3.5 | Módulo Cotizaciones — CRUD + cálculo IGV + PDF | Backend |
+| # | Tarea | Tipo | Estado |
+|---|-------|------|--------|
+| 3.1 | Endpoint SSE `/dashboard/eventos` con KPIs calculados | Backend | ⏳ |
+| 3.2 | Módulo Dashboard con servicio de métricas | Backend | ⏳ |
+| 3.3 | Página `/dashboard` con tarjetas KPI + Recharts | Frontend | ⏳ |
+| 3.4 | Conexión SSE en el cliente (EventSource) | Frontend | ⏳ |
+| 3.5 | Módulo Cotizaciones — CRUD + cálculo IGV + PDF | Backend | ✅ |
 
 ---
 
@@ -193,7 +193,10 @@
 |---------|-------|
 | Sprints totales | 7 (incluye Sprint 0) |
 | Sprint 0 (planificación) | ✅ Completado |
-| Sprints de desarrollo | 6 (Sprints 1–6) |
+| Sprint 1 (fundación) | ✅ Completado |
+| Sprint 2 (clientes + OT) | 🔄 75% — faltan Cloudinary y email worker |
+| Sprint 3 (dashboard + KPIs) | 🔄 20% — solo Cotizaciones CRUD+PDF |
+| Sprints de desarrollo restantes | 4 (Sprints 4–7) |
 | Duración estimada total | ~4 meses (Jun–Sep 2026) |
 | Entrega objetivo | Septiembre 2026 |
 

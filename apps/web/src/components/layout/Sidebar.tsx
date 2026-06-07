@@ -10,7 +10,6 @@ import {
   Users,
   ClipboardList,
   UserCog,
-  Image as ImageIcon,
   Sparkles,
   Target,
   Zap,
@@ -26,7 +25,6 @@ const navItems = [
   { href: '/clientes', label: 'Clientes (CRM)', icon: Users },
   { href: '/ordenes', label: 'Órdenes de Trabajo', icon: ClipboardList },
   { href: '/staff', label: 'Personal / RRHH', icon: UserCog },
-  { href: '/contenido', label: 'Banco de Contenido', icon: ImageIcon },
   { href: '/ia', label: 'Generador IA', icon: Sparkles, accent: true },
   { href: '/leads', label: 'Prospección', icon: Target },
   { href: '/automatizaciones', label: 'Automatizaciones', icon: Zap },
@@ -45,11 +43,14 @@ export default function Sidebar() {
     >
       <div className="p-6 flex items-center justify-between">
         {open && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-brand-blue flex items-center justify-center neon-glow-blue">
-              <Zap className="w-5 h-5 text-bg-main" />
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0">
+            <div className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2">
+              <img
+                src="/hidrofluid-logo-v2.png?v=20260606"
+                alt="Hidrofluid Service SAC"
+                className="h-10 w-auto max-w-[176px] object-contain"
+              />
             </div>
-            <span className="font-bold text-lg tracking-tight text-text-primary">HIDROFLUID</span>
           </motion.div>
         )}
         <button

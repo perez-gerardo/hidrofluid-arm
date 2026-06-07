@@ -7,6 +7,9 @@ declare module 'next-auth' {
       id: string;
       rol: Rol;
       accessToken: string;
+      nombre?: string;
+      apellido?: string;
+      telefono?: string | null;
     } & DefaultSession['user'];
   }
 
@@ -16,6 +19,7 @@ declare module 'next-auth' {
     accessToken: string;
     nombre: string;
     apellido: string;
+    telefono?: string | null;
   }
 }
 
@@ -26,5 +30,6 @@ declare module 'next-auth/jwt' {
     accessToken: string;
     nombre: string;
     apellido: string;
+    telefono?: string | null;
   }
 }

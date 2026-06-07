@@ -48,11 +48,11 @@ export class ClientesService {
   }
 
   async listar(query: QueryClienteDto) {
-    const { buscar, tipoCliente, activo, pagina = 1, limite = 20 } = query;
+    const { buscar, tipoCliente, activo = true, pagina = 1, limite = 20 } = query;
 
     const where: Prisma.ClienteWhereInput = {
+      activo,
       ...(tipoCliente && { tipoCliente }),
-      ...(activo !== undefined && { activo }),
       ...(buscar && {
         OR: [
           { nombre: { contains: buscar, mode: 'insensitive' } },

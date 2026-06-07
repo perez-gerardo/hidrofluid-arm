@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import PDFDocument from 'pdfkit';
-
-// ─── Tipos internos ───────────────────────────────────────────────────────────
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import PDFDocument = require('pdfkit');
 
 interface ItemCot {
   concepto: string;
@@ -30,28 +30,36 @@ interface DatosCotizacionPdf {
   };
 }
 
-// ─── Colores y fuentes ────────────────────────────────────────────────────────
-
-const COLOR_PRIMARIO = '#003D7A';  // Azul marino Hidrofluid
-const COLOR_ACENTO   = '#0066CC';
-const COLOR_TEXTO    = '#1A1A1A';
-const COLOR_GRIS     = '#666666';
-const COLOR_BORDE    = '#CCCCCC';
-const COLOR_FONDO_TH = '#E8F0FE';
-const COLOR_FONDO_TOTAL = '#003D7A';
+const BLUE = '#0C4B8E';
+const BLUE_DARK = '#063A73';
+const BLUE_LIGHT = '#DDEAF7';
+const CYAN = '#1D9FE3';
+const TEXT = '#1F2937';
+const MUTED = '#5B6777';
+const BORDER = '#B7C7D9';
+const ROW = '#F5F9FD';
+const FOOTER_Y = 755;
+const LEFT = 48;
+const RIGHT = 547;
+const WIDTH = RIGHT - LEFT;
 
 @Injectable()
 export class CotizacionPdfService {
-  /**
-   * Genera el buffer PDF de una cotización.
-   * Se llama desde CotizacionesController vía GET /cotizaciones/:id/pdf
-   */
   async generarPdf(cotizacion: DatosCotizacionPdf): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = [];
-      const doc = new PDFDocument({ size: 'A4', margin: 50, bufferPages: true });
+      const doc = new PDFDocument({
+        size: 'A4',
+        margin: 48,
+        bufferPages: true,
+        info: {
+          Title: `Cotizacion ${cotizacion.numero}`,
+          Author: 'Hidrofluid Service SAC',
+          Subject: 'Cotizacion comercial',
+        },
+      });
 
-      doc.on('data', (c: Buffer) => chunks.push(c));
+      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
 
@@ -60,328 +68,356 @@ export class CotizacionPdfService {
     });
   }
 
-  // ─── Render principal ──────────────────────────────────────────────────────
-
   private renderizar(doc: InstanceType<typeof PDFDocument>, c: DatosCotizacionPdf) {
-    const pageW = doc.page.width - 100; // ancho útil (margin 50 a cada lado)
-
-    this.encabezado(doc, pageW);
-    this.tituloCotizacion(doc, pageW, c.numero, c.moneda);
-    this.datosCliente(doc, pageW, c.cliente, c.validaHasta);
-    this.descripcion(doc, c.descripcion);
-    this.tablaItems(doc, pageW, c.items, c.moneda);
-    this.totalBox(doc, pageW, c.subtotal, c.igv, c.total, c.moneda);
-    if (c.notas) this.notas(doc, c.notas);
-    this.piePagina(doc, pageW);
+    this.marcaAgua(doc);
+    this.encabezado(doc);
+    this.bloqueInicial(doc, c);
+    this.textoPresentacion(doc);
+    this.tablaItems(doc, c.items, c.moneda);
+    this.bloqueTotales(doc, c);
+    this.notas(doc, c.notas);
+    this.firma(doc);
+    this.pieTodasLasPaginas(doc);
   }
 
-  // ─── Encabezado empresa ────────────────────────────────────────────────────
+  private encabezado(doc: InstanceType<typeof PDFDocument>) {
+    const icon = this.assetPath('template-header-icon.jpg');
 
-  private encabezado(doc: InstanceType<typeof PDFDocument>, pageW: number) {
-    // Barra superior azul
-    doc.rect(50, 40, pageW, 4).fill(COLOR_PRIMARIO);
-    doc.moveDown(0.8);
+    doc.rect(LEFT, 32, 5, 84).fill(BLUE);
+    doc.roundedRect(LEFT + 12, 34, 76, 76, 12).strokeColor(BLUE_LIGHT).lineWidth(1).stroke();
 
-    // Nombre de empresa
+    if (icon) {
+      doc.image(icon, LEFT + 16, 38, { width: 68, height: 68, fit: [68, 68] });
+    }
+
     doc
-      .fontSize(20)
+      .fillColor(BLUE_DARK)
       .font('Helvetica-Bold')
-      .fillColor(COLOR_PRIMARIO)
-      .text('HIDROFLUID SERVICE', 50, 55, { continued: false });
+      .fontSize(16)
+      .text('HIDROFLUID SERVICE SAC', LEFT + 105, 42, { width: 330 });
 
     doc
-      .fontSize(8)
+      .fillColor(BLUE)
+      .fontSize(10)
+      .text('VENTA Y MANTENIMIENTO DE EQUIPOS INDUSTRIALES', LEFT + 105, 63, {
+        width: 330,
+      })
+      .fillColor(TEXT)
+      .font('Helvetica-Bold')
+      .text('RUC: 20556463680', LEFT + 105, 80);
+
+    doc
+      .moveTo(LEFT, 124)
+      .lineTo(RIGHT, 124)
+      .lineWidth(2)
+      .strokeColor(BLUE)
+      .stroke();
+
+    doc.y = 148;
+  }
+
+  private bloqueInicial(doc: InstanceType<typeof PDFDocument>, c: DatosCotizacionPdf) {
+    const cliente = c.cliente.razonSocial || c.cliente.nombre;
+    const fecha = this.fechaLarga(new Date());
+
+    doc
+      .fillColor(TEXT)
       .font('Helvetica')
-      .fillColor(COLOR_GRIS)
-      .text('Servicio de mantenimiento y reparación de sistemas hidráulicos', 50, 78)
-      .text('RUC: 10XXXXXXXXX  |  Lima, Perú', 50, 89)
-      .text('Tel: +51 999 999 999  |  hidrofluid@hotmail.com', 50, 100);
-
-    doc.moveDown(2);
-  }
-
-  // ─── Título cotización ─────────────────────────────────────────────────────
-
-  private tituloCotizacion(
-    doc: InstanceType<typeof PDFDocument>,
-    pageW: number,
-    numero: string,
-    moneda: string,
-  ) {
-    const y = doc.y;
-
-    // Caja título
-    doc
-      .rect(50, y, pageW, 30)
-      .fill(COLOR_PRIMARIO);
-
-    doc
-      .fontSize(14)
+      .fontSize(11)
+      .text('Señores:', LEFT, doc.y)
+      .moveDown(0.2)
       .font('Helvetica-Bold')
-      .fillColor('#FFFFFF')
-      .text(`COTIZACIÓN N° ${numero}`, 50, y + 8, { align: 'center', width: pageW });
+      .text(cliente.toUpperCase(), LEFT)
+      .font('Helvetica')
+      .text('Presente.', LEFT);
 
-    doc.moveDown(0.3);
-
-    // Subtítulo moneda
-    const ySubtitle = doc.y + 12;
+    const infoX = 382;
     doc
+      .roundedRect(infoX, 146, RIGHT - infoX, 52, 8)
+      .fillAndStroke('#F7FBFF', BORDER);
+    doc
+      .fillColor(BLUE_DARK)
+      .font('Helvetica-Bold')
+      .fontSize(11)
+      .text(`cot No ${this.numeroCorto(c.numero)}`, infoX + 12, 157, {
+        width: RIGHT - infoX - 24,
+        align: 'right',
+      })
+      .fillColor(MUTED)
+      .font('Helvetica')
       .fontSize(9)
+      .text(fecha, infoX + 12, 176, {
+        width: RIGHT - infoX - 24,
+        align: 'right',
+      });
+
+    doc
+      .fillColor(MUTED)
+      .fontSize(8)
+      .text(`RUC: ${c.cliente.ruc ?? '-'}`, LEFT, 207)
+      .text(`Teléfono: ${c.cliente.telefono || '-'}`, LEFT + 135, 207)
+      .text(`Email: ${c.cliente.email ?? '-'}`, LEFT + 285, 207, { width: 210 });
+
+    if (c.cliente.direccion) {
+      doc.text(`Dirección: ${c.cliente.direccion}`, LEFT, 220, { width: WIDTH });
+    }
+
+    doc.y = c.cliente.direccion ? 244 : 232;
+  }
+
+  private textoPresentacion(doc: InstanceType<typeof PDFDocument>) {
+    doc
+      .fillColor(TEXT)
       .font('Helvetica')
-      .fillColor(COLOR_GRIS)
+      .fontSize(10)
       .text(
-        `Moneda: ${moneda === 'PEN' ? 'Soles (S/)' : 'Dólares (USD $)'}`,
-        50, ySubtitle, { align: 'right', width: pageW }
+        'Nos es grato dirigirnos a Ud. Mediante la presente para saludarlo y a la vez detallarle nuestra oferta comercial',
+        LEFT,
+        doc.y,
+        { width: WIDTH, lineGap: 2 },
       );
-
-    doc.y = ySubtitle + 20;
+    doc.y += 18;
   }
 
-  // ─── Datos del cliente ─────────────────────────────────────────────────────
+  private tablaItems(doc: InstanceType<typeof PDFDocument>, items: ItemCot[], moneda: string) {
+    const symbol = this.simbolo(moneda);
+    const widths = [44, 236, 66, 82, 71];
+    const headers = ['ITEM', 'DESCRIPCIÓN', 'cantidad', 'PRECIO\nunitario', `PRECIO TOTAL\n(${moneda})`];
+    const startX = LEFT;
+    let y = doc.y;
 
-  private datosCliente(
-    doc: InstanceType<typeof PDFDocument>,
-    pageW: number,
-    cliente: DatosCotizacionPdf['cliente'],
-    validaHasta: Date,
-  ) {
-    const y = doc.y;
-    const colW = (pageW - 10) / 2;
+    this.ensureSpace(doc, 110);
+    y = doc.y;
 
-    // Caja izquierda: cliente
-    doc.rect(50, y, colW, 90).stroke(COLOR_BORDE);
-    doc
-      .fontSize(8)
-      .font('Helvetica-Bold')
-      .fillColor(COLOR_PRIMARIO)
-      .text('DATOS DEL CLIENTE', 58, y + 8);
-
-    doc
-      .fontSize(9)
-      .font('Helvetica-Bold')
-      .fillColor(COLOR_TEXTO)
-      .text(cliente.razonSocial ?? cliente.nombre, 58, y + 22, { width: colW - 16 });
-
-    doc
-      .fontSize(8)
-      .font('Helvetica')
-      .fillColor(COLOR_GRIS)
-      .text(`RUC: ${cliente.ruc ?? '—'}`, 58, y + 38)
-      .text(`Tel: ${cliente.telefono}`, 58, y + 50)
-      .text(`Email: ${cliente.email ?? '—'}`, 58, y + 62)
-      .text(`Dir: ${cliente.direccion ?? '—'}`, 58, y + 74, { width: colW - 16 });
-
-    // Caja derecha: fechas
-    const xRight = 50 + colW + 10;
-    doc.rect(xRight, y, colW, 90).stroke(COLOR_BORDE);
-    doc
-      .fontSize(8)
-      .font('Helvetica-Bold')
-      .fillColor(COLOR_PRIMARIO)
-      .text('INFORMACIÓN', xRight + 8, y + 8);
-
-    const hoy = new Date();
-    doc
-      .fontSize(8)
-      .font('Helvetica')
-      .fillColor(COLOR_GRIS)
-      .text(`Fecha de emisión:`, xRight + 8, y + 22)
-      .font('Helvetica-Bold')
-      .fillColor(COLOR_TEXTO)
-      .text(this.fmtFecha(hoy), xRight + 8, y + 34)
-      .font('Helvetica')
-      .fillColor(COLOR_GRIS)
-      .text(`Válida hasta:`, xRight + 8, y + 50)
-      .font('Helvetica-Bold')
-      .fillColor(COLOR_TEXTO)
-      .text(this.fmtFecha(validaHasta), xRight + 8, y + 62)
-      .font('Helvetica')
-      .fillColor(COLOR_GRIS)
-      .text('Forma de pago:', xRight + 8, y + 74)
-      .font('Helvetica-Bold')
-      .fillColor(COLOR_TEXTO)
-      .text('Por confirmar', xRight + 8, y + 84);
-
-    doc.y = y + 105;
-  }
-
-  // ─── Descripción del servicio ──────────────────────────────────────────────
-
-  private descripcion(doc: InstanceType<typeof PDFDocument>, descripcion: string) {
-    doc
-      .fontSize(8)
-      .font('Helvetica-Bold')
-      .fillColor(COLOR_PRIMARIO)
-      .text('DESCRIPCIÓN DEL SERVICIO', 50, doc.y);
-    doc.moveDown(0.3);
-    doc
-      .fontSize(9)
-      .font('Helvetica')
-      .fillColor(COLOR_TEXTO)
-      .text(descripcion, 50, doc.y, { width: doc.page.width - 100 });
-    doc.moveDown(1);
-  }
-
-  // ─── Tabla de ítems ────────────────────────────────────────────────────────
-
-  private tablaItems(
-    doc: InstanceType<typeof PDFDocument>,
-    pageW: number,
-    items: ItemCot[],
-    moneda: string,
-  ) {
-    const simbolo = moneda === 'PEN' ? 'S/' : '$';
-    const colWidths = [Math.floor(pageW * 0.48), 60, 90, 90];
-    const headers = ['CONCEPTO / DESCRIPCIÓN', 'CANT.', `P. UNIT. (${simbolo})`, `SUBTOTAL (${simbolo})`];
-    const ROW_H = 22;
-    const HEADER_H = 24;
-
-    let x = 50;
-    const y = doc.y;
-
-    // Cabecera
-    doc.rect(50, y, pageW, HEADER_H).fill(COLOR_FONDO_TH);
-    headers.forEach((h, i) => {
+    doc.rect(startX, y, WIDTH, 34).fill(BLUE);
+    let x = startX;
+    headers.forEach((header, index) => {
       doc
-        .fontSize(8)
+        .fillColor('#FFFFFF')
         .font('Helvetica-Bold')
-        .fillColor(COLOR_PRIMARIO)
-        .text(h, x + 4, y + 7, { width: colWidths[i] - 8, align: i > 0 ? 'right' : 'left' });
-      x += colWidths[i];
+        .fontSize(index === 1 ? 8.8 : 8)
+        .text(header, x + 4, y + 8, {
+          width: widths[index] - 8,
+          align: index === 1 ? 'left' : 'center',
+          lineGap: 1,
+        });
+      x += widths[index];
     });
 
-    // Filas
-    items.forEach((item, idx) => {
-      const rowY = y + HEADER_H + idx * ROW_H;
+    y += 34;
+    const rows = items.length ? items : [{ concepto: '-', cantidad: 0, precioUnit: 0, subtotal: 0 }];
 
-      if (idx % 2 === 0) {
-        doc.rect(50, rowY, pageW, ROW_H).fill('#F7F9FC');
+    rows.forEach((item, index) => {
+      const conceptHeight = doc.heightOfString(item.concepto, {
+        width: widths[1] - 12,
+        lineGap: 2,
+      });
+      const rowHeight = Math.max(30, conceptHeight + 14);
+      if (y + rowHeight > FOOTER_Y - 20) {
+        doc.addPage();
+        this.marcaAgua(doc);
+        this.encabezado(doc);
+        y = doc.y;
       }
 
-      doc.rect(50, rowY, pageW, ROW_H).stroke(COLOR_BORDE);
+      doc.rect(startX, y, WIDTH, rowHeight).fill(index % 2 === 0 ? '#FFFFFF' : ROW);
+      doc.rect(startX, y, WIDTH, rowHeight).strokeColor(BORDER).lineWidth(0.7).stroke();
 
-      let rx = 50;
-      [
+      x = startX;
+      const values = [
+        String(index + 1).padStart(2, '0'),
         item.concepto,
-        String(item.cantidad),
-        this.fmtMoneda(item.precioUnit),
-        this.fmtMoneda(item.subtotal),
-      ].forEach((val, i) => {
+        this.fmtCantidad(item.cantidad),
+        `${symbol} ${this.fmtMoneda(item.precioUnit)}`,
+        `${symbol} ${this.fmtMoneda(item.subtotal)}`,
+      ];
+
+      values.forEach((value, col) => {
         doc
-          .fontSize(8)
-          .font('Helvetica')
-          .fillColor(COLOR_TEXTO)
-          .text(val, rx + 4, rowY + 6, {
-            width: colWidths[i] - 8,
-            align: i > 0 ? 'right' : 'left',
+          .fillColor(TEXT)
+          .font(col === 1 ? 'Helvetica' : 'Helvetica-Bold')
+          .fontSize(col === 1 ? 8.7 : 8.5)
+          .text(value, x + 6, y + 9, {
+            width: widths[col] - 12,
+            align: col === 1 ? 'left' : 'center',
+            lineGap: 2,
           });
-        rx += colWidths[i];
+        x += widths[col];
       });
+
+      x = startX;
+      widths.slice(0, -1).forEach((width) => {
+        x += width;
+        doc.moveTo(x, y).lineTo(x, y + rowHeight).strokeColor(BORDER).lineWidth(0.5).stroke();
+      });
+
+      y += rowHeight;
     });
 
-    doc.y = y + HEADER_H + items.length * ROW_H + 10;
+    doc.y = y + 12;
   }
 
-  // ─── Caja de totales ───────────────────────────────────────────────────────
+  private bloqueTotales(doc: InstanceType<typeof PDFDocument>, c: DatosCotizacionPdf) {
+    const symbol = this.simbolo(c.moneda);
+    this.ensureSpace(doc, 108);
 
-  private totalBox(
-    doc: InstanceType<typeof PDFDocument>,
-    pageW: number,
-    subtotal: number,
-    igv: number,
-    total: number,
-    moneda: string,
-  ) {
-    const simbolo = moneda === 'PEN' ? 'S/' : '$';
-    const boxW = 240;
-    const boxX = 50 + pageW - boxW;
+    const boxW = 265;
+    const boxX = RIGHT - boxW;
     const y = doc.y;
 
-    const filas = [
-      { label: 'Subtotal', valor: subtotal },
-      { label: 'IGV (18%)', valor: igv },
-    ];
-
-    filas.forEach((fila, i) => {
-      const fy = y + i * 22;
-      doc.rect(boxX, fy, boxW, 22).stroke(COLOR_BORDE);
-      doc
-        .fontSize(9)
-        .font('Helvetica')
-        .fillColor(COLOR_GRIS)
-        .text(fila.label, boxX + 8, fy + 6, { width: boxW / 2 })
-        .font('Helvetica-Bold')
-        .fillColor(COLOR_TEXTO)
-        .text(`${simbolo} ${this.fmtMoneda(fila.valor)}`, boxX + 8, fy + 6, {
-          width: boxW - 16, align: 'right',
-        });
-    });
-
-    // Fila TOTAL
-    const totalY = y + 44;
-    doc.rect(boxX, totalY, boxW, 28).fill(COLOR_FONDO_TOTAL);
     doc
-      .fontSize(11)
+      .roundedRect(boxX, y, boxW, 35, 7)
+      .fillAndStroke('#F7FBFF', BORDER);
+    doc
+      .fillColor(TEXT)
       .font('Helvetica-Bold')
-      .fillColor('#FFFFFF')
-      .text('TOTAL', boxX + 8, totalY + 7, { width: boxW / 2 })
-      .text(`${simbolo} ${this.fmtMoneda(total)}`, boxX + 8, totalY + 7, {
-        width: boxW - 16, align: 'right',
+      .fontSize(9.5)
+      .text('Precio no incluye IGV 18%', boxX + 12, y + 11, { width: 145 })
+      .fillColor(BLUE_DARK)
+      .fontSize(11)
+      .text(`${symbol} ${this.fmtMoneda(c.subtotal)}`, boxX + 152, y + 10, {
+        width: boxW - 164,
+        align: 'right',
       });
 
-    doc.y = totalY + 42;
+    doc
+      .fillColor(MUTED)
+      .font('Helvetica')
+      .fontSize(8)
+      .text(`IGV referencial: ${symbol} ${this.fmtMoneda(c.igv)}`, boxX + 12, y + 43)
+      .text(`Total con IGV: ${symbol} ${this.fmtMoneda(c.total)}`, boxX + 12, y + 56);
+
+    doc.y = y + 78;
   }
 
-  // ─── Notas ─────────────────────────────────────────────────────────────────
+  private notas(doc: InstanceType<typeof PDFDocument>, notas?: string | null) {
+    const texto = notas?.trim();
+    if (!texto) return;
 
-  private notas(doc: InstanceType<typeof PDFDocument>, notas: string) {
-    doc.moveDown(0.5);
+    this.ensureSpace(doc, 70);
     doc
-      .fontSize(8)
+      .fillColor(BLUE_DARK)
       .font('Helvetica-Bold')
-      .fillColor(COLOR_PRIMARIO)
-      .text('NOTAS Y CONDICIONES', 50, doc.y);
-    doc.moveDown(0.2);
+      .fontSize(9)
+      .text('Notas y condiciones', LEFT, doc.y);
     doc
+      .moveDown(0.25)
+      .fillColor(MUTED)
+      .font('Helvetica')
+      .fontSize(8.5)
+      .text(texto, LEFT, doc.y, { width: WIDTH, lineGap: 2 });
+    doc.y += 16;
+  }
+
+  private firma(doc: InstanceType<typeof PDFDocument>) {
+    this.ensureSpace(doc, 78);
+    const y = Math.max(doc.y + 18, 650);
+
+    doc
+      .moveTo(LEFT, y)
+      .lineTo(LEFT + 190, y)
+      .strokeColor(BORDER)
+      .lineWidth(1)
+      .stroke();
+
+    doc
+      .fillColor(BLUE_DARK)
+      .font('Helvetica-Bold')
+      .fontSize(9)
+      .text('FRANCISCO HUACHACA', LEFT, y + 8, { width: 220, align: 'center' })
+      .fillColor(MUTED)
+      .font('Helvetica')
       .fontSize(8)
-      .font('Helvetica')
-      .fillColor(COLOR_GRIS)
-      .text(notas, 50, doc.y, { width: doc.page.width - 100 });
-    doc.moveDown(1);
+      .text('DEPARTAMENTO DE VENTAS', LEFT, y + 22, { width: 220, align: 'center' });
+
+    doc.y = y + 45;
   }
 
-  // ─── Pie de página ─────────────────────────────────────────────────────────
+  private marcaAgua(doc: InstanceType<typeof PDFDocument>) {
+    const watermark = this.assetPath('template-watermark.jpg');
+    if (!watermark) return;
 
-  private piePagina(doc: InstanceType<typeof PDFDocument>, pageW: number) {
-    const pageH = doc.page.height;
+    doc.save();
+    doc.opacity(0.16);
+    doc.image(watermark, 258, 160, { width: 270 });
+    doc.opacity(1);
+    doc.restore();
+  }
 
-    // Línea separadora
-    doc.rect(50, pageH - 80, pageW, 1).fill(COLOR_BORDE);
+  private pieTodasLasPaginas(doc: InstanceType<typeof PDFDocument>) {
+    const range = doc.bufferedPageRange();
+    for (let i = range.start; i < range.start + range.count; i += 1) {
+      doc.switchToPage(i);
+      this.piePagina(doc);
+    }
+  }
+
+  private piePagina(doc: InstanceType<typeof PDFDocument>) {
+    doc
+      .moveTo(LEFT, FOOTER_Y)
+      .lineTo(RIGHT, FOOTER_Y)
+      .lineWidth(2)
+      .strokeColor(BLUE)
+      .stroke();
 
     doc
-      .fontSize(7)
+      .fillColor(MUTED)
+      .font('Helvetica-Bold')
+      .fontSize(7.4)
+      .text('DIRECCIÓN: AV. COLECTORA MZ C LT 01 URB. SUCRE SANTA ANITA', LEFT, FOOTER_Y + 9, {
+        width: WIDTH,
+        align: 'center',
+      })
       .font('Helvetica')
-      .fillColor(COLOR_GRIS)
-      .text(
-        'Esta cotización tiene carácter informativo. Los precios no incluyen costos adicionales no descritos. ' +
-        'Hidrofluid Service se reserva el derecho de modificar precios sin previo aviso.',
-        50, pageH - 70, { width: pageW, align: 'center' }
-      )
-      .text('hidrofluid@hotmail.com  |  Lima, Perú', 50, pageH - 52, { align: 'center', width: pageW });
-
-    // Línea final
-    doc.rect(50, pageH - 40, pageW, 4).fill(COLOR_PRIMARIO);
+      .text('E-MAIL: hidrofluid@hotmail.com    TELÉFONOS: 944792027', LEFT, FOOTER_Y + 23, {
+        width: WIDTH,
+        align: 'center',
+      });
   }
 
-  // ─── Helpers ───────────────────────────────────────────────────────────────
+  private ensureSpace(doc: InstanceType<typeof PDFDocument>, needed: number) {
+    if (doc.y + needed <= FOOTER_Y - 20) return;
+    doc.addPage();
+    this.marcaAgua(doc);
+    this.encabezado(doc);
+  }
+
+  private assetPath(filename: string): string | null {
+    const candidates = [
+      join(__dirname, 'assets', filename),
+      join(process.cwd(), 'src', 'modules', 'cotizaciones', 'pdf', 'assets', filename),
+      join(process.cwd(), 'dist', 'modules', 'cotizaciones', 'pdf', 'assets', filename),
+    ];
+    return candidates.find((path) => existsSync(path)) ?? null;
+  }
+
+  private numeroCorto(numero: string): string {
+    return numero.replace(/^COT-/, '').replace(/-/g, '');
+  }
+
+  private simbolo(moneda: string): string {
+    return moneda === 'USD' ? '$' : 'S/';
+  }
 
   private fmtMoneda(valor: number): string {
-    return valor.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return Number(valor || 0).toLocaleString('es-PE', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
   }
 
-  private fmtFecha(fecha: Date): string {
+  private fmtCantidad(valor: number): string {
+    return Number(valor || 0).toLocaleString('es-PE', {
+      maximumFractionDigits: 2,
+    });
+  }
+
+  private fechaLarga(fecha: Date): string {
     return fecha.toLocaleDateString('es-PE', {
-      day: '2-digit', month: 'long', year: 'numeric'
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
     });
   }
 }

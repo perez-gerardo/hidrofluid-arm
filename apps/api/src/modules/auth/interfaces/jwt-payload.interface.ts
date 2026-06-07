@@ -13,6 +13,7 @@ export interface UsuarioAutenticado {
   email: string;
   nombre: string;
   apellido: string;
+  telefono?: string | null;
   rol: Rol;
   activo: boolean;
 }

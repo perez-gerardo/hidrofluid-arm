@@ -32,6 +32,9 @@ prisma/migrations/**/migration.sql
 logs/
 *.log
 
+# Codex local QA artifacts
+.codex-docx-render/
+
 # Test coverage
 coverage/
 

@@ -6,6 +6,7 @@ export type Prioridad = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
 export type TipoImagen = 'ANTES' | 'DURANTE' | 'DESPUES' | 'EVIDENCIA_GENERAL';
 export type Plataforma = 'FACEBOOK' | 'INSTAGRAM' | 'AMBOS';
 export type EstadoContenido = 'BORRADOR' | 'APROBADO' | 'PUBLICADO' | 'RECHAZADO';
+export type Moneda = 'PEN' | 'USD';
 
 export interface User {
   id: string;
@@ -42,6 +43,7 @@ export interface Cotizacion {
   subtotal: number;
   igv: number;
   total: number;
+  moneda: Moneda;
   estado: EstadoCotizacion;
   validaHasta: string;
   notas?: string;
@@ -59,6 +61,7 @@ export interface OrdenTrabajo {
   id: string;
   numero: string;
   cotizacionId: string;
+  cotizacion?: Pick<Cotizacion, 'id' | 'numero' | 'total'>;
   clienteId: string;
   cliente?: Cliente;
   equipoId?: string;

@@ -11,6 +11,7 @@ import { PrismaService } from '@/modules/prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { RegistroDto } from './dto/registro.dto';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { JwtPayload, RespuestaLogin, UsuarioAutenticado } from './interfaces/jwt-payload.interface';
 
 const SALT_ROUNDS = 10;
@@ -80,6 +81,7 @@ export class AuthService {
         email: true,
         nombre: true,
         apellido: true,
+        telefono: true,
         rol: true,
         activo: true,
       },
@@ -106,6 +108,28 @@ export class AuthService {
     }
 
     return usuario;
+  }
+
+  async actualizarPerfil(userId: string, dto: UpdateProfileDto): Promise<UsuarioAutenticado> {
+    await this.perfil(userId);
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        nombre: dto.nombre.trim(),
+        apellido: dto.apellido.trim(),
+        telefono: dto.telefono?.trim() || null,
+      },
+      select: {
+        id: true,
+        email: true,
+        nombre: true,
+        apellido: true,
+        telefono: true,
+        rol: true,
+        activo: true,
+      },
+    });
   }
 
   async cambiarPassword(userId: string, dto: CambiarPasswordDto): Promise<void> {
