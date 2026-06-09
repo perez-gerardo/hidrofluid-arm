@@ -30,7 +30,7 @@
 
 /* ─── FALLBACKS (antes de que ThemeProvider inyecte valores) ─────────── */
 @layer base {
-  /* Paleta oficial Hidrofluid — Azul Celeste + Cian sobre Azul Noche */
+  /* Paleta oficial Hidrofluid — Azul Celeste + Cian sobre Azul Noche oscuro */
   :root {
     --accent-primary:        #3B82F6;
     --accent-primary-hover:  #2563EB;
@@ -41,8 +41,8 @@
     --accent-secondary-bg:   rgba(6,182,212,0.12);
 
     --theme-bg-main:         #0F1117;
-    --theme-bg-card:         rgba(24,27,38,0.75);
-    --theme-bg-sidebar:      rgba(13,15,22,0.96);
+    --theme-bg-card:         #181B26;
+    --theme-bg-sidebar:      #0D0F16;
     --theme-border-subtle:   rgba(226,232,240,0.08);
     --theme-text-primary:    #EFF6FF;
     --theme-text-secondary:  #94A3B8;

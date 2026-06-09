@@ -91,7 +91,7 @@ export default function LoginPage() {
 
           <div className="rounded-xl border border-border-subtle bg-bg-card p-7 shadow-xl sm:p-8">
             <div className="mb-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent2">
                 Acceso autorizado
               </p>
               <h1 className="mt-3 text-3xl font-semibold tracking-tight text-text-primary">
