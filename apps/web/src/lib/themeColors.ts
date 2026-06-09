@@ -46,23 +46,25 @@ interface Palette {
 // ─── DARK ───────────────────────────────────────────────────────────────────
 
 const dark: Record<AccentColor, Palette> = {
+  // Paleta oficial Hidrofluid — industrial, técnico, premium sobrio
+  // Primario: naranja cobre industrial / Acento: dorado técnico
   copper: {
-    primary: '#BF6A3D',
-    primaryHover: '#A8572E',
-    primaryBg: 'rgba(191,106,61,0.12)',
-    primaryGlow: 'rgba(191,106,61,0.30)',
-    secondary: '#5B9279',
-    secondaryHover: '#4A7A64',
-    secondaryBg: 'rgba(91,146,121,0.12)',
-    bgMain: '#16140F',
-    bgCard: 'rgba(37,33,27,0.75)',
-    bgSidebar: 'rgba(19,17,13,0.96)',
-    borderSubtle: 'rgba(255,247,237,0.08)',
-    textPrimary: '#F5F1EA',
-    textSecondary: '#A89C8C',
-    bodyGlowA: 'rgba(191,106,61,0.09)',
-    bodyGlowB: 'rgba(91,146,121,0.06)',
-    inputBg: 'rgba(255,247,237,0.05)',
+    primary: '#C97342',
+    primaryHover: '#B96536',
+    primaryBg: 'rgba(201,115,66,0.12)',
+    primaryGlow: 'rgba(201,115,66,0.30)',
+    secondary: '#D4B15A',
+    secondaryHover: '#C2A04C',
+    secondaryBg: 'rgba(212,177,90,0.12)',
+    bgMain: '#0D0B09',
+    bgCard: '#1B1613',
+    bgSidebar: '#16120F',
+    borderSubtle: '#2B241F',
+    textPrimary: '#F5F2EE',
+    textSecondary: '#B7AEA6',
+    bodyGlowA: 'rgba(201,115,66,0.08)',
+    bodyGlowB: 'rgba(212,177,90,0.05)',
+    inputBg: 'rgba(245,242,238,0.05)',
   },
   blue: {
     primary: '#3B82F6',
@@ -141,23 +143,24 @@ const dark: Record<AccentColor, Palette> = {
 // ─── LIGHT ──────────────────────────────────────────────────────────────────
 
 const light: Record<AccentColor, Palette> = {
+  // Paleta oficial Hidrofluid en claro — cobre industrial sobre crema cálido
   copper: {
-    primary: '#B85A2A',
-    primaryHover: '#9E4B22',
-    primaryBg: 'rgba(184,90,42,0.08)',
-    primaryGlow: 'rgba(184,90,42,0.20)',
-    secondary: '#4A7A64',
-    secondaryHover: '#3B6352',
-    secondaryBg: 'rgba(74,122,100,0.08)',
+    primary: '#B96536',
+    primaryHover: '#8C4A28',
+    primaryBg: 'rgba(185,101,54,0.08)',
+    primaryGlow: 'rgba(185,101,54,0.20)',
+    secondary: '#A8893E',
+    secondaryHover: '#8F7434',
+    secondaryBg: 'rgba(168,137,62,0.10)',
     bgMain: '#F8F5F0',
     bgCard: 'rgba(255,255,255,0.92)',
     bgSidebar: 'rgba(250,248,244,0.98)',
-    borderSubtle: 'rgba(40,30,20,0.10)',
+    borderSubtle: 'rgba(43,36,31,0.12)',
     textPrimary: '#1E160E',
     textSecondary: '#6B5A4A',
-    bodyGlowA: 'rgba(184,90,42,0.06)',
-    bodyGlowB: 'rgba(74,122,100,0.04)',
-    inputBg: 'rgba(40,30,20,0.04)',
+    bodyGlowA: 'rgba(185,101,54,0.06)',
+    bodyGlowB: 'rgba(168,137,62,0.04)',
+    inputBg: 'rgba(43,36,31,0.04)',
   },
   blue: {
     primary: '#2563EB',

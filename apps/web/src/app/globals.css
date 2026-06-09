@@ -30,24 +30,25 @@
 
 /* ─── FALLBACKS (antes de que ThemeProvider inyecte valores) ─────────── */
 @layer base {
+  /* Paleta oficial Hidrofluid — naranja cobre industrial + dorado técnico sobre negro cálido */
   :root {
-    --accent-primary:        #BF6A3D;
-    --accent-primary-hover:  #A8572E;
-    --accent-primary-bg:     rgba(191,106,61,0.12);
-    --accent-primary-glow:   rgba(191,106,61,0.30);
-    --accent-secondary:      #5B9279;
-    --accent-secondary-hover:#4A7A64;
-    --accent-secondary-bg:   rgba(91,146,121,0.12);
+    --accent-primary:        #C97342;
+    --accent-primary-hover:  #B96536;
+    --accent-primary-bg:     rgba(201,115,66,0.12);
+    --accent-primary-glow:   rgba(201,115,66,0.30);
+    --accent-secondary:      #D4B15A;
+    --accent-secondary-hover:#C2A04C;
+    --accent-secondary-bg:   rgba(212,177,90,0.12);
 
-    --theme-bg-main:         #16140F;
-    --theme-bg-card:         rgba(37,33,27,0.75);
-    --theme-bg-sidebar:      rgba(19,17,13,0.96);
-    --theme-border-subtle:   rgba(255,247,237,0.08);
-    --theme-text-primary:    #F5F1EA;
-    --theme-text-secondary:  #A89C8C;
-    --theme-body-glow-a:     rgba(191,106,61,0.09);
-    --theme-body-glow-b:     rgba(91,146,121,0.06);
-    --theme-input-bg:        rgba(255,247,237,0.05);
+    --theme-bg-main:         #0D0B09;
+    --theme-bg-card:         #1B1613;
+    --theme-bg-sidebar:      #16120F;
+    --theme-border-subtle:   #2B241F;
+    --theme-text-primary:    #F5F2EE;
+    --theme-text-secondary:  #B7AEA6;
+    --theme-body-glow-a:     rgba(201,115,66,0.08);
+    --theme-body-glow-b:     rgba(212,177,90,0.05);
+    --theme-input-bg:        rgba(245,242,238,0.05);
   }
 
   /* ─── Body ──────────────────────────────────────────────────────────── */

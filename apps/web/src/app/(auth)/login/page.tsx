@@ -176,7 +176,7 @@ export default function LoginPage() {
                 className={cn(
                   'mt-2 flex w-full items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold transition-colors',
                   isSubmitting
-                    ? 'cursor-not-allowed bg-slate-700 text-slate-400'
+                    ? 'cursor-not-allowed bg-[#3A302A] text-[#857A71]'
                     : 'bg-brand-copper text-bg-main hover:bg-brand-copper-hover'
                 )}
               >
@@ -201,7 +201,7 @@ export default function LoginPage() {
         </div>
       </section>
 
-      <section className="hidden min-h-screen border-l border-border-subtle bg-[#1B1611] p-5 lg:block">
+      <section className="hidden min-h-screen border-l border-border-subtle bg-[#16120F] p-5 lg:block">
         <div className="relative h-full overflow-hidden rounded-2xl border border-white/10 bg-black">
           {companyImages.map((image, index) => (
             <img
@@ -217,15 +217,15 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/35 to-black/10 pointer-events-none" />
           <div className="absolute inset-x-0 bottom-0 p-8 xl:p-10 z-10">
             <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-200">
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#D4B15A]">
                 HIDROFLUID SERVICE S.A.C.
               </p>
-              <h2 className="mt-3 max-w-xl text-4xl font-semibold leading-tight text-white xl:text-5xl">
+              <h2 className="mt-3 max-w-xl text-3xl font-semibold leading-tight text-[#F5F2EE] xl:text-4xl">
                 Control operativo para servicios tecnicos de campo.
               </h2>
-              <p className="mt-4 max-w-lg text-sm leading-7 text-slate-200">
-                Gestiona clientes, cotizaciones, trabajadores, ordenes de
-                trabajo y reportes desde una sola plataforma.
+              <p className="mt-4 max-w-lg text-sm leading-7 text-[#B7AEA6]">
+                Gestion operativa, cotizaciones y automatizacion de marketing
+                tecnico con IA.
               </p>
             </div>
           </div>
