@@ -6,6 +6,8 @@ export type Prioridad = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
 export type TipoImagen = 'ANTES' | 'DURANTE' | 'DESPUES' | 'EVIDENCIA_GENERAL';
 export type Plataforma = 'FACEBOOK' | 'INSTAGRAM' | 'AMBOS';
 export type EstadoContenido = 'BORRADOR' | 'APROBADO' | 'PUBLICADO' | 'RECHAZADO';
+export type TipoProveedorIa = 'GEMINI' | 'CLOUDINARY' | 'OLLAMA';
+export type EstadoAgente = 'CONECTADO' | 'ERROR' | 'NO_CONFIGURADO' | 'INACTIVO';
 export type Moneda = 'PEN' | 'USD';
 
 export interface User {
@@ -102,6 +104,26 @@ export interface ContenidoMarketing {
   postId?: string;
   postUrl?: string;
   createdAt: string;
+}
+
+export interface AgenteIa {
+  id: string;
+  tipo: TipoProveedorIa;
+  nombre: string;
+  modelo: string;
+  activo: boolean;
+  estado: EstadoAgente;
+  apiKeyEnmascarada: string | null;
+  cloudName: string | null;
+  baseUrl: string | null;
+  tokensEntrada: number;
+  tokensSalida: number;
+  tokensTotal: number;
+  solicitudes: number;
+  ultimoError: string | null;
+  ultimaPruebaAt: string | null;
+  configurado: boolean;
+  usadoPor: string[];
 }
 
 export interface ApiResponse<T> {

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import {
+  Bot,
   BarChart3,
   ClipboardList,
   Image as ImageIcon,
@@ -27,6 +28,7 @@ const navItems = [
   { href: '/ordenes',        label: 'Órdenes de Trabajo',  icon: ClipboardList },
   { href: '/staff',          label: 'Personal / RRHH',     icon: UserCog },
   { href: '/ia',             label: 'Generador IA',        icon: Sparkles, accent: true },
+  { href: '/agentes',        label: 'Agentes (IA)',        icon: Bot },
   { href: '/contenido',      label: 'Banco de Contenido',  icon: ImageIcon },
   { href: '/leads',          label: 'Prospección',         icon: Target },
   { href: '/automatizaciones', label: 'Automatizaciones',  icon: Zap },

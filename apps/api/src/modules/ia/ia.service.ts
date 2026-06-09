@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { Plataforma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CloudinaryService } from '@/modules/cloudinary/cloudinary.service';
+import { AgentesService } from '@/modules/agentes/agentes.service';
 import { GeneratePostDto } from './dto/generate-post.dto';
 import { GenerateContentDto } from './dto/generate-content.dto';
 import { GenerateImageDto } from './dto/generate-image.dto';
@@ -19,7 +19,7 @@ export interface ContenidoGenerado {
 export interface ImagenGenerada {
   url: string;
   publicId: string;
-  origen: 'gemini' | 'cloudinary' | 'ot';
+  origen: 'gemini' | 'cloudinary' | 'ot' | 'ollama';
 }
 
 type OrdenContexto = {
@@ -33,16 +33,11 @@ type OrdenContexto = {
 
 @Injectable()
 export class IaService {
-  private readonly genAI: GoogleGenerativeAI;
-
   constructor(
     private readonly prisma: PrismaService,
-    private readonly config: ConfigService,
     private readonly cloudinary: CloudinaryService,
-  ) {
-    const apiKey = this.config.get<string>('GEMINI_API_KEY') ?? '';
-    this.genAI = new GoogleGenerativeAI(apiKey);
-  }
+    private readonly agentes: AgentesService,
+  ) {}
 
   async generarPost(dto: GeneratePostDto): Promise<ContenidoGenerado> {
     const orden = await this.obtenerOrden(dto.ordenId);
@@ -56,17 +51,17 @@ export class IaService {
   }
 
   async generarContenidoLibre(dto: GenerateContentDto): Promise<ContenidoGenerado> {
-    const apiKey = this.config.get<string>('GEMINI_API_KEY');
     const promptImagen = `${dto.tipoServicio}. ${dto.detalles ?? ''}`.trim();
+    const apiKey = await this.agentes.obtenerApiKeyGemini();
 
     let contenido: ContenidoGenerado;
-    if (!apiKey || apiKey === 'AIza...') {
-      contenido = this.borradorLibreLocal(dto);
+    if (!apiKey) {
+      contenido = await this.borradorLibreConFallback(dto);
     } else {
       try {
-        contenido = await this.llamarGeminiLibre(dto);
+        contenido = await this.llamarGeminiLibre(dto, apiKey);
       } catch {
-        contenido = this.borradorLibreLocal(dto);
+        contenido = await this.borradorLibreConFallback(dto);
       }
     }
 
@@ -86,21 +81,21 @@ export class IaService {
   private async generarImagenInterna(
     sugerencia: string,
     fotoOrigenUrl?: string,
-    ordenId?: string,
+    _ordenId?: string,
     promptExtra?: string,
   ): Promise<ImagenGenerada> {
     const prompt = promptExtra ?? sugerencia;
-    const apiKey = this.config.get<string>('GEMINI_API_KEY');
+    const apiKey = await this.agentes.obtenerApiKeyGemini();
 
-    if (apiKey && apiKey !== 'AIza...') {
+    if (apiKey) {
       try {
-        const imagenGemini = await this.llamarImagenGemini(prompt);
+        const imagenGemini = await this.llamarImagenGemini(prompt, apiKey);
         if (imagenGemini) {
           const subida = await this.cloudinary.subirBufferGenerado(imagenGemini);
           return { ...subida, origen: 'gemini' };
         }
       } catch {
-        /* continuar con fallback */
+        /* fallback */
       }
     }
 
@@ -113,15 +108,8 @@ export class IaService {
     return { ...pieza, origen: 'cloudinary' };
   }
 
-  /** Intenta generar imagen con Imagen vía API REST de Google */
-  private async llamarImagenGemini(prompt: string): Promise<Buffer | null> {
-    const apiKey = this.config.get<string>('GEMINI_API_KEY');
-    if (!apiKey) return null;
-
-    const modelos = [
-      'imagen-3.0-generate-002',
-      'imagen-3.0-fast-generate-001',
-    ];
+  private async llamarImagenGemini(prompt: string, apiKey: string): Promise<Buffer | null> {
+    const modelos = ['imagen-3.0-generate-002', 'imagen-3.0-fast-generate-001'];
 
     for (const modelo of modelos) {
       try {
@@ -131,7 +119,9 @@ export class IaService {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              instances: [{ prompt: `Foto profesional de servicio técnico industrial peruano, estilo corporativo azul celeste y blanco, marca HIDROFLUID: ${prompt}` }],
+              instances: [{
+                prompt: `Foto profesional de servicio técnico industrial peruano, estilo corporativo azul celeste y blanco, marca HIDROFLUID: ${prompt}`,
+              }],
               parameters: { sampleCount: 1, aspectRatio: '1:1' },
             }),
           },
@@ -140,11 +130,12 @@ export class IaService {
         if (!res.ok) continue;
 
         const json = (await res.json()) as {
-          predictions?: { bytesBase64Encoded?: string; mimeType?: string }[];
+          predictions?: { bytesBase64Encoded?: string }[];
         };
 
         const base64 = json.predictions?.[0]?.bytesBase64Encoded;
         if (base64) {
+          await this.agentes.registrarUsoGemini(0, 1);
           return Buffer.from(base64, 'base64');
         }
       } catch {
@@ -160,15 +151,64 @@ export class IaService {
     plataforma: Plataforma,
     tono: string,
   ): Promise<ContenidoGenerado> {
-    const apiKey = this.config.get<string>('GEMINI_API_KEY');
-    if (!apiKey || apiKey === 'AIza...') {
+    const apiKey = await this.agentes.obtenerApiKeyGemini();
+    if (!apiKey) {
       return this.generarBorradorLocal(orden, plataforma);
     }
     try {
-      return await this.llamarGemini(orden, plataforma, tono);
+      return await this.llamarGemini(orden, plataforma, tono, apiKey);
     } catch {
       return this.generarBorradorLocal(orden, plataforma);
     }
+  }
+
+  private async borradorLibreConFallback(dto: GenerateContentDto): Promise<ContenidoGenerado> {
+    const ollamaUrl = await this.agentes.obtenerOllamaBaseUrl();
+    if (ollamaUrl) {
+      try {
+        return await this.llamarOllama(dto, ollamaUrl);
+      } catch {
+        /* local */
+      }
+    }
+    return this.borradorLibreLocal(dto);
+  }
+
+  private async llamarOllama(dto: GenerateContentDto, baseUrl: string): Promise<ContenidoGenerado> {
+    const agente = await this.prisma.configuracionAgente.findUnique({
+      where: { tipo: 'OLLAMA' },
+    });
+    const modelo = agente?.modelo || 'llama3.2';
+
+    const res = await fetch(`${baseUrl.replace(/\/$/, '')}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: modelo,
+        prompt: `Genera un post de marketing para HIDROFLUID sobre: ${dto.tipoServicio}. ${dto.detalles ?? ''}. Responde en JSON con titulo, caption, hashtags array, sugerenciaImagen.`,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(60000),
+    });
+
+    if (!res.ok) throw new Error('Ollama no respondió');
+
+    const json = (await res.json()) as { response?: string };
+    const match = json.response?.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error('Sin JSON de Ollama');
+
+    const parsed = JSON.parse(match[0]) as ContenidoGenerado;
+    await this.prisma.configuracionAgente.updateMany({
+      where: { tipo: 'OLLAMA' },
+      data: { solicitudes: { increment: 1 } },
+    });
+
+    return {
+      titulo: parsed.titulo ?? `${dto.tipoServicio} — HIDROFLUID`,
+      caption: parsed.caption ?? '',
+      hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : ['#Hidrofluid'],
+      sugerenciaImagen: parsed.sugerenciaImagen ?? dto.tipoServicio,
+    };
   }
 
   private async obtenerOrden(ordenId: string): Promise<OrdenContexto> {
@@ -185,29 +225,27 @@ export class IaService {
     return orden;
   }
 
-  private async llamarGeminiLibre(dto: GenerateContentDto): Promise<ContenidoGenerado> {
-    const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+  private async llamarGeminiLibre(dto: GenerateContentDto, apiKey: string): Promise<ContenidoGenerado> {
+    const modelo = await this.agentes.obtenerModeloGemini();
+    const genAI = this.agentes.crearClienteGemini(apiKey);
+    const model = genAI.getGenerativeModel({ model: modelo });
     const maxCaracteres = dto.plataforma === Plataforma.INSTAGRAM ? 2200 : 63206;
 
     const prompt = `
-Eres el asistente de marketing de HIDROFLUID SERVICE S.A.C., empresa peruana de servicios hidráulicos e industriales.
+Eres el asistente de marketing de HIDROFLUID SERVICE S.A.C.
 Genera contenido para ${dto.plataforma}.
-
 SERVICIO: ${dto.tipoServicio}
-DETALLES: ${dto.detalles ?? 'Sin detalles adicionales'}
+DETALLES: ${dto.detalles ?? 'Sin detalles'}
 TONO: ${dto.tono ?? 'profesional'}
-Máximo ${maxCaracteres} caracteres en el caption.
+Máximo ${maxCaracteres} caracteres.
 
-Responde ÚNICAMENTE con JSON válido:
-{
-  "titulo": "Título corto (max 80 chars)",
-  "caption": "Caption completo",
-  "hashtags": ["#Hidrofluid", "...hasta 10"],
-  "sugerenciaImagen": "Descripción visual para generar imagen de marketing"
-}
+Responde ÚNICAMENTE con JSON:
+{"titulo":"","caption":"","hashtags":[],"sugerenciaImagen":""}
 `.trim();
 
     const resultado = await model.generateContent(prompt);
+    await this.registrarTokensGemini(resultado.response);
+
     const texto = resultado.response.text();
     const match = texto.match(/\{[\s\S]*\}/);
     if (!match) throw new Error('Sin JSON');
@@ -235,51 +273,52 @@ Responde ÚNICAMENTE con JSON válido:
     orden: OrdenContexto,
     plataforma: Plataforma,
     tono: string,
+    apiKey: string,
   ): Promise<ContenidoGenerado> {
-    const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const modelo = await this.agentes.obtenerModeloGemini();
+    const genAI = this.agentes.crearClienteGemini(apiKey);
+    const model = genAI.getGenerativeModel({ model: modelo });
     const maxCaracteres = plataforma === Plataforma.INSTAGRAM ? 2200 : 63206;
     const nombreCliente = orden.cliente?.nombre ?? 'cliente';
 
     const prompt = `
-Eres el asistente de marketing de HIDROFLUID SERVICE S.A.C., empresa peruana de servicios hidráulicos e industriales.
-Genera contenido atractivo para ${plataforma} sobre un trabajo técnico completado.
+Eres el asistente de marketing de HIDROFLUID SERVICE S.A.C.
+Genera contenido para ${plataforma} sobre trabajo técnico completado.
 
-DATOS DEL SERVICIO:
-- OT: ${orden.numero}
-- Cliente: ${nombreCliente}
-- Problema reportado: ${orden.problemaReportado}
-- Diagnóstico: ${orden.diagnostico ?? 'No especificado'}
-- Trabajo realizado: ${orden.trabajoRealizado ?? 'No especificado'}
-- Fotos disponibles: ${orden.imagenes.length}
+OT: ${orden.numero}
+Cliente: ${nombreCliente}
+Problema: ${orden.problemaReportado}
+Diagnóstico: ${orden.diagnostico ?? 'N/A'}
+Trabajo: ${orden.trabajoRealizado ?? 'N/A'}
+Tono: ${tono}
+Máximo ${maxCaracteres} caracteres.
 
-INSTRUCCIONES:
-- Tono: ${tono}
-- Máximo ${maxCaracteres} caracteres para el caption
-- Destaca la calidad del servicio, la experiencia técnica y el resultado obtenido
-- Incluye llamado a la acción al final
-- Los hashtags deben ser relevantes para el sector industrial/hidráulico peruano
-
-Responde ÚNICAMENTE con un JSON válido con esta estructura exacta:
-{
-  "titulo": "Título corto del post (max 80 chars)",
-  "caption": "Caption completo del post",
-  "hashtags": ["#Hidrofluid", "#ServicioTecnico", "...hasta 10 hashtags"],
-  "sugerenciaImagen": "Descripción de qué imagen usar o cómo editarla"
-}
+Responde ÚNICAMENTE con JSON:
+{"titulo":"","caption":"","hashtags":[],"sugerenciaImagen":""}
 `.trim();
 
     const resultado = await model.generateContent(prompt);
+    await this.registrarTokensGemini(resultado.response);
+
     const texto = resultado.response.text();
     const match = texto.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error('Respuesta de Gemini sin JSON válido');
+    if (!match) throw new Error('Sin JSON');
 
     const parsed = JSON.parse(match[0]) as ContenidoGenerado;
     return {
-      titulo: parsed.titulo ?? `Servicio técnico completado — ${orden.numero}`,
+      titulo: parsed.titulo ?? `Servicio técnico — ${orden.numero}`,
       caption: parsed.caption ?? '',
       hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : [],
-      sugerenciaImagen: parsed.sugerenciaImagen ?? 'Usar foto del trabajo realizado',
+      sugerenciaImagen: parsed.sugerenciaImagen ?? 'Foto del trabajo realizado',
     };
+  }
+
+  private async registrarTokensGemini(response: { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } }) {
+    const entrada = response.usageMetadata?.promptTokenCount ?? 0;
+    const salida = response.usageMetadata?.candidatesTokenCount ?? 0;
+    if (entrada || salida) {
+      await this.agentes.registrarUsoGemini(entrada, salida);
+    }
   }
 
   private generarBorradorLocal(orden: OrdenContexto, plataforma: Plataforma): ContenidoGenerado {
@@ -288,19 +327,9 @@ Responde ÚNICAMENTE con un JSON válido con esta estructura exacta:
 
     return {
       titulo: `Servicio técnico completado — ${orden.numero}`,
-      caption: `✅ Trabajo completado con éxito para ${nombreCliente}.\n\n${trabajo}\n\nEn HIDROFLUID SERVICE S.A.C. garantizamos calidad y precisión en cada servicio. Contáctanos para una evaluación gratuita.\n\n📞 946 897 942 | 971 537 667`,
-      hashtags: [
-        '#Hidrofluid',
-        '#ServicioTecnico',
-        '#MantenimientoIndustrial',
-        '#Hidraulica',
-        '#Peru',
-        '#Lima',
-        '#CalidadIndustrial',
-        '#Neumatica',
-      ],
-      sugerenciaImagen:
-        `Usar foto del trabajo ${plataforma === Plataforma.INSTAGRAM ? '(formato cuadrado 1:1)' : ''} con logo de Hidrofluid en la esquina.`,
+      caption: `✅ Trabajo completado con éxito para ${nombreCliente}.\n\n${trabajo}\n\nEn HIDROFLUID SERVICE S.A.C. garantizamos calidad y precisión en cada servicio.\n\n📞 946 897 942 | 971 537 667`,
+      hashtags: ['#Hidrofluid', '#ServicioTecnico', '#MantenimientoIndustrial', '#Hidraulica', '#Peru', '#Lima'],
+      sugerenciaImagen: `Foto del trabajo ${plataforma === Plataforma.INSTAGRAM ? '1:1' : ''} con marca Hidrofluid`,
     };
   }
 }

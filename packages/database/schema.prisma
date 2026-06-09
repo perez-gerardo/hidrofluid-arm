@@ -63,6 +63,19 @@ enum EstadoContenido {
   RECHAZADO
 }
 
+enum TipoProveedorIa {
+  GEMINI
+  CLOUDINARY
+  OLLAMA
+}
+
+enum EstadoAgente {
+  CONECTADO
+  ERROR
+  NO_CONFIGURADO
+  INACTIVO
+}
+
 // ─── MODELOS ─────────────────────────────────────────────────────────────────
 
 /// Usuarios internos del sistema (Admin, Gerente, Técnico)
@@ -239,4 +252,28 @@ model ContenidoMarketing {
   orden OrdenTrabajo? @relation(fields: [ordenId], references: [id])
 
   @@map("contenido_marketing")
+}
+
+/// Configuración de proveedores IA (Gemini, Cloudinary, Ollama)
+/// Las API keys se almacenan cifradas — el admin las gestiona desde Agentes (IA)
+model ConfiguracionAgente {
+  id               String          @id @default(cuid())
+  tipo             TipoProveedorIa @unique
+  nombre           String
+  modelo           String          @default("")
+  apiKeyCifrada    String?
+  apiSecretCifrada String?
+  cloudName        String?
+  baseUrl          String?
+  activo           Boolean         @default(true)
+  tokensEntrada    Int             @default(0)
+  tokensSalida     Int             @default(0)
+  solicitudes      Int             @default(0)
+  estado           EstadoAgente    @default(NO_CONFIGURADO)
+  ultimoError      String?
+  ultimaPruebaAt   DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@map("configuracion_agentes")
 }
