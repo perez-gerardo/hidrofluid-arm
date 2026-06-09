@@ -16,7 +16,7 @@ interface ThemeContextValue extends ThemeSettings {
   update: (patch: Partial<ThemeSettings>) => void;
 }
 
-const DEFAULT_SETTINGS: ThemeSettings = { mode: 'dark', accent: 'copper' };
+const DEFAULT_SETTINGS: ThemeSettings = { mode: 'dark', accent: 'blue' };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
