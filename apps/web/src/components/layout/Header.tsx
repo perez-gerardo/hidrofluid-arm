@@ -121,6 +121,7 @@ export default function Header() {
   };
 
   return (
+    <>
     <header className="h-16 border-b border-border-subtle flex items-center justify-between px-8 bg-bg-main/75 backdrop-blur-sm sticky top-0 z-40">
       <div className="flex items-center gap-4 flex-1">
         <form onSubmit={buscar} className="relative max-w-md w-full">
@@ -210,64 +211,66 @@ export default function Header() {
         </button>
       </div>
 
-      {showProfile && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowProfile(false)} />
-          <div className="relative z-10 w-full max-w-md rounded-2xl border border-border-subtle bg-bg-sidebar shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border-subtle p-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-copper/10 text-brand-copper">
-                  <UserRound className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-text-primary">Mi perfil</h2>
-                  <p className="text-xs text-text-secondary">Actualiza el nombre visible del administrador.</p>
-                </div>
+    </header>
+
+    {showProfile && (
+      <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowProfile(false)} />
+        <div className="relative z-10 w-full max-w-md rounded-2xl border border-border-subtle bg-bg-sidebar shadow-2xl">
+          <div className="flex items-center justify-between border-b border-border-subtle p-5">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-copper/10 text-brand-copper">
+                <UserRound className="h-5 w-5" />
               </div>
-              <button onClick={() => setShowProfile(false)} className="rounded-lg p-2 text-text-secondary hover:bg-white/5">
-                <X className="h-4 w-4" />
-              </button>
+              <div>
+                <h2 className="text-lg font-bold text-text-primary">Mi perfil</h2>
+                <p className="text-xs text-text-secondary">Actualiza el nombre visible del administrador.</p>
+              </div>
             </div>
+            <button onClick={() => setShowProfile(false)} className="rounded-lg p-2 text-text-secondary hover:bg-white/5">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
 
-            <div className="space-y-3 p-5">
-              <input
-                value={profileForm.nombre}
-                onChange={(event) => setProfileForm((current) => ({ ...current, nombre: event.target.value }))}
-                placeholder="Nombre"
-                className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-copper/50"
-              />
-              <input
-                value={profileForm.apellido}
-                onChange={(event) => setProfileForm((current) => ({ ...current, apellido: event.target.value }))}
-                placeholder="Apellido"
-                className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-copper/50"
-              />
-              <input
-                value={profileForm.telefono}
-                onChange={(event) => setProfileForm((current) => ({ ...current, telefono: event.target.value.replace(/\D/g, '').slice(0, 9) }))}
-                placeholder="Teléfono peruano"
-                className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-copper/50"
-              />
+          <div className="space-y-3 p-5">
+            <input
+              value={profileForm.nombre}
+              onChange={(event) => setProfileForm((current) => ({ ...current, nombre: event.target.value }))}
+              placeholder="Nombre"
+              className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-copper/50"
+            />
+            <input
+              value={profileForm.apellido}
+              onChange={(event) => setProfileForm((current) => ({ ...current, apellido: event.target.value }))}
+              placeholder="Apellido"
+              className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-copper/50"
+            />
+            <input
+              value={profileForm.telefono}
+              onChange={(event) => setProfileForm((current) => ({ ...current, telefono: event.target.value.replace(/\D/g, '').slice(0, 9) }))}
+              placeholder="Teléfono peruano"
+              className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-copper/50"
+            />
 
-              {profileError && (
-                <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
-                  {profileError}
-                </p>
-              )}
+            {profileError && (
+              <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+                {profileError}
+              </p>
+            )}
 
-              <div className="flex justify-end gap-3 pt-2">
-                <button onClick={() => setShowProfile(false)} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">
-                  Cancelar
-                </button>
-                <button onClick={saveProfile} disabled={savingProfile} className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
-                  {savingProfile && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Guardar cambios
-                </button>
-              </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <button onClick={() => setShowProfile(false)} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">
+                Cancelar
+              </button>
+              <button onClick={saveProfile} disabled={savingProfile} className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
+                {savingProfile && <Loader2 className="h-4 w-4 animate-spin" />}
+                Guardar cambios
+              </button>
             </div>
           </div>
         </div>
-      )}
-    </header>
+      </div>
+    )}
+    </>
   );
 }

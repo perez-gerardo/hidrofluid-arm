@@ -47,13 +47,11 @@ export default function Sidebar() {
       {/* Logo */}
       <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-4">
         {open ? (
-          <div className="flex items-center gap-2 overflow-hidden rounded-xl bg-white px-3 py-2 shadow-sm">
-            <img
-              src="/hidrofluid-logo-v2.png?v=20260606"
-              alt="Hidrofluid Service SAC"
-              className="h-8 w-auto max-w-[140px] object-contain"
-            />
-          </div>
+          <img
+            src="/hidrofluid-logo-v2.png?v=20260606"
+            alt="Hidrofluid Service SAC"
+            className="logo-adaptive h-9 w-auto max-w-[160px] object-contain"
+          />
         ) : (
           <img
             src="/hidrofluid-mark.png"

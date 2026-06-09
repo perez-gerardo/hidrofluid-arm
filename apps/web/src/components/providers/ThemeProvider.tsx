@@ -44,7 +44,13 @@ function resolveMode(mode: ThemeSettings['mode']): ThemeMode {
 }
 
 export default function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<ThemeSettings>(load);
+  const [settings, setSettings] = useState<ThemeSettings>(DEFAULT_SETTINGS);
+
+  // Cargar configuración de localStorage al montar en el cliente
+  useEffect(() => {
+    setSettings(load());
+  }, []);
+
   const resolvedMode = resolveMode(settings.mode);
 
   const applyAll = useCallback((next: ThemeSettings) => {

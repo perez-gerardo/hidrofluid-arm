@@ -12,20 +12,16 @@ import { cn } from '@/lib/utils';
 
 const companyImages = [
   {
-    src: '/images/login/service-01.jpg',
+    src: 'https://res.cloudinary.com/dv5xr5pyk/image/upload/v1774996731/623461832_122147522696956293_7930199829809806183_n_xovigs.jpg',
     alt: 'Servicio tecnico de Hidrofluid',
   },
   {
-    src: '/images/login/service-02.jpg',
+    src: 'https://res.cloudinary.com/dv5xr5pyk/image/upload/v1774995537/627721114_122148381434956293_2534624074246922504_n_optyyd.jpg',
     alt: 'Equipo tecnico de Hidrofluid',
   },
   {
-    src: '/images/login/service-03.jpg',
+    src: 'https://res.cloudinary.com/dv5xr5pyk/image/upload/v1774995517/625862263_122148381338956293_7979244023650224927_n_k9pgef.jpg',
     alt: 'Mantenimiento realizado por Hidrofluid',
-  },
-  {
-    src: '/images/login/service-04.jpg',
-    alt: 'Trabajo operativo de Hidrofluid',
   },
 ];
 
