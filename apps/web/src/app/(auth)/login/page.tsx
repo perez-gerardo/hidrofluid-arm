@@ -82,7 +82,7 @@ export default function LoginPage() {
             <img
               src="/hidrofluid-logo-v2.png"
               alt="Hidrofluid Service SAC"
-              className="h-14 w-auto object-contain dark:brightness-0 dark:invert"
+              className="h-14 w-auto object-contain brightness-0 dark:brightness-100 dark:invert"
             />
             <p className="mt-4 text-sm font-medium text-text-secondary">
               Plataforma interna de operaciones y servicios tecnicos.
@@ -116,7 +116,7 @@ export default function LoginPage() {
                     placeholder="admin@hidrofluid.com"
                     autoComplete="email"
                     className={cn(
-                      'w-full rounded-lg border bg-white/5 py-3 pl-10 pr-4 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none',
+                      'w-full rounded-lg border py-3 pl-10 pr-4 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none [background:var(--theme-input-bg)]',
                       errors.email
                         ? 'border-red-500/50 focus:border-red-500'
                         : 'border-border-subtle focus:border-accent/70'
@@ -140,7 +140,7 @@ export default function LoginPage() {
                     placeholder="********"
                     autoComplete="current-password"
                     className={cn(
-                      'w-full rounded-lg border bg-white/5 py-3 pl-10 pr-12 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none',
+                      'w-full rounded-lg border py-3 pl-10 pr-12 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none [background:var(--theme-input-bg)]',
                       errors.password
                         ? 'border-red-500/50 focus:border-red-500'
                         : 'border-border-subtle focus:border-accent/70'
@@ -150,7 +150,7 @@ export default function LoginPage() {
                     type="button"
                     aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-text-secondary transition-colors hover:bg-black/5 dark:hover:bg-white/5 hover:text-text-primary"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -176,8 +176,8 @@ export default function LoginPage() {
                 className={cn(
                   'mt-2 flex w-full items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold transition-colors',
                   isSubmitting
-                    ? 'cursor-not-allowed opacity-50 bg-accent text-bg-main'
-                    : 'bg-accent text-bg-main hover:bg-accent-hover'
+                    ? 'cursor-not-allowed opacity-50 bg-accent text-white'
+                    : 'bg-accent text-white hover:bg-accent-hover'
                 )}
               >
                 {isSubmitting ? (
@@ -217,13 +217,13 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/35 to-black/10 pointer-events-none" />
           <div className="absolute inset-x-0 bottom-0 p-8 xl:p-10 z-10">
             <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-accent2">
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-400">
                 HIDROFLUID SERVICE S.A.C.
               </p>
-              <h2 className="mt-3 max-w-xl text-3xl font-semibold leading-tight text-text-primary xl:text-4xl">
+              <h2 className="mt-3 max-w-xl text-3xl font-semibold leading-tight text-white xl:text-4xl">
                 Control operativo para servicios tecnicos de campo.
               </h2>
-              <p className="mt-4 max-w-lg text-sm leading-7 text-text-secondary">
+              <p className="mt-4 max-w-lg text-sm leading-7 text-white/70">
                 Gestion operativa, cotizaciones y automatizacion de marketing
                 tecnico con IA.
               </p>
