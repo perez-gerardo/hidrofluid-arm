@@ -1,65 +1,111 @@
 'use client';
 
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { type AccentColor, type ThemeMode, applyThemeToDocument } from '@/lib/themeColors';
 
-export type ThemeMode = 'dark' | 'light' | 'system';
+const STORAGE_KEY = 'hidrofluid-theme';
+const EVENT_NAME = 'hidrofluid:theme-changed';
 
-type ThemeContextValue = {
-  mode: ThemeMode;
-  setMode: (mode: ThemeMode) => void;
-};
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
-const storageKey = 'hidrofluid-theme-mode';
-
-function getInitialMode(): ThemeMode {
-  if (typeof window === 'undefined') return 'dark';
-  const saved = window.localStorage.getItem(storageKey);
-  if (saved === 'dark' || saved === 'light' || saved === 'system') return saved;
-  return 'dark';
+interface ThemeSettings {
+  mode: 'light' | 'dark' | 'system';
+  accent: AccentColor;
 }
 
-function resolveTheme(mode: ThemeMode) {
+interface ThemeContextValue extends ThemeSettings {
+  resolvedMode: ThemeMode;
+  update: (patch: Partial<ThemeSettings>) => void;
+}
+
+const DEFAULT_SETTINGS: ThemeSettings = { mode: 'dark', accent: 'copper' };
+
+const ThemeContext = createContext<ThemeContextValue | null>(null);
+
+function load(): ThemeSettings {
+  if (typeof window === 'undefined') return DEFAULT_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<ThemeSettings>;
+      return {
+        mode: parsed.mode ?? DEFAULT_SETTINGS.mode,
+        accent: parsed.accent ?? DEFAULT_SETTINGS.accent,
+      };
+    }
+  } catch {
+    /* ignorar error de parse */
+  }
+  return DEFAULT_SETTINGS;
+}
+
+function resolveMode(mode: ThemeSettings['mode']): ThemeMode {
   if (mode !== 'system') return mode;
+  if (typeof window === 'undefined') return 'dark';
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 
 export default function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [mode, setModeState] = useState<ThemeMode>(getInitialMode);
+  const [settings, setSettings] = useState<ThemeSettings>(load);
+  const resolvedMode = resolveMode(settings.mode);
 
+  const applyAll = useCallback((next: ThemeSettings) => {
+    const resolved = resolveMode(next.mode);
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.themeMode = next.mode;
+    document.documentElement.style.colorScheme = resolved;
+    applyThemeToDocument(next.accent, resolved);
+  }, []);
+
+  // Aplicar al montar
   useEffect(() => {
-    const applyTheme = () => {
-      document.documentElement.dataset.theme = resolveTheme(mode);
-      document.documentElement.dataset.themeMode = mode;
-      document.documentElement.style.colorScheme = resolveTheme(mode);
-    };
+    applyAll(settings);
+  }, [settings, applyAll]);
 
-    applyTheme();
-
-    if (mode !== 'system') return;
+  // Escuchar cambios del sistema (cuando mode = 'system')
+  useEffect(() => {
+    if (settings.mode !== 'system') return;
     const media = window.matchMedia('(prefers-color-scheme: light)');
-    media.addEventListener('change', applyTheme);
-    return () => media.removeEventListener('change', applyTheme);
-  }, [mode]);
+    const handler = () => applyAll(settings);
+    media.addEventListener('change', handler);
+    return () => media.removeEventListener('change', handler);
+  }, [settings, applyAll]);
+
+  // Escuchar eventos de otras pestañas
+  useEffect(() => {
+    const handler = () => setSettings(load());
+    window.addEventListener(EVENT_NAME, handler);
+    return () => window.removeEventListener(EVENT_NAME, handler);
+  }, []);
+
+  const update = useCallback((patch: Partial<ThemeSettings>) => {
+    setSettings((current) => {
+      const next = { ...current, ...patch };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent(EVENT_NAME));
+      return next;
+    });
+  }, []);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({
-      mode,
-      setMode: (nextMode) => {
-        window.localStorage.setItem(storageKey, nextMode);
-        setModeState(nextMode);
-      },
-    }),
-    [mode]
+    () => ({ ...settings, resolvedMode, update }),
+    [settings, resolvedMode, update]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
-export function useThemeMode() {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error('useThemeMode must be used inside ThemeProvider');
-  }
-  return context;
+export function useTheme() {
+  const ctx = useContext(ThemeContext);
+  if (!ctx) throw new Error('useTheme must be inside ThemeProvider');
+  return ctx;
 }
+
+// Compatibilidad con código que importa useThemeMode
+export function useThemeMode() {
+  const { mode, update } = useTheme();
+  return {
+    mode: mode as 'light' | 'dark' | 'system',
+    setMode: (m: 'light' | 'dark' | 'system') => update({ mode: m }),
+  };
+}
+
+export type { AccentColor, ThemeMode };
