@@ -18,7 +18,7 @@ export class AgentesController {
   }
 
   @Patch(':tipo')
-  @Roles(Rol.ADMIN)
+  @Roles(Rol.ADMIN, Rol.GERENTE)
   actualizar(@Param('tipo', new ParseEnumPipe(TipoProveedorIa)) tipo: TipoProveedorIa, @Body() dto: ActualizarAgenteDto) {
     return this.agentesService.actualizar(tipo, dto);
   }

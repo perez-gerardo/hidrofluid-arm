@@ -1,14 +1,18 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { type AccentColor, type ThemeMode, applyThemeToDocument } from '@/lib/themeColors';
+import {
+  type ThemeMode,
+  DEFAULT_CUSTOM_COLOR,
+  applyCustomColorToDocument,
+} from '@/lib/themeColors';
 
 const STORAGE_KEY = 'hidrofluid-theme';
 const EVENT_NAME = 'hidrofluid:theme-changed';
 
 interface ThemeSettings {
   mode: 'light' | 'dark' | 'system';
-  accent: AccentColor;
+  customColor: string;
 }
 
 interface ThemeContextValue extends ThemeSettings {
@@ -16,7 +20,10 @@ interface ThemeContextValue extends ThemeSettings {
   update: (patch: Partial<ThemeSettings>) => void;
 }
 
-const DEFAULT_SETTINGS: ThemeSettings = { mode: 'dark', accent: 'blue' };
+const DEFAULT_SETTINGS: ThemeSettings = {
+  mode: 'dark',
+  customColor: DEFAULT_CUSTOM_COLOR,
+};
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
@@ -25,14 +32,14 @@ function load(): ThemeSettings {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ThemeSettings>;
+      const parsed = JSON.parse(raw) as Partial<ThemeSettings & { accent?: string }>;
       return {
         mode: parsed.mode ?? DEFAULT_SETTINGS.mode,
-        accent: parsed.accent ?? DEFAULT_SETTINGS.accent,
+        customColor: parsed.customColor ?? DEFAULT_SETTINGS.customColor,
       };
     }
   } catch {
-    /* ignorar error de parse */
+    /* ignorar */
   }
   return DEFAULT_SETTINGS;
 }
@@ -55,15 +62,13 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     document.documentElement.dataset.theme = resolved;
     document.documentElement.dataset.themeMode = next.mode;
     document.documentElement.style.colorScheme = resolved;
-    applyThemeToDocument(next.accent, resolved);
+    applyCustomColorToDocument(next.customColor, resolved);
   }, []);
 
-  // Aplicar al montar
   useEffect(() => {
     applyAll(settings);
   }, [settings, applyAll]);
 
-  // Escuchar cambios del sistema (cuando mode = 'system')
   useEffect(() => {
     if (settings.mode !== 'system') return;
     const media = window.matchMedia('(prefers-color-scheme: light)');
@@ -72,7 +77,6 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     return () => media.removeEventListener('change', handler);
   }, [settings, applyAll]);
 
-  // Escuchar eventos de otras pestañas
   useEffect(() => {
     const handler = () => setSettings(load());
     window.addEventListener(EVENT_NAME, handler);
@@ -90,7 +94,7 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
 
   const value = useMemo<ThemeContextValue>(
     () => ({ ...settings, resolvedMode, update }),
-    [settings, resolvedMode, update]
+    [settings, resolvedMode, update],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -102,7 +106,6 @@ export function useTheme() {
   return ctx;
 }
 
-// Compatibilidad con código que importa useThemeMode
 export function useThemeMode() {
   const { mode, update } = useTheme();
   return {
@@ -111,4 +114,4 @@ export function useThemeMode() {
   };
 }
 
-export type { AccentColor, ThemeMode };
+export type { ThemeMode };

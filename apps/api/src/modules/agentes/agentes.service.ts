@@ -61,11 +61,41 @@ export class AgentesService implements OnModuleInit {
   }
 
   async listar(): Promise<AgenteResumen[]> {
-    const agentes = await this.prisma.configuracionAgente.findMany({
-      orderBy: { tipo: 'asc' },
-    });
+    try {
+      let agentes = await this.prisma.configuracionAgente.findMany({
+        orderBy: { tipo: 'asc' },
+      });
+      if (agentes.length === 0) {
+        await this.inicializarDesdeEnv();
+        agentes = await this.prisma.configuracionAgente.findMany({ orderBy: { tipo: 'asc' } });
+      }
+      return agentes.map((a) => this.aResumen(a));
+    } catch {
+      return this.listarFallback();
+    }
+  }
 
-    return agentes.map((a) => this.aResumen(a));
+  /** Fallback si la migración aún no corrió — la UI sigue mostrando formularios */
+  private listarFallback(): AgenteResumen[] {
+    return (Object.keys(AGENTES_DEFAULT) as TipoProveedorIa[]).map((tipo) => ({
+      id: `fallback-${tipo}`,
+      tipo,
+      nombre: AGENTES_DEFAULT[tipo].nombre,
+      modelo: AGENTES_DEFAULT[tipo].modelo,
+      activo: true,
+      estado: EstadoAgente.NO_CONFIGURADO,
+      apiKeyEnmascarada: null,
+      cloudName: null,
+      baseUrl: tipo === 'OLLAMA' ? 'http://localhost:11434' : null,
+      tokensEntrada: 0,
+      tokensSalida: 0,
+      tokensTotal: 0,
+      solicitudes: 0,
+      ultimoError: 'Ejecuta: cd packages/database && npx prisma migrate deploy',
+      ultimaPruebaAt: null,
+      configurado: false,
+      usadoPor: AGENTES_DEFAULT[tipo].usadoPor,
+    }));
   }
 
   async actualizar(tipo: TipoProveedorIa, dto: ActualizarAgenteDto) {
@@ -85,7 +115,11 @@ export class AgentesService implements OnModuleInit {
 
     const actualizado = await this.prisma.configuracionAgente.update({
       where: { id: agente.id },
-      data,
+      data: {
+        ...data,
+        estado: dto.apiKey || dto.apiSecret || dto.cloudName ? EstadoAgente.CONECTADO : agente.estado,
+        ultimoError: null,
+      },
     });
 
     return this.aResumen(actualizado);
