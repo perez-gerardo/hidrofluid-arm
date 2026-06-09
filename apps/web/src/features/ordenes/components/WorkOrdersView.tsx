@@ -9,7 +9,7 @@ import type { Cotizacion, EstadoOT, OrdenTrabajo, Prioridad, TipoImagen, User } 
 
 const estadoConfig: Record<EstadoOT, { label: string; icon: React.ElementType; color: string }> = {
   COMPLETADA: { label: 'Completada', icon: CheckCircle2, color: 'text-brand-verdigris' },
-  EN_PROCESO: { label: 'En proceso', icon: Clock, color: 'text-amber-400' },
+  EN_PROCESO: { label: 'En proceso', icon: Clock, color: 'text-brand-copper' },
   PENDIENTE: { label: 'Pendiente', icon: AlertCircle, color: 'text-orange-400' },
   CANCELADA: { label: 'Cancelada', icon: AlertCircle, color: 'text-red-400' },
 };
@@ -416,7 +416,7 @@ function OrdenDetalleModal({
 
         <div className="flex flex-wrap justify-end gap-3 border-t border-border-subtle p-6">
           {orden.estado === 'PENDIENTE' && (
-            <button onClick={() => save('EN_PROCESO')} disabled={saving} className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-2 text-sm font-bold text-amber-300 hover:bg-amber-500/20">
+            <button onClick={() => save('EN_PROCESO')} disabled={saving} className="rounded-xl border border-brand-copper/20 bg-brand-copper/10 px-4 py-2 text-sm font-bold text-brand-copper hover:bg-brand-copper/20">
               Iniciar trabajo
             </button>
           )}

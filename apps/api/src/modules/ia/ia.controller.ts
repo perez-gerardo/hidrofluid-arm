@@ -4,6 +4,8 @@ import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { GeneratePostDto } from './dto/generate-post.dto';
+import { GenerateContentDto } from './dto/generate-content.dto';
+import { GenerateImageDto } from './dto/generate-image.dto';
 import { IaService } from './ia.service';
 
 @Controller('ia')
@@ -15,5 +17,15 @@ export class IaController {
   @Post('generate-post')
   generarPost(@Body() dto: GeneratePostDto) {
     return this.iaService.generarPost(dto);
+  }
+
+  @Post('generate-content')
+  generarContenido(@Body() dto: GenerateContentDto) {
+    return this.iaService.generarContenidoLibre(dto);
+  }
+
+  @Post('generate-image')
+  generarImagen(@Body() dto: GenerateImageDto) {
+    return this.iaService.generarImagen(dto);
   }
 }

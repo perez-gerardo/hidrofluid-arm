@@ -5,8 +5,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { EstadoContenido, EstadoOT, Prisma } from '@prisma/client';
+import { EstadoContenido, EstadoOT, Plataforma, Prisma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
+import { CloudinaryService } from '@/modules/cloudinary/cloudinary.service';
 import { CreateContenidoDto } from './dto/create-contenido.dto';
 import { UpdateContenidoDto } from './dto/update-contenido.dto';
 import { PublishCallbackDto } from './dto/publish-callback.dto';
@@ -29,7 +30,10 @@ const CONTENIDO_INCLUDE = {
 
 @Injectable()
 export class MarketingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cloudinary: CloudinaryService,
+  ) {}
 
   async listar(estado?: EstadoContenido) {
     return this.prisma.contenidoMarketing.findMany({
@@ -131,6 +135,59 @@ export class MarketingService {
         hashtags: dto.hashtags ? this.normalizarHashtags(dto.hashtags) : undefined,
         imagenUrl: dto.imagenUrl,
         plataforma: dto.plataforma,
+      },
+      include: CONTENIDO_INCLUDE,
+    });
+  }
+
+  async publicar(id: string) {
+    const contenido = await this.buscarPorId(id);
+    if (contenido.estado !== EstadoContenido.APROBADO) {
+      throw new BadRequestException('Solo contenido APROBADO puede publicarse');
+    }
+
+    // Publicación directa (demo) — cuando Meta Graph API esté configurada, n8n usará payloadN8n
+    return this.prisma.contenidoMarketing.update({
+      where: { id },
+      data: {
+        estado: EstadoContenido.PUBLICADO,
+        publicadoAt: new Date(),
+        postUrl: contenido.imagenUrl ?? undefined,
+      },
+      include: CONTENIDO_INCLUDE,
+    });
+  }
+
+  async subirArchivo(
+    file: Express.Multer.File,
+    titulo?: string,
+    plataforma: Plataforma = 'AMBOS',
+  ) {
+    if (!file) {
+      throw new BadRequestException('Archivo requerido');
+    }
+
+    const buffer = file.buffer ?? (file.path ? await import('fs').then((fs) => fs.readFileSync(file.path)) : null);
+    if (!buffer?.length) {
+      throw new BadRequestException('No se pudo leer el archivo');
+    }
+
+    const media = await this.cloudinary.subirMedia(buffer, file.mimetype);
+
+    const esVideo = media.tipo === 'VIDEO';
+    const tituloFinal = titulo?.trim() || (esVideo ? 'Video subido al banco' : 'Imagen subida al banco');
+    const textoBase = esVideo
+      ? 'Material audiovisual cargado por el equipo comercial de HIDROFLUID SERVICE S.A.C. Listo para revisión y publicación en redes sociales.'
+      : 'Material visual cargado por el equipo comercial de HIDROFLUID SERVICE S.A.C. Listo para revisión y publicación en redes sociales.';
+
+    return this.prisma.contenidoMarketing.create({
+      data: {
+        titulo: tituloFinal,
+        texto: textoBase,
+        hashtags: ['#Hidrofluid', '#ServicioTecnico', '#Peru'],
+        imagenUrl: media.url,
+        plataforma,
+        estado: EstadoContenido.BORRADOR,
       },
       include: CONTENIDO_INCLUDE,
     });

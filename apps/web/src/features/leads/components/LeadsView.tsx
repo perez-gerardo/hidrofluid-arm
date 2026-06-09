@@ -28,7 +28,7 @@ export default function LeadsView() {
         <p className="mt-1 text-text-secondary">Identifica y convierte nuevas oportunidades de negocio.</p>
       </div>
 
-      <div className="glass-card border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-300">
+      <div className="glass-card border-brand-copper/20 bg-brand-copper/5 p-4 text-sm text-brand-copper">
         Módulo en desarrollo — Fase 2. El pipeline comercial se conectará al módulo de Clientes (CRM)
         para conversión directa de lead a cliente.
       </div>
@@ -36,7 +36,7 @@ export default function LeadsView() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {HOJA_DE_RUTA.map((item) => (
           <div key={item.titulo} className="glass-card flex flex-col gap-4 p-6 opacity-70">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-copper/10 text-brand-copper">
               <item.icon className="h-5 w-5" />
             </div>
             <div>

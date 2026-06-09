@@ -21,6 +21,7 @@ import {
 import { useSession } from 'next-auth/react';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
+import MediaDropzone from '@/components/ui/MediaDropzone';
 import type { ContenidoMarketing, EstadoContenido, OrdenTrabajo, Plataforma } from '@/types/domain';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -189,6 +190,7 @@ function ModalGenerarIA({
         titulo: ia.titulo,
         texto: ia.caption,
         hashtags: ia.hashtags,
+        imagenUrl: ia.imagenUrl,
         plataforma,
       });
 
@@ -231,7 +233,7 @@ function ModalGenerarIA({
               ))}
             </select>
             {ordenesCompletadas.length === 0 && (
-              <p className="mt-1 text-xs text-amber-400">No hay órdenes completadas aún.</p>
+              <p className="mt-1 text-xs text-brand-copper">No hay órdenes completadas aún.</p>
             )}
           </div>
 
@@ -343,16 +345,29 @@ export default function ContentBankView() {
   const publicar = async (id: string) => {
     setGuardando(id);
     try {
-      // Llamar al endpoint de publicar (el backend enviará a Meta Graph API cuando esté configurado)
-      const res = await api.patch<ContenidoMarketing>(`/api/v1/marketing/${id}/aprobar`);
+      const res = await api.patch<ContenidoMarketing>(`/api/v1/marketing/${id}/publicar`);
       setContenidos((prev) => prev.map((c) => (c.id === id ? res.data : c)));
       if (seleccionado?.id === id) setSeleccionado(res.data);
-      setMensaje('Contenido marcado como publicado. Configura Meta Graph API para publicar en redes reales.');
+      setMensaje('Contenido publicado correctamente.');
     } catch {
       setMensaje('Error al publicar.');
     } finally {
       setGuardando(null);
     }
+  };
+
+  const subirArchivos = async (files: FileList) => {
+    setMensaje('');
+    for (const file of Array.from(files)) {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('titulo', file.name.replace(/\.[^.]+$/, ''));
+      await api.post<ContenidoMarketing>('/api/v1/marketing/upload', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+    }
+    await cargar();
+    setMensaje(`${files.length} archivo(s) subido(s) al banco de contenido.`);
   };
 
   // Contadores por estado
@@ -384,7 +399,7 @@ export default function ContentBankView() {
       {/* KPI cards */}
       <div className="grid grid-cols-3 gap-4">
         {[
-          { label: 'Borradores', value: contadores.BORRADOR, icon: Clock, color: 'text-amber-400' },
+          { label: 'Borradores', value: contadores.BORRADOR, icon: Clock, color: 'text-brand-copper' },
           { label: 'Aprobados', value: contadores.APROBADO, icon: Check, color: 'text-brand-verdigris' },
           { label: 'Publicados', value: contadores.PUBLICADO, icon: CheckCircle, color: 'text-green-400' },
         ].map((stat) => (
@@ -402,10 +417,19 @@ export default function ContentBankView() {
 
       {/* Mensaje de error/info */}
       {mensaje && (
-        <div className="flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-300">
+        <div className="flex items-center justify-between rounded-xl border border-brand-copper/20 bg-brand-copper/5 px-4 py-3 text-sm text-brand-copper">
           <span>{mensaje}</span>
           <button onClick={() => setMensaje('')}><X className="h-4 w-4" /></button>
         </div>
+      )}
+
+      {/* Subir archivos */}
+      {esAdminOGerente && (
+        <MediaDropzone
+          onFiles={subirArchivos}
+          label="Arrastra fotos o videos al banco de contenido"
+          hint="Admin y gerente pueden subir material directamente — queda en historial como borrador"
+        />
       )}
 
       {/* Filtros */}
@@ -459,11 +483,20 @@ export default function ContentBankView() {
               >
                 {/* Imagen preview */}
                 {contenido.imagenUrl && (
-                  <img
-                    src={contenido.imagenUrl}
-                    alt={contenido.titulo}
-                    className="h-36 w-full rounded-lg object-cover"
-                  />
+                  /\.(mp4|webm|mov)(\?|$)/i.test(contenido.imagenUrl) ? (
+                    <video
+                      src={contenido.imagenUrl}
+                      className="h-36 w-full rounded-lg object-cover"
+                      muted
+                      playsInline
+                    />
+                  ) : (
+                    <img
+                      src={contenido.imagenUrl}
+                      alt={contenido.titulo}
+                      className="h-36 w-full rounded-lg object-cover"
+                    />
+                  )
                 )}
 
                 {/* Meta */}

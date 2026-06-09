@@ -6,23 +6,25 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowRight, ClipboardList, Clock, Loader2, Plus, TrendingUp, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
-import type { Cliente, Cotizacion, OrdenTrabajo } from '@/types/domain';
 import type { IngresosDashboardItem, ServiciosDashboardItem } from './DashboardCharts';
 
 const IngresosChart = dynamic(
   () => import('./DashboardCharts').then((m) => m.IngresosChart),
-  { ssr: false, loading: () => <div className="h-[300px] animate-pulse bg-white/5 rounded-xl" /> }
+  { ssr: false, loading: () => <div className="h-[300px] animate-pulse rounded-xl bg-white/5" /> },
 );
 
 const ServiciosChart = dynamic(
   () => import('./DashboardCharts').then((m) => m.ServiciosChart),
-  { ssr: false, loading: () => <div className="h-[300px] animate-pulse bg-white/5 rounded-xl" /> }
+  { ssr: false, loading: () => <div className="h-[300px] animate-pulse rounded-xl bg-white/5" /> },
 );
 
-type ClientesResponse = Cliente[] | { datos: Cliente[] };
-
-function normalizarClientes(respuesta: ClientesResponse): Cliente[] {
-  return Array.isArray(respuesta) ? respuesta : respuesta.datos;
+interface DashboardKpisResponse {
+  ordenesDelDia: number;
+  ingresosMensuales: number;
+  clientesActivos: number;
+  serviciosPendientes: number;
+  ingresosPorDia: { etiqueta: string; ingresos: number }[];
+  serviciosPorDia: { etiqueta: string; servicios: number }[];
 }
 
 function moneda(valor: number) {
@@ -31,25 +33,6 @@ function moneda(valor: number) {
     currency: 'PEN',
     maximumFractionDigits: 2,
   }).format(valor);
-}
-
-function mismoDia(fecha: string) {
-  const origen = new Date(fecha);
-  const hoy = new Date();
-  return origen.getFullYear() === hoy.getFullYear()
-    && origen.getMonth() === hoy.getMonth()
-    && origen.getDate() === hoy.getDate();
-}
-
-function enUltimosDias(fecha: string, dias: number) {
-  const limite = new Date();
-  limite.setDate(limite.getDate() - dias + 1);
-  limite.setHours(0, 0, 0, 0);
-  return new Date(fecha) >= limite;
-}
-
-function etiquetaDia(fecha: string) {
-  return new Date(fecha).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' });
 }
 
 const actividad = [
@@ -65,154 +48,126 @@ export default function DashboardView() {
   const [mostrarActividad, setMostrarActividad] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mensaje, setMensaje] = useState('');
-  const [ordenes, setOrdenes] = useState<OrdenTrabajo[]>([]);
-  const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>([]);
+  const [kpis, setKpis] = useState<DashboardKpisResponse | null>(null);
 
   const cargarDashboard = useCallback(async () => {
     setLoading(true);
     setMensaje('');
     try {
-      const [ordenesRes, clientesRes, cotizacionesRes] = await Promise.all([
-        api.get<OrdenTrabajo[]>('/api/v1/ordenes'),
-        api.get<ClientesResponse>('/api/v1/clientes'),
-        api.get<Cotizacion[]>('/api/v1/cotizaciones'),
-      ]);
-      setOrdenes(ordenesRes.data);
-      setClientes(normalizarClientes(clientesRes.data));
-      setCotizaciones(cotizacionesRes.data);
+      const dias = rango === '7d' ? '7' : '30';
+      const res = await api.get<DashboardKpisResponse>(`/api/v1/dashboard/kpis?dias=${dias}`);
+      setKpis(res.data);
     } catch {
-      setMensaje('No se pudieron cargar los indicadores del dashboard.');
+      setMensaje('No se pudieron cargar los indicadores del dashboard. Verifica que la API esté corriendo en el puerto 3001.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [rango]);
 
   useEffect(() => {
-    cargarDashboard();
+    void cargarDashboard();
   }, [cargarDashboard]);
 
   const datos = useMemo(() => {
-    const dias = rango === '7d' ? 7 : 30;
-    const ordenesRango = ordenes.filter((orden) => enUltimosDias(orden.createdAt, dias));
-    const cotizacionesRango = cotizaciones.filter((cotizacion) => enUltimosDias(cotizacion.createdAt, dias));
-    const ordenesDia = ordenes.filter((orden) => mismoDia(orden.createdAt)).length;
-    const ingresosMensuales = cotizaciones
-      .filter((cotizacion) => {
-        const fecha = new Date(cotizacion.createdAt);
-        const hoy = new Date();
-        return fecha.getFullYear() === hoy.getFullYear()
-          && fecha.getMonth() === hoy.getMonth()
-          && cotizacion.estado !== 'RECHAZADA';
-      })
-      .reduce((acc, cotizacion) => acc + Number(cotizacion.total ?? 0), 0);
-    const clientesActivos = clientes.filter((cliente) => cliente.activo).length;
-    const pendientes = ordenes.filter((orden) => orden.estado === 'PENDIENTE' || orden.estado === 'EN_PROCESO').length;
-
-    const ingresosMap = new Map<string, number>();
-    cotizacionesRango
-      .filter((cotizacion) => cotizacion.estado !== 'RECHAZADA')
-      .forEach((cotizacion) => {
-        const etiqueta = etiquetaDia(cotizacion.createdAt);
-        ingresosMap.set(etiqueta, (ingresosMap.get(etiqueta) ?? 0) + Number(cotizacion.total ?? 0));
-      });
-
-    const serviciosMap = new Map<string, number>();
-    ordenesRango.forEach((orden) => {
-      const etiqueta = etiquetaDia(orden.createdAt);
-      serviciosMap.set(etiqueta, (serviciosMap.get(etiqueta) ?? 0) + 1);
-    });
-
-    const ingresosChart: IngresosDashboardItem[] = Array.from(ingresosMap.entries()).map(([name, ingresos]) => ({ name, ingresos }));
-    const serviciosChart: ServiciosDashboardItem[] = Array.from(serviciosMap.entries()).map(([name, servicios]) => ({ name, servicios }));
+    if (!kpis) {
+      return {
+        stats: [
+          { label: 'Ordenes del dia', value: '0', icon: ClipboardList, color: 'text-brand-copper' },
+          { label: 'Ingresos mensuales', value: moneda(0), icon: TrendingUp, color: 'text-brand-verdigris' },
+          { label: 'Clientes activos', value: '0', icon: Users, color: 'text-brand-copper' },
+          { label: 'Servicios pendientes', value: '0', icon: Clock, color: 'text-brand-copper' },
+        ],
+        ingresosChart: [] as IngresosDashboardItem[],
+        serviciosChart: [] as ServiciosDashboardItem[],
+      };
+    }
 
     return {
       stats: [
-        { label: 'Ordenes del dia', value: String(ordenesDia), icon: ClipboardList, color: 'text-brand-copper' },
-        { label: 'Ingresos mensuales', value: moneda(ingresosMensuales), icon: TrendingUp, color: 'text-brand-verdigris' },
-        { label: 'Clientes activos', value: String(clientesActivos), icon: Users, color: 'text-purple-400' },
-        { label: 'Servicios pendientes', value: String(pendientes), icon: Clock, color: 'text-orange-400' },
+        { label: 'Ordenes del dia', value: String(kpis.ordenesDelDia), icon: ClipboardList, color: 'text-brand-copper' },
+        { label: 'Ingresos mensuales', value: moneda(kpis.ingresosMensuales), icon: TrendingUp, color: 'text-brand-verdigris' },
+        { label: 'Clientes activos', value: String(kpis.clientesActivos), icon: Users, color: 'text-brand-copper' },
+        { label: 'Servicios pendientes', value: String(kpis.serviciosPendientes), icon: Clock, color: 'text-brand-copper' },
       ],
-      ingresosChart,
-      serviciosChart,
+      ingresosChart: kpis.ingresosPorDia.map((d) => ({ name: d.etiqueta, ingresos: d.ingresos })),
+      serviciosChart: kpis.serviciosPorDia.map((d) => ({ name: d.etiqueta, servicios: d.servicios })),
     };
-  }, [clientes, cotizaciones, ordenes, rango]);
+  }, [kpis]);
 
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-text-primary tracking-tight">Dashboard</h1>
-          <p className="text-text-secondary mt-1">Resumen de la actividad operativa de Hidrofluid.</p>
+          <h1 className="text-3xl font-bold tracking-tight text-text-primary">Dashboard</h1>
+          <p className="mt-1 text-text-secondary">Resumen de la actividad operativa de Hidrofluid.</p>
         </div>
         <button
           onClick={() => router.push('/ordenes?accion=nueva')}
-          className="flex items-center gap-2 bg-brand-copper hover:bg-brand-copper-hover text-bg-main px-4 py-2 rounded-xl transition-all glow-copper font-bold"
+          className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 font-bold text-bg-main transition-all glow-copper hover:bg-brand-copper-hover"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="h-4 w-4" />
           Nueva Orden
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
         {datos.stats.map((stat) => (
-          <div key={stat.label} className="glass-card p-6 hover:border-brand-copper/30 transition-all">
-            <div className="flex items-center justify-between mb-4">
-              <div className={cn('p-2 rounded-lg bg-white/5', stat.color)}>
-                <stat.icon className="w-5 h-5" />
+          <div key={stat.label} className="glass-card p-6 transition-all hover:border-brand-copper/30">
+            <div className="mb-4 flex items-center justify-between">
+              <div className={cn('rounded-lg bg-white/5 p-2', stat.color)}>
+                <stat.icon className="h-5 w-5" />
               </div>
-              <Activity className="w-4 h-4 text-text-secondary opacity-40" />
+              <Activity className="h-4 w-4 text-text-secondary opacity-40" />
             </div>
-            <p className="text-text-secondary text-sm font-medium">{stat.label}</p>
-            <h3 className="text-2xl font-bold text-text-primary mt-1">{stat.value}</h3>
+            <p className="text-sm font-medium text-text-secondary">{stat.label}</p>
+            <h3 className="mt-1 text-2xl font-bold text-text-primary">{stat.value}</h3>
           </div>
         ))}
       </div>
 
       {loading && (
-        <div className="glass-card p-4 flex items-center gap-3 text-sm text-text-secondary">
+        <div className="glass-card flex items-center gap-3 p-4 text-sm text-text-secondary">
           <Loader2 className="h-4 w-4 animate-spin text-brand-copper" />
           Cargando indicadores...
         </div>
       )}
-      {mensaje && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{mensaje}</p>}
+      {mensaje && (
+        <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{mensaje}</p>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 glass-card p-6">
-          <div className="flex items-center justify-between mb-4">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="glass-card p-6 lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
             <h3 className="text-lg font-semibold text-text-primary">Rendimiento de Ingresos</h3>
             <select
               value={rango}
               onChange={(e) => setRango(e.target.value as '7d' | '30d')}
-              className="bg-white/5 border border-border-subtle rounded-lg px-3 py-1 text-xs text-text-secondary focus:outline-none"
+              className="rounded-lg border border-border-subtle bg-white/5 px-3 py-1 text-xs text-text-secondary focus:outline-none"
             >
               <option value="7d">Ultimos 7 dias</option>
               <option value="30d">Ultimo mes</option>
             </select>
           </div>
-          <p className="mb-6 text-xs text-text-secondary">
-            Mostrando {rango === '7d' ? 'actividad semanal' : 'actividad mensual'}.
-          </p>
           <div className="h-[300px] min-h-[300px] w-full">
             <IngresosChart data={datos.ingresosChart} />
           </div>
         </div>
 
         <div className="glass-card p-6">
-          <h3 className="text-lg font-semibold text-text-primary mb-8">Servicios por Dia</h3>
+          <h3 className="mb-8 text-lg font-semibold text-text-primary">Servicios por Dia</h3>
           <div className="h-[300px] min-h-[300px] w-full">
             <ServiciosChart data={datos.serviciosChart} />
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="glass-card p-6">
-          <div className="flex items-center justify-between mb-6">
+          <div className="mb-6 flex items-center justify-between">
             <h3 className="text-lg font-semibold text-text-primary">Actividad Reciente</h3>
             <button
               onClick={() => setMostrarActividad((actual) => !actual)}
-              className="text-brand-copper text-sm hover:underline"
+              className="text-sm text-brand-copper hover:underline"
             >
               {mostrarActividad ? 'Ocultar' : 'Ver todo'}
             </button>
@@ -222,8 +177,12 @@ export default function DashboardView() {
               {actividad.map((item) => (
                 <button
                   key={item}
-                  onClick={() => router.push(item.includes('cliente') ? '/clientes' : item.includes('OT') ? '/ordenes' : '/dashboard')}
-                  className="w-full flex items-center justify-between rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left hover:bg-white/10 transition-colors"
+                  onClick={() =>
+                    router.push(
+                      item.includes('cliente') ? '/clientes' : item.includes('OT') ? '/ordenes' : '/dashboard',
+                    )
+                  }
+                  className="flex w-full items-center justify-between rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left transition-colors hover:bg-white/10"
                 >
                   <span className="text-sm text-text-secondary">{item}</span>
                   <ArrowRight className="h-4 w-4 text-brand-copper" />
@@ -232,16 +191,16 @@ export default function DashboardView() {
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-12 text-text-secondary">
-              <ClipboardList className="w-10 h-10 mb-3 opacity-30" />
+              <ClipboardList className="mb-3 h-10 w-10 opacity-30" />
               <p className="text-sm">Sin actividad reciente</p>
             </div>
           )}
         </div>
 
         <div className="glass-card p-6">
-          <h3 className="text-lg font-semibold text-text-primary mb-6">Alertas</h3>
+          <h3 className="mb-6 text-lg font-semibold text-text-primary">Alertas</h3>
           <div className="flex flex-col items-center justify-center py-12 text-text-secondary">
-            <Clock className="w-10 h-10 mb-3 opacity-30" />
+            <Clock className="mb-3 h-10 w-10 opacity-30" />
             <p className="text-sm">Sin alertas pendientes</p>
           </div>
         </div>

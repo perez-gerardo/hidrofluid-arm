@@ -210,7 +210,7 @@ export default function ReportsView() {
     { label: 'Ingresos ejecutados', value: moneda(stats.ingresosEjecutados), icon: Briefcase,  color: 'text-brand-verdigris', bg: 'bg-brand-verdigris/10' },
     { label: 'Eficiencia operativa',value: `${stats.eficiencia}%`,           icon: Activity,   color: 'text-purple-400',      bg: 'bg-purple-500/10' },
     { label: 'OT del periodo',      value: String(stats.ordenesPeriodo.length), icon: Calendar, color: 'text-orange-400',     bg: 'bg-orange-500/10' },
-    { label: 'Clientes nuevos',     value: String(stats.clientesPeriodo.length), icon: Users,  color: 'text-amber-300',       bg: 'bg-amber-500/10' },
+    { label: 'Clientes nuevos', value: String(stats.clientesPeriodo.length), icon: Users, color: 'text-brand-copper', bg: 'bg-brand-copper/10' },
     { label: 'Cotizaciones',        value: String(stats.cotizacionesPeriodo.length), icon: DollarSign, color: 'text-emerald-300', bg: 'bg-emerald-500/10' },
   ];
 

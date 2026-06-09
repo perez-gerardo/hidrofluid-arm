@@ -7,9 +7,12 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { EstadoContenido, Rol } from '@prisma/client';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { EstadoContenido, Plataforma, Rol } from '@prisma/client';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
@@ -21,6 +24,18 @@ import { MarketingService } from './marketing.service';
 @Controller('marketing')
 export class MarketingController {
   constructor(private readonly marketingService: MarketingService) {}
+
+  @Post('upload')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Rol.ADMIN, Rol.GERENTE)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 100 * 1024 * 1024 } }))
+  subirArchivo(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('titulo') titulo?: string,
+    @Body('plataforma') plataforma?: Plataforma,
+  ) {
+    return this.marketingService.subirArchivo(file, titulo, plataforma ?? 'AMBOS');
+  }
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -69,6 +84,13 @@ export class MarketingController {
   @Roles(Rol.ADMIN, Rol.GERENTE)
   rechazar(@Param('id') id: string) {
     return this.marketingService.rechazar(id);
+  }
+
+  @Patch(':id/publicar')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Rol.ADMIN, Rol.GERENTE)
+  publicar(@Param('id') id: string) {
+    return this.marketingService.publicar(id);
   }
 
   @Get(':id/n8n-payload')

@@ -105,12 +105,9 @@ export default function Sidebar() {
         </div>
       </nav>
 
-      {/* Footer con color picker + cerrar sesión */}
-      <div className="border-t border-border-subtle p-3 space-y-3">
-        {/* Selector de tema */}
-        <div className={cn('rounded-xl p-2', !open && 'flex flex-col items-center gap-2')}>
-          <ThemeColorPicker compact={!open} />
-        </div>
+      {/* Footer con apariencia colapsable + cerrar sesión */}
+      <div className="space-y-3 border-t border-border-subtle p-3">
+        <ThemeColorPicker compact={!open} collapsible />
 
         {/* Cerrar sesión */}
         <button
