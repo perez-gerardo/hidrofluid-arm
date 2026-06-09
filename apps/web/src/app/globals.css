@@ -30,7 +30,7 @@
 
 /* ─── FALLBACKS (antes de que ThemeProvider inyecte valores) ─────────── */
 @layer base {
-  /* Paleta oficial Hidrofluid — azul celeste industrial + blanco sobre fondo azul oscuro */
+  /* Paleta oficial Hidrofluid — Azul Celeste + Cian sobre Azul Noche oscuro */
   :root {
     --accent-primary:        #3B82F6;
     --accent-primary-hover:  #2563EB;
