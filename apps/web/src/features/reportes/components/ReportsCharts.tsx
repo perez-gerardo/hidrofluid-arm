@@ -44,9 +44,10 @@ export function IngresosBarChart({ data }: { data: IngresosChartItem[] }) {
 
 const RADIAN = Math.PI / 180;
 function CustomLabel({ cx, cy, midAngle, innerRadius, outerRadius, percent }: {
-  cx: number; cy: number; midAngle: number;
-  innerRadius: number; outerRadius: number; percent: number;
+  cx?: number; cy?: number; midAngle?: number;
+  innerRadius?: number; outerRadius?: number; percent?: number;
 }) {
+  if (!cx || !cy || midAngle === undefined || !innerRadius || !outerRadius || !percent) return null;
   if (percent < 0.05) return null;
   const r = innerRadius + (outerRadius - innerRadius) * 0.55;
   const x = cx + r * Math.cos(-midAngle * RADIAN);

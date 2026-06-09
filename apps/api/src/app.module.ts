@@ -9,6 +9,7 @@ import { CotizacionesModule } from './modules/cotizaciones/cotizaciones.module';
 import { OrdenesModule } from './modules/ordenes/ordenes.module';
 import { UsersModule } from './modules/users/users.module';
 import { MarketingModule } from './modules/marketing/marketing.module';
+import { IaModule } from './modules/ia/ia.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { MarketingModule } from './modules/marketing/marketing.module';
     OrdenesModule,
     UsersModule,
     MarketingModule,
+    IaModule,
   ],
 })
 export class AppModule {}
