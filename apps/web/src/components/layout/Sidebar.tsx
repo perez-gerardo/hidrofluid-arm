@@ -5,29 +5,32 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import {
-  LayoutDashboard,
-  Users,
+  BarChart3,
   ClipboardList,
-  UserCog,
+  Image as ImageIcon,
+  LayoutDashboard,
+  LogOut,
+  Menu,
   Sparkles,
   Target,
-  Zap,
-  BarChart3,
-  Menu,
+  UserCog,
+  Users,
   X,
-  LogOut,
+  Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import ThemeColorPicker from '@/components/settings/ThemeColorPicker';
 
 const navItems = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/clientes', label: 'Clientes (CRM)', icon: Users },
-  { href: '/ordenes', label: 'Órdenes de Trabajo', icon: ClipboardList },
-  { href: '/staff', label: 'Personal / RRHH', icon: UserCog },
-  { href: '/ia', label: 'Generador IA', icon: Sparkles, accent: true },
-  { href: '/leads', label: 'Prospección', icon: Target },
-  { href: '/automatizaciones', label: 'Automatizaciones', icon: Zap },
-  { href: '/reportes', label: 'Reportes', icon: BarChart3 },
+  { href: '/dashboard',      label: 'Dashboard',          icon: LayoutDashboard },
+  { href: '/clientes',       label: 'Clientes (CRM)',      icon: Users },
+  { href: '/ordenes',        label: 'Órdenes de Trabajo',  icon: ClipboardList },
+  { href: '/staff',          label: 'Personal / RRHH',     icon: UserCog },
+  { href: '/ia',             label: 'Generador IA',        icon: Sparkles, accent: true },
+  { href: '/contenido',      label: 'Banco de Contenido',  icon: ImageIcon },
+  { href: '/leads',          label: 'Prospección',         icon: Target },
+  { href: '/automatizaciones', label: 'Automatizaciones',  icon: Zap },
+  { href: '/reportes',       label: 'Reportes',            icon: BarChart3 },
 ];
 
 export default function Sidebar() {
@@ -37,24 +40,25 @@ export default function Sidebar() {
   return (
     <aside
       className={cn(
-        'flex shrink-0 flex-col border-r border-border-subtle bg-bg-sidebar transition-[width] duration-150 ease-out',
-        open ? 'w-[248px]' : 'w-[76px]'
+        'flex shrink-0 flex-col border-r border-border-subtle bg-bg-sidebar transition-[width] duration-200 ease-out',
+        open ? 'w-[248px]' : 'w-[72px]',
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-5 py-5">
+      {/* Logo */}
+      <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-4">
         {open ? (
-          <div className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 shadow-sm">
+          <div className="flex items-center gap-2 overflow-hidden rounded-xl bg-white px-3 py-2 shadow-sm">
             <img
               src="/hidrofluid-logo-v2.png?v=20260606"
               alt="Hidrofluid Service SAC"
-              className="h-8 w-auto max-w-[150px] object-contain"
+              className="h-8 w-auto max-w-[140px] object-contain"
             />
           </div>
         ) : (
           <img
             src="/hidrofluid-mark.png"
-            alt="Hidrofluid Service SAC"
-            className="h-9 w-9 rounded-lg object-contain shadow-sm"
+            alt="H"
+            className="h-9 w-9 rounded-xl object-contain shadow-sm"
           />
         )}
         <button
@@ -65,31 +69,52 @@ export default function Sidebar() {
         </button>
       </div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
-        {navItems.map((item) => {
-          const isActive = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={open ? undefined : item.label}
-              style={{ borderLeft: isActive ? '2px solid var(--color-brand-copper)' : '2px solid transparent' }}
-              className={cn(
-                'flex items-center gap-3 rounded-r-lg py-2.5 pl-[10px] pr-3 text-sm transition-colors',
-                isActive
-                  ? 'bg-brand-copper/10 font-semibold text-brand-copper'
-                  : 'text-text-secondary hover:bg-white/5 hover:text-text-primary',
-                item.accent && !isActive && 'text-brand-verdigris'
-              )}
-            >
-              <item.icon className="h-[18px] w-[18px] shrink-0" />
-              {open && <span className="truncate">{item.label}</span>}
-            </Link>
-          );
-        })}
+      {/* Navegación */}
+      <nav className="flex-1 overflow-y-auto px-2 py-3">
+        <div className="space-y-0.5">
+          {navItems.map((item) => {
+            const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={open ? undefined : item.label}
+                className={cn(
+                  'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-150',
+                  isActive
+                    ? 'font-semibold'
+                    : 'text-text-secondary hover:text-text-primary',
+                  !isActive && 'hover:bg-white/5',
+                  item.accent && !isActive && 'text-text-secondary',
+                )}
+                style={
+                  isActive
+                    ? {
+                        backgroundColor: 'var(--accent-primary-bg)',
+                        color: 'var(--accent-primary)',
+                      }
+                    : undefined
+                }
+              >
+                <item.icon
+                  className="h-[18px] w-[18px] shrink-0"
+                  style={isActive ? { color: 'var(--accent-primary)' } : undefined}
+                />
+                {open && <span className="truncate">{item.label}</span>}
+              </Link>
+            );
+          })}
+        </div>
       </nav>
 
-      <div className="border-t border-border-subtle p-3">
+      {/* Footer con color picker + cerrar sesión */}
+      <div className="border-t border-border-subtle p-3 space-y-3">
+        {/* Selector de tema */}
+        <div className={cn('rounded-xl p-2', !open && 'flex flex-col items-center gap-2')}>
+          <ThemeColorPicker compact={!open} />
+        </div>
+
+        {/* Cerrar sesión */}
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}
           title={open ? undefined : 'Cerrar sesión'}

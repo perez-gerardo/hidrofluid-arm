@@ -190,7 +190,7 @@ export default function ReportsView() {
       ...stats.clientesPeriodo.map((c) => [
         c.nombre,
         c.tipoCliente ?? '',
-        c.ruc ?? c.dni ?? '',
+        c.ruc ?? '',
         c.email ?? '',
         new Date(c.createdAt).toLocaleDateString('es-PE'),
       ]),

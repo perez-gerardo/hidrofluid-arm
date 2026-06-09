@@ -1,64 +1,75 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..700;1,14..32,300..500&display=swap');
 @import "tailwindcss";
 
+/* ─── FUENTES ─────────────────────────────────────────────────────────── */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-brand-copper: #BF6A3D;
-  --color-brand-copper-hover: #A8572E;
-  --color-brand-verdigris: #5B9279;
-  --color-brand-verdigris-hover: #4A7A64;
-  --color-bg-main: var(--theme-bg-main);
-  --color-bg-card: var(--theme-bg-card);
-  --color-bg-sidebar: var(--theme-bg-sidebar);
+  /* Las variables de color se leen desde las CSS custom props que inyecta ThemeProvider */
+  --color-accent:            var(--accent-primary);
+  --color-accent-hover:      var(--accent-primary-hover);
+  --color-accent-bg:         var(--accent-primary-bg);
+  --color-accent-glow:       var(--accent-primary-glow);
+  --color-accent2:           var(--accent-secondary);
+  --color-accent2-hover:     var(--accent-secondary-hover);
+  --color-accent2-bg:        var(--accent-secondary-bg);
+
+  /* Compatibilidad con clases existentes brand-copper / brand-verdigris */
+  --color-brand-copper:         var(--accent-primary);
+  --color-brand-copper-hover:   var(--accent-primary-hover);
+  --color-brand-verdigris:      var(--accent-secondary);
+  --color-brand-verdigris-hover: var(--accent-secondary-hover);
+
+  --color-bg-main:       var(--theme-bg-main);
+  --color-bg-card:       var(--theme-bg-card);
+  --color-bg-sidebar:    var(--theme-bg-sidebar);
   --color-border-subtle: var(--theme-border-subtle);
-  --color-text-primary: var(--theme-text-primary);
+  --color-text-primary:  var(--theme-text-primary);
   --color-text-secondary: var(--theme-text-secondary);
 }
 
+/* ─── FALLBACKS (antes de que ThemeProvider inyecte valores) ─────────── */
 @layer base {
-  :root,
-  :root[data-theme="dark"] {
-    --theme-bg-main: #16140F;
-    --theme-bg-card: rgba(37, 33, 27, 0.72);
-    --theme-bg-sidebar: rgba(19, 17, 13, 0.95);
-    --theme-border-subtle: rgba(255, 247, 237, 0.08);
-    --theme-text-primary: #F5F1EA;
-    --theme-text-secondary: #A89C8C;
-    --theme-body-glow-a: rgba(191, 106, 61, 0.09);
-    --theme-body-glow-b: rgba(91, 146, 121, 0.06);
-    --theme-input-bg: rgba(255, 247, 237, 0.05);
-    --theme-muted-panel: rgba(255, 247, 237, 0.05);
+  :root {
+    --accent-primary:        #BF6A3D;
+    --accent-primary-hover:  #A8572E;
+    --accent-primary-bg:     rgba(191,106,61,0.12);
+    --accent-primary-glow:   rgba(191,106,61,0.30);
+    --accent-secondary:      #5B9279;
+    --accent-secondary-hover:#4A7A64;
+    --accent-secondary-bg:   rgba(91,146,121,0.12);
+
+    --theme-bg-main:         #16140F;
+    --theme-bg-card:         rgba(37,33,27,0.75);
+    --theme-bg-sidebar:      rgba(19,17,13,0.96);
+    --theme-border-subtle:   rgba(255,247,237,0.08);
+    --theme-text-primary:    #F5F1EA;
+    --theme-text-secondary:  #A89C8C;
+    --theme-body-glow-a:     rgba(191,106,61,0.09);
+    --theme-body-glow-b:     rgba(91,146,121,0.06);
+    --theme-input-bg:        rgba(255,247,237,0.05);
   }
 
-  :root[data-theme="light"] {
-    --theme-bg-main: #FAF6EF;
-    --theme-bg-card: rgba(255, 255, 255, 0.86);
-    --theme-bg-sidebar: rgba(250, 246, 239, 0.96);
-    --theme-border-subtle: rgba(54, 43, 32, 0.12);
-    --theme-text-primary: #2B231B;
-    --theme-text-secondary: #6E5F50;
-    --theme-body-glow-a: rgba(191, 106, 61, 0.14);
-    --theme-body-glow-b: rgba(91, 146, 121, 0.09);
-    --theme-input-bg: rgba(54, 43, 32, 0.045);
-    --theme-muted-panel: rgba(54, 43, 32, 0.055);
+  /* ─── Body ──────────────────────────────────────────────────────────── */
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
     @apply bg-bg-main text-text-primary font-sans antialiased;
     background-image:
-      radial-gradient(circle at 0% 0%, var(--theme-body-glow-a) 0%, transparent 40%),
-      radial-gradient(circle at 100% 100%, var(--theme-body-glow-b) 0%, transparent 40%);
+      radial-gradient(ellipse 60% 40% at 0% 0%, var(--theme-body-glow-a) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 35% at 100% 100%, var(--theme-body-glow-b) 0%, transparent 60%);
     background-attachment: fixed;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  input,
-  textarea,
-  select {
+  /* ─── Inputs heredan color-scheme ──────────────────────────────────── */
+  input, textarea, select {
     color-scheme: inherit;
   }
 
+  /* ─── Light mode — inputs más limpios ──────────────────────────────── */
   :root[data-theme="light"] input,
   :root[data-theme="light"] textarea,
   :root[data-theme="light"] select {
@@ -66,31 +77,99 @@
   }
 
   :root[data-theme="light"] .bg-white\/5 {
-    background-color: var(--theme-muted-panel);
+    background-color: rgba(0,0,0,0.04);
   }
 
   :root[data-theme="light"] .hover\:bg-white\/5:hover,
   :root[data-theme="light"] .hover\:bg-white\/10:hover {
-    background-color: rgba(15, 23, 42, 0.08);
+    background-color: rgba(0,0,0,0.06);
+  }
+
+  /* Scrollbar minimalista */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--theme-border-subtle);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-primary-bg);
   }
 }
 
+/* ─── COMPONENTES ─────────────────────────────────────────────────────── */
 @layer components {
+
+  /* Tarjeta base — sin backdrop-blur pesado en dark, limpio en light */
   .glass-card {
-    @apply bg-bg-card border border-border-subtle rounded-2xl shadow-xl backdrop-blur-[10px];
+    background-color: var(--theme-bg-card);
+    border: 1px solid var(--theme-border-subtle);
+    border-radius: 1rem;
+
+    /* Dark: sombra muy sutil */
+    box-shadow: 0 1px 3px rgba(0,0,0,0.20), 0 1px 2px rgba(0,0,0,0.10);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
   }
 
+  /* Light: tarjetas completamente blancas con sombra suave */
+  :root[data-theme="light"] .glass-card {
+    background-color: #ffffff;
+    border-color: rgba(0,0,0,0.07);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* Glow del acento principal */
   .glow-copper {
-    box-shadow: 0 0 15px rgba(191, 106, 61, 0.3);
+    box-shadow: 0 0 18px var(--accent-primary-glow);
   }
 
+  /* Glow del acento secundario */
   .glow-verdigris {
-    box-shadow: 0 0 15px rgba(91, 146, 121, 0.3);
+    box-shadow: 0 0 18px var(--accent-secondary-bg);
   }
 
+  /* Gradiente de tarjeta IA */
   .ai-gradient-card {
-    background: linear-gradient(135deg, rgba(191, 106, 61, 0.1), rgba(91, 146, 121, 0.1));
-    border: 1px solid rgba(191, 106, 61, 0.2);
+    background: linear-gradient(135deg, var(--accent-primary-bg), var(--accent-secondary-bg));
+    border: 1px solid var(--accent-primary-bg);
   }
 
+  /* Input limpio consistente */
+  .input-clean {
+    @apply w-full rounded-xl px-3 py-2 text-sm text-text-primary;
+    background-color: var(--theme-input-bg);
+    border: 1px solid var(--theme-border-subtle);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .input-clean:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 2px var(--accent-primary-bg);
+  }
+
+  :root[data-theme="light"] .input-clean {
+    background-color: #ffffff;
+    border-color: rgba(0,0,0,0.12);
+  }
+
+  /* Botón primario del acento */
+  .btn-accent {
+    @apply inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all;
+    background-color: var(--accent-primary);
+    color: var(--theme-bg-main);
+  }
+
+  .btn-accent:hover {
+    background-color: var(--accent-primary-hover);
+    box-shadow: 0 0 14px var(--accent-primary-glow);
+  }
+
+  .btn-accent:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 }
