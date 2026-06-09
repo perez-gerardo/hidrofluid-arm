@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { motion } from 'motion/react';
 import {
   LayoutDashboard,
   Users,
@@ -36,74 +35,70 @@ export default function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <motion.aside
-      initial={false}
-      animate={{ width: open ? 280 : 80 }}
-      className="bg-bg-sidebar border-r border-border-subtle flex flex-col z-50 backdrop-blur-xl shrink-0"
+    <aside
+      className={cn(
+        'flex shrink-0 flex-col border-r border-border-subtle bg-bg-sidebar transition-[width] duration-150 ease-out',
+        open ? 'w-[248px]' : 'w-[76px]'
+      )}
     >
-      <div className="p-6 flex items-center justify-between">
-        {open && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0">
-            <div className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2">
-              <img
-                src="/hidrofluid-logo-v2.png?v=20260606"
-                alt="Hidrofluid Service SAC"
-                className="h-10 w-auto max-w-[176px] object-contain"
-              />
-            </div>
-          </motion.div>
+      <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-5 py-5">
+        {open ? (
+          <div className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 shadow-sm">
+            <img
+              src="/hidrofluid-logo-v2.png?v=20260606"
+              alt="Hidrofluid Service SAC"
+              className="h-8 w-auto max-w-[150px] object-contain"
+            />
+          </div>
+        ) : (
+          <img
+            src="/hidrofluid-mark.png"
+            alt="Hidrofluid Service SAC"
+            className="h-9 w-9 rounded-lg object-contain shadow-sm"
+          />
         )}
         <button
           onClick={() => setOpen(!open)}
-          className="p-2 hover:bg-white/5 rounded-lg transition-colors text-text-secondary"
+          className="shrink-0 rounded-lg p-1.5 text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary"
         >
-          {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
         </button>
       </div>
 
-      <nav className="flex-1 px-3 space-y-1 overflow-y-auto">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           return (
             <Link
               key={item.href}
               href={item.href}
+              title={open ? undefined : item.label}
+              style={{ borderLeft: isActive ? '2px solid var(--color-brand-copper)' : '2px solid transparent' }}
               className={cn(
-                'w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 group relative',
+                'flex items-center gap-3 rounded-r-lg py-2.5 pl-[10px] pr-3 text-sm transition-colors',
                 isActive
-                  ? 'bg-brand-blue/10 text-brand-blue'
+                  ? 'bg-brand-copper/10 font-semibold text-brand-copper'
                   : 'text-text-secondary hover:bg-white/5 hover:text-text-primary',
-                item.accent && !isActive && 'text-brand-neon hover:text-brand-neon'
+                item.accent && !isActive && 'text-brand-verdigris'
               )}
             >
-              <item.icon
-                className={cn(
-                  'w-5 h-5 shrink-0',
-                  isActive ? 'text-brand-blue' : 'text-text-secondary group-hover:text-text-primary',
-                  item.accent && !isActive && 'text-brand-neon'
-                )}
-              />
-              {open && <span className="font-medium text-sm">{item.label}</span>}
-              {isActive && (
-                <motion.div
-                  layoutId="active-pill"
-                  className="absolute left-0 w-1 h-6 bg-brand-blue rounded-r-full"
-                />
-              )}
+              <item.icon className="h-[18px] w-[18px] shrink-0" />
+              {open && <span className="truncate">{item.label}</span>}
             </Link>
           );
         })}
       </nav>
 
-      <div className="p-4 border-t border-border-subtle">
+      <div className="border-t border-border-subtle p-3">
         <button
           onClick={() => signOut({ callbackUrl: '/login' })}
-          className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-text-secondary hover:bg-red-500/10 hover:text-red-400 transition-all"
+          title={open ? undefined : 'Cerrar sesión'}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-text-secondary transition-colors hover:bg-red-500/10 hover:text-red-400"
         >
-          <LogOut className="w-5 h-5" />
-          {open && <span className="font-medium text-sm">Cerrar Sesión</span>}
+          <LogOut className="h-[18px] w-[18px] shrink-0" />
+          {open && <span>Cerrar sesión</span>}
         </button>
       </div>
-    </motion.aside>
+    </aside>
   );
 }

@@ -36,7 +36,7 @@ export default function ThemeToggle({ compact = false }: { compact?: boolean }) 
               'flex items-center justify-center rounded-lg transition-all',
               compact ? 'h-8 w-8' : 'h-9 gap-2 px-3',
               active
-                ? 'bg-brand-blue text-bg-main shadow-[0_0_18px_rgba(0,209,255,0.25)]'
+                ? 'bg-brand-copper text-bg-main shadow-[0_0_18px_rgba(191,106,61,0.3)]'
                 : 'text-text-secondary hover:bg-white/10 hover:text-text-primary'
             )}
           >

@@ -128,8 +128,8 @@ export default function DashboardView() {
 
     return {
       stats: [
-        { label: 'Ordenes del dia', value: String(ordenesDia), icon: ClipboardList, color: 'text-brand-blue' },
-        { label: 'Ingresos mensuales', value: moneda(ingresosMensuales), icon: TrendingUp, color: 'text-brand-neon' },
+        { label: 'Ordenes del dia', value: String(ordenesDia), icon: ClipboardList, color: 'text-brand-copper' },
+        { label: 'Ingresos mensuales', value: moneda(ingresosMensuales), icon: TrendingUp, color: 'text-brand-verdigris' },
         { label: 'Clientes activos', value: String(clientesActivos), icon: Users, color: 'text-purple-400' },
         { label: 'Servicios pendientes', value: String(pendientes), icon: Clock, color: 'text-orange-400' },
       ],
@@ -147,7 +147,7 @@ export default function DashboardView() {
         </div>
         <button
           onClick={() => router.push('/ordenes?accion=nueva')}
-          className="flex items-center gap-2 bg-brand-blue hover:bg-blue-600 text-bg-main px-4 py-2 rounded-xl transition-all neon-glow-blue font-bold"
+          className="flex items-center gap-2 bg-brand-copper hover:bg-brand-copper-hover text-bg-main px-4 py-2 rounded-xl transition-all glow-copper font-bold"
         >
           <Plus className="w-4 h-4" />
           Nueva Orden
@@ -156,7 +156,7 @@ export default function DashboardView() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {datos.stats.map((stat) => (
-          <div key={stat.label} className="glass-card p-6 hover:border-brand-blue/30 transition-all">
+          <div key={stat.label} className="glass-card p-6 hover:border-brand-copper/30 transition-all">
             <div className="flex items-center justify-between mb-4">
               <div className={cn('p-2 rounded-lg bg-white/5', stat.color)}>
                 <stat.icon className="w-5 h-5" />
@@ -171,7 +171,7 @@ export default function DashboardView() {
 
       {loading && (
         <div className="glass-card p-4 flex items-center gap-3 text-sm text-text-secondary">
-          <Loader2 className="h-4 w-4 animate-spin text-brand-blue" />
+          <Loader2 className="h-4 w-4 animate-spin text-brand-copper" />
           Cargando indicadores...
         </div>
       )}
@@ -212,7 +212,7 @@ export default function DashboardView() {
             <h3 className="text-lg font-semibold text-text-primary">Actividad Reciente</h3>
             <button
               onClick={() => setMostrarActividad((actual) => !actual)}
-              className="text-brand-blue text-sm hover:underline"
+              className="text-brand-copper text-sm hover:underline"
             >
               {mostrarActividad ? 'Ocultar' : 'Ver todo'}
             </button>
@@ -226,7 +226,7 @@ export default function DashboardView() {
                   className="w-full flex items-center justify-between rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left hover:bg-white/10 transition-colors"
                 >
                   <span className="text-sm text-text-secondary">{item}</span>
-                  <ArrowRight className="h-4 w-4 text-brand-blue" />
+                  <ArrowRight className="h-4 w-4 text-brand-copper" />
                 </button>
               ))}
             </div>

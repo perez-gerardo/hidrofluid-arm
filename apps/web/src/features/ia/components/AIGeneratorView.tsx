@@ -67,13 +67,13 @@ export default function AIGeneratorView() {
   return (
     <div className="max-w-5xl mx-auto space-y-8">
       <div className="text-center space-y-2">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-neon/10 border border-brand-neon/20 text-brand-neon text-xs font-bold uppercase tracking-widest">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-verdigris/10 border border-brand-verdigris/20 text-brand-verdigris text-xs font-bold uppercase tracking-widest">
           <Sparkles className="w-3 h-3" />
           Gemini / Nano Banana ready
         </div>
         <h1 className="text-4xl font-bold text-text-primary tracking-tight">Generador de Contenido IA</h1>
         <p className="text-text-secondary max-w-xl mx-auto">Convierte trabajos tecnicos en borradores de posts para revision humana.</p>
-        <p className="text-xs text-brand-blue">{status}</p>
+        <p className="text-xs text-brand-copper">{status}</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -86,7 +86,7 @@ export default function AIGeneratorView() {
                 value={serviceType}
                 onChange={(e) => setServiceType(e.target.value)}
                 placeholder="Ej: Mantenimiento de bombas centrifugas"
-                className="w-full bg-black/30 border border-border-subtle rounded-xl py-3 px-4 text-text-primary focus:outline-none focus:border-brand-blue/50 transition-colors"
+                className="w-full bg-black/30 border border-border-subtle rounded-xl py-3 px-4 text-text-primary focus:outline-none focus:border-brand-copper/50 transition-colors"
               />
             </label>
             <label className="block space-y-2">
@@ -96,7 +96,7 @@ export default function AIGeneratorView() {
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 placeholder="Describe equipo, problema, resultado, ubicacion o beneficio para el cliente..."
-                className="w-full bg-black/30 border border-border-subtle rounded-xl py-3 px-4 text-text-primary focus:outline-none focus:border-brand-blue/50 transition-colors resize-none"
+                className="w-full bg-black/30 border border-border-subtle rounded-xl py-3 px-4 text-text-primary focus:outline-none focus:border-brand-copper/50 transition-colors resize-none"
               />
             </label>
           </div>
@@ -107,7 +107,7 @@ export default function AIGeneratorView() {
               disabled={isLoading || !serviceType.trim()}
               className={cn(
                 'flex items-center justify-center gap-2 py-4 rounded-xl font-bold transition-all',
-                isLoading || !serviceType.trim() ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-brand-blue text-bg-main hover:bg-blue-400 neon-glow-blue'
+                isLoading || !serviceType.trim() ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-brand-copper text-bg-main hover:bg-brand-copper-hover glow-copper'
               )}
             >
               {isLoading ? <RefreshCw className="w-5 h-5 animate-spin" /> : <><Sparkles className="w-5 h-5" />Generar</>}
@@ -133,7 +133,7 @@ export default function AIGeneratorView() {
                 <h3 className="text-lg font-bold text-text-primary">Vista Previa del Post</h3>
                 <div className="flex gap-2">
                   <button onClick={copyToClipboard} className="p-2 hover:bg-white/5 rounded-lg text-text-secondary transition-colors">
-                    {copied ? <Check className="w-4 h-4 text-brand-neon" /> : <Copy className="w-4 h-4" />}
+                    {copied ? <Check className="w-4 h-4 text-brand-verdigris" /> : <Copy className="w-4 h-4" />}
                   </button>
                   <button onClick={() => setStatus('Listo para enviar a aprobacion humana.')} className="p-2 hover:bg-white/5 rounded-lg text-text-secondary transition-colors">
                     <Share2 className="w-4 h-4" />
@@ -144,11 +144,11 @@ export default function AIGeneratorView() {
                 <h4 className="text-xl font-bold text-text-primary leading-tight">{result.title}</h4>
                 <p className="text-text-secondary text-sm leading-relaxed whitespace-pre-wrap">{result.body}</p>
                 <div className="flex flex-wrap gap-2">
-                  {result.hashtags.map((tag) => <span key={tag} className="text-xs font-bold text-brand-blue">{tag}</span>)}
+                  {result.hashtags.map((tag) => <span key={tag} className="text-xs font-bold text-brand-copper">{tag}</span>)}
                 </div>
               </div>
-              <div className="p-4 rounded-xl bg-brand-blue/5 border border-brand-blue/20">
-                <p className="text-xs font-bold text-brand-blue uppercase tracking-wider mb-1">Sugerencia de imagen</p>
+              <div className="p-4 rounded-xl bg-brand-copper/5 border border-brand-copper/20">
+                <p className="text-xs font-bold text-brand-copper uppercase tracking-wider mb-1">Sugerencia de imagen</p>
                 <p className="text-xs text-text-secondary italic">{result.imageSuggestion}</p>
               </div>
             </div>

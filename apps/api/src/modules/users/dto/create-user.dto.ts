@@ -21,7 +21,7 @@ export class CreateUserDto {
   apellido!: string;
 
   @IsOptional()
-  @Matches(/^9\d{8}$/, { message: 'El telefono peruano debe tener 9 digitos y empezar con 9' })
+  @Matches(/^\d{9}$/, { message: 'El telefono debe tener exactamente 9 digitos' })
   telefono?: string;
 
   @IsOptional()

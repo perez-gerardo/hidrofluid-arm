@@ -93,7 +93,7 @@ export default function Header() {
       setProfileError('Nombre y apellido deben tener al menos 2 caracteres.');
       return;
     }
-    if (telefonoLimpio && !/^9\d{8}$/.test(telefonoLimpio)) {
+    if (telefonoLimpio && !/^\d{9}$/.test(telefonoLimpio)) {
       setProfileError('El teléfono peruano debe tener 9 dígitos y empezar con 9.');
       return;
     }
@@ -121,7 +121,7 @@ export default function Header() {
   };
 
   return (
-    <header className="h-20 border-b border-border-subtle flex items-center justify-between px-8 bg-bg-main/30 backdrop-blur-md sticky top-0 z-40">
+    <header className="h-16 border-b border-border-subtle flex items-center justify-between px-8 bg-bg-main/75 backdrop-blur-sm sticky top-0 z-40">
       <div className="flex items-center gap-4 flex-1">
         <form onSubmit={buscar} className="relative max-w-md w-full">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary" />
@@ -134,7 +134,7 @@ export default function Header() {
               setSearchMessage('');
             }}
             placeholder="Buscar clientes, ordenes, tecnicos..."
-            className="w-full bg-white/5 border border-border-subtle rounded-xl py-2 pl-10 pr-10 text-sm focus:outline-none focus:border-brand-blue/50 transition-colors"
+            className="w-full bg-white/5 border border-border-subtle rounded-xl py-2 pl-10 pr-10 text-sm focus:outline-none focus:border-brand-copper/50 transition-colors"
           />
           {query && (
             <button
@@ -150,7 +150,7 @@ export default function Header() {
           )}
           {(sugerencias.length > 0 || searchMessage) && (
             <div className="absolute left-0 right-0 top-12 rounded-xl border border-border-subtle bg-bg-sidebar p-2 shadow-xl">
-              {searchMessage && <p className="px-3 py-2 text-xs text-brand-blue">{searchMessage}</p>}
+              {searchMessage && <p className="px-3 py-2 text-xs text-brand-copper">{searchMessage}</p>}
               {sugerencias.map((item) => (
                 <button
                   key={item.href}
@@ -179,7 +179,7 @@ export default function Header() {
             title="Notificaciones"
           >
             <Bell className="w-5 h-5" />
-            <span className="absolute top-2 right-2 w-2 h-2 bg-brand-neon rounded-full neon-glow-green" />
+            <span className="absolute top-2 right-2 w-2 h-2 bg-brand-verdigris rounded-full glow-verdigris" />
           </button>
           {showNotifications && (
             <div className="absolute right-0 top-12 w-80 rounded-2xl border border-border-subtle bg-bg-sidebar p-4 shadow-xl">
@@ -191,7 +191,7 @@ export default function Header() {
               </div>
               <div className="space-y-2">
                 <p className="rounded-xl bg-white/5 p-3 text-xs text-text-secondary">Sin alertas criticas por ahora.</p>
-                <p className="rounded-xl bg-brand-blue/10 p-3 text-xs text-brand-blue">Recuerda revisar cotizaciones pendientes antes de crear OTs.</p>
+                <p className="rounded-xl bg-brand-copper/10 p-3 text-xs text-brand-copper">Recuerda revisar cotizaciones pendientes antes de crear OTs.</p>
               </div>
             </div>
           )}
@@ -202,10 +202,10 @@ export default function Header() {
         <button type="button" onClick={openProfile} className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-white/5">
           <div className="text-right hidden sm:block">
             <p className="text-sm font-semibold text-text-primary">{nombre}</p>
-            <p className="text-xs text-text-secondary">{rolLabel[rol] ?? rol}</p>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-text-secondary">{rolLabel[rol] ?? rol}</p>
           </div>
-          <div className="w-10 h-10 rounded-full border-2 border-brand-blue flex items-center justify-center bg-brand-blue/10">
-            <span className="text-brand-blue font-bold text-sm">{inicial}</span>
+          <div className="w-10 h-10 rounded-full border-2 border-brand-copper flex items-center justify-center bg-brand-copper/10">
+            <span className="text-brand-copper font-bold text-sm">{inicial}</span>
           </div>
         </button>
       </div>
@@ -216,7 +216,7 @@ export default function Header() {
           <div className="relative z-10 w-full max-w-md rounded-2xl border border-border-subtle bg-bg-sidebar shadow-2xl">
             <div className="flex items-center justify-between border-b border-border-subtle p-5">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-blue/10 text-brand-blue">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-copper/10 text-brand-copper">
                   <UserRound className="h-5 w-5" />
                 </div>
                 <div>
@@ -234,19 +234,19 @@ export default function Header() {
                 value={profileForm.nombre}
                 onChange={(event) => setProfileForm((current) => ({ ...current, nombre: event.target.value }))}
                 placeholder="Nombre"
-                className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-blue/50"
+                className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-copper/50"
               />
               <input
                 value={profileForm.apellido}
                 onChange={(event) => setProfileForm((current) => ({ ...current, apellido: event.target.value }))}
                 placeholder="Apellido"
-                className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-blue/50"
+                className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-copper/50"
               />
               <input
                 value={profileForm.telefono}
                 onChange={(event) => setProfileForm((current) => ({ ...current, telefono: event.target.value.replace(/\D/g, '').slice(0, 9) }))}
                 placeholder="Teléfono peruano"
-                className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-blue/50"
+                className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-copper/50"
               />
 
               {profileError && (
@@ -259,7 +259,7 @@ export default function Header() {
                 <button onClick={() => setShowProfile(false)} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">
                   Cancelar
                 </button>
-                <button onClick={saveProfile} disabled={savingProfile} className="flex items-center gap-2 rounded-xl bg-brand-blue px-4 py-2 text-sm font-bold text-bg-main hover:bg-blue-600 disabled:opacity-50">
+                <button onClick={saveProfile} disabled={savingProfile} className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
                   {savingProfile && <Loader2 className="h-4 w-4 animate-spin" />}
                   Guardar cambios
                 </button>

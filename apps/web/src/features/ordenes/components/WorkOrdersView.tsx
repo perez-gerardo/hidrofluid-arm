@@ -8,8 +8,8 @@ import api from '@/lib/api';
 import type { Cotizacion, EstadoOT, OrdenTrabajo, Prioridad, User } from '@/types/domain';
 
 const estadoConfig: Record<EstadoOT, { label: string; icon: React.ElementType; color: string }> = {
-  COMPLETADA: { label: 'Completada', icon: CheckCircle2, color: 'text-brand-neon' },
-  EN_PROCESO: { label: 'En proceso', icon: Clock, color: 'text-blue-400' },
+  COMPLETADA: { label: 'Completada', icon: CheckCircle2, color: 'text-brand-verdigris' },
+  EN_PROCESO: { label: 'En proceso', icon: Clock, color: 'text-amber-400' },
   PENDIENTE: { label: 'Pendiente', icon: AlertCircle, color: 'text-orange-400' },
   CANCELADA: { label: 'Cancelada', icon: AlertCircle, color: 'text-red-400' },
 };
@@ -148,7 +148,7 @@ function NuevaOrdenModal({
 
         <div className="flex justify-end gap-3 border-t border-border-subtle p-6">
           <button onClick={onClose} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cancelar</button>
-          <button onClick={crear} disabled={guardando || aprobadas.length === 0 || tecnicos.length === 0} className="flex items-center gap-2 rounded-xl bg-brand-blue px-4 py-2 text-sm font-bold text-bg-main hover:bg-blue-600 disabled:opacity-50">
+          <button onClick={crear} disabled={guardando || aprobadas.length === 0 || tecnicos.length === 0} className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
             {guardando && <Loader2 className="h-4 w-4 animate-spin" />}
             Crear OT
           </button>
@@ -273,7 +273,7 @@ function OrdenDetalleModal({
 
         <div className="flex flex-wrap justify-end gap-3 border-t border-border-subtle p-6">
           {orden.estado === 'PENDIENTE' && (
-            <button onClick={() => save('EN_PROCESO')} disabled={saving} className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-2 text-sm font-bold text-blue-300 hover:bg-blue-500/20">
+            <button onClick={() => save('EN_PROCESO')} disabled={saving} className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-2 text-sm font-bold text-amber-300 hover:bg-amber-500/20">
               Iniciar trabajo
             </button>
           )}
@@ -281,7 +281,7 @@ function OrdenDetalleModal({
             <Save className="h-4 w-4" />
             Guardar cambios
           </button>
-          <button onClick={() => save('COMPLETADA')} disabled={saving} className="rounded-xl bg-brand-neon px-4 py-2 text-sm font-bold text-bg-main hover:bg-green-600 disabled:opacity-50">
+          <button onClick={() => save('COMPLETADA')} disabled={saving} className="rounded-xl bg-brand-verdigris px-4 py-2 text-sm font-bold text-bg-main hover:bg-green-600 disabled:opacity-50">
             Completar OT
           </button>
           <button onClick={() => save('CANCELADA')} disabled={saving} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-bold text-red-300 hover:bg-red-500/20">
@@ -368,21 +368,21 @@ export default function WorkOrdersView() {
             <option value="CANCELADA">Cancelada</option>
           </select>
           <div className="bg-white/5 p-1 rounded-xl border border-border-subtle flex">
-            <button title="Vista lista" onClick={() => setViewMode('list')} className={cn('p-2 rounded-lg transition-all', viewMode === 'list' ? 'bg-brand-blue text-bg-main' : 'text-text-secondary hover:text-text-primary')}>
+            <button title="Vista lista" onClick={() => setViewMode('list')} className={cn('p-2 rounded-lg transition-all', viewMode === 'list' ? 'bg-brand-copper text-bg-main' : 'text-text-secondary hover:text-text-primary')}>
               <List className="w-4 h-4" />
             </button>
-            <button title="Vista tablero" onClick={() => setViewMode('kanban')} className={cn('p-2 rounded-lg transition-all', viewMode === 'kanban' ? 'bg-brand-blue text-bg-main' : 'text-text-secondary hover:text-text-primary')}>
+            <button title="Vista tablero" onClick={() => setViewMode('kanban')} className={cn('p-2 rounded-lg transition-all', viewMode === 'kanban' ? 'bg-brand-copper text-bg-main' : 'text-text-secondary hover:text-text-primary')}>
               <LayoutGrid className="w-4 h-4" />
             </button>
           </div>
-          <button onClick={() => setMostrarModal(true)} className="flex items-center gap-2 bg-brand-blue hover:bg-blue-600 text-bg-main px-4 py-2 rounded-xl transition-all neon-glow-blue font-bold">
+          <button onClick={() => setMostrarModal(true)} className="flex items-center gap-2 bg-brand-copper hover:bg-brand-copper-hover text-bg-main px-4 py-2 rounded-xl transition-all glow-copper font-bold">
             <Plus className="w-4 h-4" />
             Nueva Orden
           </button>
         </div>
       </div>
 
-      {mensaje && <p className="rounded-xl border border-brand-blue/20 bg-brand-blue/10 p-3 text-sm text-brand-blue">{mensaje}</p>}
+      {mensaje && <p className="rounded-xl border border-brand-copper/20 bg-brand-copper/10 p-3 text-sm text-brand-copper">{mensaje}</p>}
 
       {viewMode === 'list' ? (
         <div className="glass-card overflow-hidden">
@@ -400,7 +400,7 @@ export default function WorkOrdersView() {
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {cargando ? (
-                  <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary"><Loader2 className="mx-auto h-6 w-6 animate-spin text-brand-blue" /></td></tr>
+                  <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary"><Loader2 className="mx-auto h-6 w-6 animate-spin text-brand-copper" /></td></tr>
                 ) : ordenesFiltradas.length === 0 ? (
                   <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary text-sm">Sin ordenes de trabajo</td></tr>
                 ) : (
@@ -410,7 +410,7 @@ export default function WorkOrdersView() {
                     return (
                       <tr key={orden.id} className="hover:bg-white/5 transition-colors group">
                         <td className="px-6 py-4">
-                          <p className="text-xs font-bold text-brand-blue uppercase tracking-tighter">{orden.numero}</p>
+                          <p className="text-xs font-bold text-brand-copper uppercase tracking-tighter">{orden.numero}</p>
                           <p className="text-sm font-semibold text-text-primary">{orden.cliente?.nombre ?? orden.clienteId}</p>
                         </td>
                         <td className="px-6 py-4 text-sm text-text-secondary">{orden.problemaReportado}</td>
@@ -443,8 +443,8 @@ export default function WorkOrdersView() {
                   <div className="glass-card p-6 text-center text-text-secondary text-xs">Vacio</div>
                 ) : (
                   filtered.map((orden) => (
-                    <button key={orden.id} onClick={() => setOrdenSeleccionada(orden)} className="w-full text-left glass-card p-4 hover:border-brand-blue/30 transition-all">
-                      <span className="text-[10px] font-bold text-brand-blue uppercase">{orden.numero}</span>
+                    <button key={orden.id} onClick={() => setOrdenSeleccionada(orden)} className="w-full text-left glass-card p-4 hover:border-brand-copper/30 transition-all">
+                      <span className="text-[10px] font-bold text-brand-copper uppercase">{orden.numero}</span>
                       <h4 className="text-sm font-bold text-text-primary mt-1">{orden.cliente?.nombre ?? orden.clienteId}</h4>
                       <p className="text-xs text-text-secondary mt-1">{orden.problemaReportado}</p>
                     </button>

@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Building2, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Search, Trash2, User, X } from 'lucide-react';
+import { AlertCircle, Building2, Download, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Printer, Search, Trash2, User, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
-import type { Cliente, TipoCliente } from '@/types/domain';
+import type { Cliente, Cotizacion, TipoCliente } from '@/types/domain';
 
 interface ListaClientes {
   datos: Cliente[];
@@ -35,11 +35,13 @@ const clienteInicial: ClienteForm = {
   notas: '',
 };
 
+const emailValido = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
 function BadgeTipo({ tipo }: { tipo: TipoCliente }) {
   return (
     <span className={cn(
       'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider',
-      tipo === 'EMPRESA' ? 'bg-brand-blue/10 text-brand-blue' : 'bg-purple-500/10 text-purple-400'
+      tipo === 'EMPRESA' ? 'bg-brand-copper/10 text-brand-copper' : 'bg-purple-500/10 text-purple-400'
     )}>
       {tipo === 'EMPRESA' ? <Building2 className="w-3 h-3" /> : <User className="w-3 h-3" />}
       {tipo === 'EMPRESA' ? 'Empresa' : 'Persona natural'}
@@ -68,16 +70,16 @@ function ModalNuevoCliente({
       setError('El nombre debe tener al menos 2 caracteres.');
       return;
     }
-    if (!/^\d{9}$/.test(form.telefono.replace(/\s/g, ''))) {
-      setError('El telefono peruano debe tener 9 digitos.');
+    if (!/^\d{9}$/.test(form.telefono)) {
+      setError('El telefono debe tener exactamente 9 digitos.');
       return;
     }
     if (form.tipoCliente === 'EMPRESA' && form.ruc && !/^\d{11}$/.test(form.ruc)) {
       setError('El RUC debe tener 11 digitos.');
       return;
     }
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      setError('El email no tiene formato valido.');
+    if (form.email && !emailValido(form.email)) {
+      setError('El correo debe tener formato valido e incluir @.');
       return;
     }
 
@@ -118,7 +120,7 @@ function ModalNuevoCliente({
                 onClick={() => setForm((actual) => ({ ...actual, tipoCliente: tipo }))}
                 className={cn(
                   'rounded-xl border px-3 py-2 text-sm font-bold transition-colors',
-                  form.tipoCliente === tipo ? 'border-brand-blue bg-brand-blue/10 text-brand-blue' : 'border-border-subtle text-text-secondary hover:bg-white/5'
+                  form.tipoCliente === tipo ? 'border-brand-copper bg-brand-copper/10 text-brand-copper' : 'border-border-subtle text-text-secondary hover:bg-white/5'
                 )}
               >
                 {tipo === 'EMPRESA' ? 'Empresa' : 'Persona natural'}
@@ -135,8 +137,8 @@ function ModalNuevoCliente({
             </>
           )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <input value={form.telefono} onChange={(e) => setField('telefono', e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="Telefono peruano 9 digitos" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
-            <input value={form.email} onChange={(e) => setField('email', e.target.value)} placeholder="correo@empresa.com" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+            <input inputMode="numeric" maxLength={9} value={form.telefono} onChange={(e) => setField('telefono', e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="Telefono de 9 digitos" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+            <input type="email" value={form.email} onChange={(e) => setField('email', e.target.value.trim())} placeholder="correo@empresa.com" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
           </div>
           <input value={form.direccion} onChange={(e) => setField('direccion', e.target.value)} placeholder="Direccion" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
           <textarea value={form.notas} onChange={(e) => setField('notas', e.target.value)} rows={2} placeholder="Notas" className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
@@ -145,7 +147,7 @@ function ModalNuevoCliente({
 
           <div className="flex justify-end gap-3">
             <button onClick={onClose} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cancelar</button>
-            <button onClick={guardar} disabled={guardando} className="flex items-center gap-2 rounded-xl bg-brand-blue px-4 py-2 text-sm font-bold text-bg-main hover:bg-blue-600 disabled:opacity-50">
+            <button onClick={guardar} disabled={guardando} className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
               {guardando && <Loader2 className="h-4 w-4 animate-spin" />}
               Crear Cliente
             </button>
@@ -164,16 +166,37 @@ function CotizacionRapida({
   onClose: (mensaje?: string) => void;
 }) {
   const [descripcion, setDescripcion] = useState('');
-  const [concepto, setConcepto] = useState('');
-  const [cantidad, setCantidad] = useState(1);
-  const [precioUnit, setPrecioUnit] = useState(0);
+  const [items, setItems] = useState([{ concepto: '', cantidad: 1, precioUnit: 0 }]);
   const [moneda, setMoneda] = useState<'PEN' | 'USD'>('PEN');
+  const [notas, setNotas] = useState('');
+  const [cotizacionCreada, setCotizacionCreada] = useState<Cotizacion | null>(null);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [descargando, setDescargando] = useState<'pdf' | 'docx' | null>(null);
+
+  const subtotal = items.reduce((acc, item) => acc + Number(item.cantidad || 0) * Number(item.precioUnit || 0), 0);
+  const igv = Math.round(subtotal * 0.18 * 100) / 100;
+  const total = Math.round((subtotal + igv) * 100) / 100;
+
+  const actualizarItem = (index: number, field: 'concepto' | 'cantidad' | 'precioUnit', value: string | number) => {
+    setItems((actuales) => actuales.map((item, i) => i === index ? { ...item, [field]: value } : item));
+  };
+
+  const agregarItem = () => {
+    setItems((actuales) => [...actuales, { concepto: '', cantidad: 1, precioUnit: 0 }]);
+  };
+
+  const quitarItem = (index: number) => {
+    setItems((actuales) => actuales.length === 1 ? actuales : actuales.filter((_, i) => i !== index));
+  };
 
   const guardar = async () => {
-    if (!descripcion.trim() || !concepto.trim() || cantidad <= 0 || precioUnit < 0) {
-      setError('Completa descripcion, concepto, cantidad y precio.');
+    const itemsValidos = items
+      .map((item) => ({ concepto: item.concepto.trim(), cantidad: Number(item.cantidad), precioUnit: Number(item.precioUnit) }))
+      .filter((item) => item.concepto);
+
+    if (!descripcion.trim() || itemsValidos.length === 0 || itemsValidos.some((item) => item.cantidad <= 0 || item.precioUnit < 0)) {
+      setError('Completa descripcion y al menos un item con cantidad y precio validos.');
       return;
     }
     setGuardando(true);
@@ -181,14 +204,16 @@ function CotizacionRapida({
     try {
       const validaHasta = new Date();
       validaHasta.setDate(validaHasta.getDate() + 15);
-      await api.post('/api/v1/cotizaciones', {
+      const { data } = await api.post<Cotizacion>('/api/v1/cotizaciones', {
         clienteId: cliente.id,
         descripcion,
         moneda,
         validaHasta: validaHasta.toISOString(),
-        items: [{ concepto, cantidad: Number(cantidad), precioUnit: Number(precioUnit) }],
+        notas,
+        items: itemsValidos,
       });
-      onClose('Cotizacion creada como borrador.');
+      setCotizacionCreada(data);
+      setError('');
     } catch {
       setError('No se pudo crear la cotizacion.');
     } finally {
@@ -196,25 +221,101 @@ function CotizacionRapida({
     }
   };
 
+  const descargarDocumento = async (tipo: 'pdf' | 'docx') => {
+    if (!cotizacionCreada) return;
+    setDescargando(tipo);
+    setError('');
+    try {
+      const { data } = await api.get(`/api/v1/cotizaciones/${cotizacionCreada.id}/${tipo}`, {
+        responseType: 'blob',
+      });
+      const blob = new Blob([data], {
+        type: tipo === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      });
+      const url = URL.createObjectURL(blob);
+
+      if (tipo === 'pdf') {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } else {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `cotizacion-${cotizacionCreada.numero}.docx`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch {
+      setError('No se pudo generar el documento con la plantilla.');
+    } finally {
+      setDescargando(null);
+    }
+  };
+
   return (
     <div className="space-y-4 p-6">
+      {cotizacionCreada ? (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-brand-verdigris/20 bg-brand-verdigris/10 p-4">
+            <p className="text-sm font-bold text-brand-verdigris">Cotizacion creada: {cotizacionCreada.numero}</p>
+            <p className="mt-1 text-xs text-text-secondary">Ya quedo registrada en el sistema y puede descargarse con la plantilla corporativa.</p>
+          </div>
+          {error && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <button onClick={() => descargarDocumento('pdf')} disabled={!!descargando} className="flex items-center justify-center gap-2 rounded-xl bg-brand-copper px-4 py-3 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
+              {descargando === 'pdf' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
+              Abrir PDF / imprimir
+            </button>
+            <button onClick={() => descargarDocumento('docx')} disabled={!!descargando} className="flex items-center justify-center gap-2 rounded-xl border border-border-subtle px-4 py-3 text-sm font-bold text-text-primary hover:bg-white/5 disabled:opacity-50">
+              {descargando === 'docx' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              Descargar Word
+            </button>
+          </div>
+          <div className="flex justify-end">
+            <button onClick={() => onClose('Cotizacion creada como borrador.')} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cerrar</button>
+          </div>
+        </div>
+      ) : (
+      <>
       <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} rows={3} placeholder="Descripcion del servicio" className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <input value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Concepto" className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
-        <input type="number" value={cantidad} onChange={(e) => setCantidad(Number(e.target.value))} placeholder="Cantidad" className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
-        <input type="number" value={precioUnit} onChange={(e) => setPrecioUnit(Number(e.target.value))} placeholder="Precio unit." className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+      <div className="space-y-3">
+        {items.map((item, index) => (
+          <div key={index} className="rounded-xl border border-border-subtle bg-white/5 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Item {index + 1}</p>
+              <button onClick={() => quitarItem(index)} disabled={items.length === 1} className="rounded-lg p-1 text-text-secondary hover:bg-white/10 disabled:opacity-40">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_90px_120px]">
+              <input value={item.concepto} onChange={(e) => actualizarItem(index, 'concepto', e.target.value)} placeholder="Servicio, repuesto o mano de obra" className="rounded-xl border border-border-subtle bg-bg-main px-3 py-2 text-sm text-text-primary" />
+              <input type="number" value={item.cantidad} min={1} onChange={(e) => actualizarItem(index, 'cantidad', Number(e.target.value))} placeholder="Cant." className="rounded-xl border border-border-subtle bg-bg-main px-3 py-2 text-sm text-text-primary" />
+              <input type="number" value={item.precioUnit} min={0} step="0.01" onChange={(e) => actualizarItem(index, 'precioUnit', Number(e.target.value))} placeholder="P. unit." className="rounded-xl border border-border-subtle bg-bg-main px-3 py-2 text-sm text-text-primary" />
+            </div>
+          </div>
+        ))}
+        <button onClick={agregarItem} className="flex items-center gap-2 rounded-xl border border-border-subtle px-3 py-2 text-sm text-text-secondary hover:bg-white/5">
+          <Plus className="h-4 w-4" />
+          Agregar item
+        </button>
       </div>
-      <select value={moneda} onChange={(e) => setMoneda(e.target.value as 'PEN' | 'USD')} className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary">
-        <option value="PEN">Soles (PEN)</option>
-        <option value="USD">Dolares (USD)</option>
-      </select>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <select value={moneda} onChange={(e) => setMoneda(e.target.value as 'PEN' | 'USD')} className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary">
+          <option value="PEN">Soles (PEN)</option>
+          <option value="USD">Dolares (USD)</option>
+        </select>
+        <div className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-secondary">
+          Total: <span className="font-bold text-text-primary">{moneda === 'USD' ? 'US$' : 'S/'} {total.toFixed(2)}</span>
+        </div>
+      </div>
+      <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} placeholder="Notas o condiciones comerciales" className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
       {error && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
       <div className="flex justify-end gap-3">
         <button onClick={() => onClose()} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cancelar</button>
-        <button onClick={guardar} disabled={guardando} className="rounded-xl bg-brand-blue px-4 py-2 text-sm font-bold text-bg-main hover:bg-blue-600 disabled:opacity-50">
+        <button onClick={guardar} disabled={guardando} className="rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
           {guardando ? 'Guardando...' : 'Crear cotizacion'}
         </button>
       </div>
+      </>
+      )}
     </div>
   );
 }
@@ -292,7 +393,7 @@ export default function CRMView() {
           <h1 className="text-3xl font-bold text-text-primary tracking-tight">Gestion de Clientes</h1>
           <p className="text-text-secondary mt-1">{cargando ? 'Cargando...' : `${total} clientes registrados`}</p>
         </div>
-        <button onClick={() => setMostrarModal(true)} className="flex items-center gap-2 bg-brand-blue hover:bg-blue-600 text-bg-main px-4 py-2 rounded-xl transition-all neon-glow-blue font-bold text-sm">
+        <button onClick={() => setMostrarModal(true)} className="flex items-center gap-2 bg-brand-copper hover:bg-brand-copper-hover text-bg-main px-4 py-2 rounded-xl transition-all glow-copper font-bold text-sm">
           <Plus className="w-4 h-4" />
           Nuevo Cliente
         </button>
@@ -302,7 +403,7 @@ export default function CRMView() {
         <div className="p-4 border-b border-border-subtle flex items-center gap-4 bg-white/5">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary" />
-            <input type="text" value={buscandoInput} onChange={(e) => setBuscandoInput(e.target.value)} placeholder="Buscar por nombre, RUC, email..." className="w-full bg-bg-main border border-border-subtle rounded-lg py-1.5 pl-10 pr-4 text-sm focus:outline-none focus:border-brand-blue/50 transition-colors" />
+            <input type="text" value={buscandoInput} onChange={(e) => setBuscandoInput(e.target.value)} placeholder="Buscar por nombre, RUC, email..." className="w-full bg-bg-main border border-border-subtle rounded-lg py-1.5 pl-10 pr-4 text-sm focus:outline-none focus:border-brand-copper/50 transition-colors" />
           </div>
           <button onClick={() => setMostrarFiltros((actual) => !actual)} className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-subtle text-sm text-text-secondary hover:bg-white/5 transition-colors">
             <Filter className="w-4 h-4" />
@@ -317,7 +418,7 @@ export default function CRMView() {
               ['EMPRESA', 'Empresas'],
               ['PERSONA_NATURAL', 'Personas naturales'],
             ].map(([value, label]) => (
-              <button key={value} onClick={() => { setTipoFiltro(value as typeof tipoFiltro); setPagina(1); }} className={cn('rounded-lg px-3 py-1.5 text-xs font-bold', tipoFiltro === value ? 'bg-brand-blue text-bg-main' : 'bg-white/5 text-text-secondary hover:bg-white/10')}>
+              <button key={value} onClick={() => { setTipoFiltro(value as typeof tipoFiltro); setPagina(1); }} className={cn('rounded-lg px-3 py-1.5 text-xs font-bold', tipoFiltro === value ? 'bg-brand-copper text-bg-main' : 'bg-white/5 text-text-secondary hover:bg-white/10')}>
                 {label}
               </button>
             ))}
@@ -339,7 +440,7 @@ export default function CRMView() {
             </thead>
             <tbody className="divide-y divide-border-subtle">
               {cargando ? (
-                <tr><td colSpan={5} className="px-6 py-16 text-center"><Loader2 className="w-6 h-6 animate-spin text-brand-blue mx-auto" /></td></tr>
+                <tr><td colSpan={5} className="px-6 py-16 text-center"><Loader2 className="w-6 h-6 animate-spin text-brand-copper mx-auto" /></td></tr>
               ) : clientes.length === 0 ? (
                 <tr><td colSpan={5} className="px-6 py-16 text-center text-text-secondary text-sm">{buscar ? `Sin resultados para "${buscar}"` : 'Sin clientes registrados. Crea el primero.'}</td></tr>
               ) : (
@@ -347,7 +448,7 @@ export default function CRMView() {
                   <tr key={cliente.id} className="hover:bg-white/5 transition-colors group">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-brand-blue/10 flex items-center justify-center text-brand-blue font-bold text-sm shrink-0">{cliente.nombre.charAt(0).toUpperCase()}</div>
+                        <div className="w-10 h-10 rounded-lg bg-brand-copper/10 flex items-center justify-center text-brand-copper font-bold text-sm shrink-0">{cliente.nombre.charAt(0).toUpperCase()}</div>
                         <div>
                           <p className="text-sm font-semibold text-text-primary">{cliente.nombre}</p>
                           <p className="text-xs text-text-secondary">{cliente.email ?? '-'}</p>
@@ -359,8 +460,8 @@ export default function CRMView() {
                     <td className="px-6 py-4 text-sm text-text-secondary">{cliente.telefono}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1 opacity-100 transition-opacity">
-                        <button title="Enviar email" onClick={() => cliente.email ? window.location.href = `mailto:${cliente.email}?subject=Seguimiento Hidrofluid` : abrirAccion(cliente, 'detalle')} className="p-2 hover:bg-brand-blue/10 rounded-lg text-brand-blue transition-colors"><Mail className="w-4 h-4" /></button>
-                        <button title="Nueva cotizacion" onClick={() => abrirAccion(cliente, 'cotizacion')} className="p-2 hover:bg-brand-neon/10 rounded-lg text-brand-neon transition-colors"><FileText className="w-4 h-4" /></button>
+                        <button title="Enviar email" onClick={() => cliente.email ? window.location.href = `mailto:${cliente.email}?subject=Seguimiento Hidrofluid` : abrirAccion(cliente, 'detalle')} className="p-2 hover:bg-brand-copper/10 rounded-lg text-brand-copper transition-colors"><Mail className="w-4 h-4" /></button>
+                        <button title="Nueva cotizacion" onClick={() => abrirAccion(cliente, 'cotizacion')} className="p-2 hover:bg-brand-verdigris/10 rounded-lg text-brand-verdigris transition-colors"><FileText className="w-4 h-4" /></button>
                         <button title="Mas opciones" onClick={() => abrirAccion(cliente, 'opciones')} className="p-2 hover:bg-white/10 rounded-lg text-text-secondary transition-colors"><MoreHorizontal className="w-4 h-4" /></button>
                       </div>
                     </td>
@@ -397,7 +498,7 @@ export default function CRMView() {
             </div>
             {accion === 'detalle' && (
               <div className="space-y-3 p-6 text-sm text-text-secondary">
-                {mensaje && <p className="rounded-xl border border-brand-blue/20 bg-brand-blue/10 p-3 text-brand-blue">{mensaje}</p>}
+                {mensaje && <p className="rounded-xl border border-brand-copper/20 bg-brand-copper/10 p-3 text-brand-copper">{mensaje}</p>}
                 <p><span className="font-bold text-text-primary">Tipo:</span> {clienteAccion.tipoCliente === 'EMPRESA' ? 'Empresa' : 'Persona natural'}</p>
                 <p><span className="font-bold text-text-primary">Telefono:</span> {clienteAccion.telefono}</p>
                 <p><span className="font-bold text-text-primary">Email:</span> {clienteAccion.email ?? 'Sin email'}</p>
@@ -407,8 +508,8 @@ export default function CRMView() {
             )}
             {accion === 'opciones' && (
               <div className="space-y-3 p-6">
-                <button onClick={() => setAccion('detalle')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><Eye className="h-4 w-4 text-brand-blue" />Ver datos completos</button>
-                <button onClick={() => setAccion('cotizacion')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><FileText className="h-4 w-4 text-brand-neon" />Crear cotizacion</button>
+                <button onClick={() => setAccion('detalle')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><Eye className="h-4 w-4 text-brand-copper" />Ver datos completos</button>
+                <button onClick={() => setAccion('cotizacion')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><FileText className="h-4 w-4 text-brand-verdigris" />Crear cotizacion</button>
                 <button onClick={() => desactivar(clienteAccion)} className="w-full flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-left text-sm text-red-300 hover:bg-red-500/20"><Trash2 className="h-4 w-4" />Desactivar cliente</button>
               </div>
             )}

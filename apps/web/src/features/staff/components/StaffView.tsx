@@ -24,6 +24,8 @@ const initialForm: WorkerForm = {
   rol: 'TECNICO',
 };
 
+const emailValido = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
 function WorkerModal({
   onClose,
   onCreated,
@@ -45,8 +47,12 @@ function WorkerModal({
       setError('Completa email, nombre, apellido y contrasena.');
       return;
     }
-    if (form.telefono && !/^9\d{8}$/.test(form.telefono)) {
-      setError('El telefono peruano debe tener 9 digitos y empezar con 9.');
+    if (!emailValido(form.email)) {
+      setError('El correo debe tener formato valido e incluir @.');
+      return;
+    }
+    if (form.telefono && !/^\d{9}$/.test(form.telefono)) {
+      setError('El telefono debe tener exactamente 9 digitos.');
       return;
     }
     setSaving(true);
@@ -79,9 +85,9 @@ function WorkerModal({
         <div className="space-y-3 p-6">
           <input value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} placeholder="Nombre" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
           <input value={form.apellido} onChange={(e) => setField('apellido', e.target.value)} placeholder="Apellido" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
-          <input value={form.email} onChange={(e) => setField('email', e.target.value)} placeholder="correo@hidrofluid.com" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+          <input type="email" value={form.email} onChange={(e) => setField('email', e.target.value.trim())} placeholder="correo@hidrofluid.com" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
           <input value={form.password} onChange={(e) => setField('password', e.target.value)} placeholder="Contrasena inicial" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
-          <input value={form.telefono} onChange={(e) => setField('telefono', e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="Telefono peruano" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+          <input inputMode="numeric" maxLength={9} value={form.telefono} onChange={(e) => setField('telefono', e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="Telefono de 9 digitos" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
           <select value={form.rol} onChange={(e) => setField('rol', e.target.value)} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary">
             <option value="TECNICO">Tecnico</option>
             <option value="GERENTE">Gerente</option>
@@ -90,7 +96,7 @@ function WorkerModal({
           {error && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
           <div className="flex justify-end gap-3 pt-2">
             <button onClick={onClose} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cancelar</button>
-            <button onClick={save} disabled={saving} className="flex items-center gap-2 rounded-xl bg-brand-blue px-4 py-2 text-sm font-bold text-bg-main hover:bg-blue-600 disabled:opacity-50">
+            <button onClick={save} disabled={saving} className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Crear trabajador
             </button>
@@ -156,17 +162,17 @@ export default function StaffView() {
           <h1 className="text-3xl font-bold text-text-primary tracking-tight">Personal Tecnico</h1>
           <p className="text-text-secondary mt-1">Gestiona trabajadores, roles y asignacion a OTs.</p>
         </div>
-        <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-brand-blue hover:bg-blue-600 text-bg-main px-4 py-2 rounded-xl transition-all neon-glow-blue font-bold">
+        <button onClick={() => setShowModal(true)} className="flex items-center gap-2 bg-brand-copper hover:bg-brand-copper-hover text-bg-main px-4 py-2 rounded-xl transition-all glow-copper font-bold">
           <Plus className="w-4 h-4" />
           Nuevo Tecnico
         </button>
       </div>
 
-      {message && <p className="rounded-xl border border-brand-blue/20 bg-brand-blue/10 p-3 text-sm text-brand-blue">{message}</p>}
+      {message && <p className="rounded-xl border border-brand-copper/20 bg-brand-copper/10 p-3 text-sm text-brand-copper">{message}</p>}
 
       {loading ? (
         <div className="glass-card p-16 flex flex-col items-center justify-center text-text-secondary">
-          <Loader2 className="w-8 h-8 animate-spin text-brand-blue" />
+          <Loader2 className="w-8 h-8 animate-spin text-brand-copper" />
         </div>
       ) : workers.length === 0 ? (
         <div className="glass-card p-16 flex flex-col items-center justify-center text-text-secondary">
@@ -177,10 +183,10 @@ export default function StaffView() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {workers.map((worker) => (
             <div key={worker.id} className={`glass-card overflow-hidden group ${!worker.activo ? 'opacity-60' : ''}`}>
-              <div className="h-24 bg-gradient-to-r from-brand-blue/20 to-brand-neon/20 relative">
+              <div className="h-24 bg-gradient-to-r from-brand-copper/20 to-brand-verdigris/20 relative">
                 <div className="absolute -bottom-10 left-6">
-                  <div className="w-20 h-20 rounded-2xl border-4 border-bg-card bg-brand-blue/10 flex items-center justify-center shadow-xl">
-                    <span className="text-2xl font-bold text-brand-blue">{worker.nombre.charAt(0)}</span>
+                  <div className="w-20 h-20 rounded-2xl border-4 border-bg-card bg-brand-copper/10 flex items-center justify-center shadow-xl">
+                    <span className="text-2xl font-bold text-brand-copper">{worker.nombre.charAt(0)}</span>
                   </div>
                 </div>
               </div>
@@ -190,7 +196,7 @@ export default function StaffView() {
                     <h3 className="text-lg font-bold text-text-primary">{worker.nombre} {worker.apellido}</h3>
                     <p className="text-sm text-text-secondary">{worker.email}</p>
                   </div>
-                  <Award className="w-5 h-5 text-text-secondary group-hover:text-brand-neon transition-colors" />
+                  <Award className="w-5 h-5 text-text-secondary group-hover:text-brand-verdigris transition-colors" />
                 </div>
                 <div className="space-y-3">
                   <select
@@ -205,17 +211,17 @@ export default function StaffView() {
                   </select>
                   <button onClick={() => setMessage(`Listo para subir evidencias de ${worker.nombre}.`)} className="w-full flex items-center justify-between p-3 rounded-xl bg-white/5 border border-border-subtle hover:bg-white/10 transition-all group/btn">
                     <div className="flex items-center gap-3">
-                      <Camera className="w-4 h-4 text-text-secondary group-hover/btn:text-brand-blue" />
+                      <Camera className="w-4 h-4 text-text-secondary group-hover/btn:text-brand-copper" />
                       <span className="text-sm font-medium text-text-secondary">Subir fotos de trabajo</span>
                     </div>
-                    <Upload className="w-4 h-4 text-text-secondary group-hover/btn:text-brand-blue" />
+                    <Upload className="w-4 h-4 text-text-secondary group-hover/btn:text-brand-copper" />
                   </button>
                   <button onClick={() => setMessage(`${worker.nombre} puede ver sus OTs desde ordenes asignadas.`)} className="w-full flex items-center justify-between p-3 rounded-xl bg-white/5 border border-border-subtle hover:bg-white/10 transition-all group/btn">
                     <div className="flex items-center gap-3">
-                      <Briefcase className="w-4 h-4 text-text-secondary group-hover/btn:text-brand-blue" />
+                      <Briefcase className="w-4 h-4 text-text-secondary group-hover/btn:text-brand-copper" />
                       <span className="text-sm font-medium text-text-secondary">Ver historial de OTs</span>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-text-secondary group-hover/btn:text-brand-blue" />
+                    <ChevronRight className="w-4 h-4 text-text-secondary group-hover/btn:text-brand-copper" />
                   </button>
                   {worker.activo && worker.id !== session?.user?.id && (
                     <button onClick={() => deactivate(worker)} className="w-full rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm font-bold text-red-300 hover:bg-red-500/20">
@@ -223,7 +229,7 @@ export default function StaffView() {
                     </button>
                   )}
                   {worker.id === session?.user?.id && (
-                    <p className="rounded-xl border border-brand-blue/20 bg-brand-blue/10 px-3 py-2 text-xs text-brand-blue">
+                    <p className="rounded-xl border border-brand-copper/20 bg-brand-copper/10 px-3 py-2 text-xs text-brand-copper">
                       Esta es tu cuenta. Edita tu nombre desde el perfil del encabezado.
                     </p>
                   )}

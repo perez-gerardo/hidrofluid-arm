@@ -16,7 +16,7 @@ import { Rol } from '@prisma/client';
 import { CotizacionesService } from './cotizaciones.service';
 import { CreateCotizacionDto } from './dto/create-cotizacion.dto';
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
-import { CotizacionPdfService } from './pdf/cotizacion-pdf.service';
+import { CotizacionDocxService } from './docx/cotizacion-docx.service';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
@@ -27,7 +27,7 @@ import { Roles } from '@/common/decorators/roles.decorator';
 export class CotizacionesController {
   constructor(
     private readonly cotizacionesService: CotizacionesService,
-    private readonly cotizacionPdfService: CotizacionPdfService,
+    private readonly cotizacionDocxService: CotizacionDocxService,
   ) {}
 
   // POST /api/v1/cotizaciones
@@ -75,17 +75,41 @@ export class CotizacionesController {
     return this.cotizacionesService.rechazar(id);
   }
 
-  // GET /api/v1/cotizaciones/:id/pdf — descarga el PDF de la cotización
+  // GET /api/v1/cotizaciones/:id/docx — descarga el Word generado con la plantilla de la empresa
+  @Get(':id/docx')
+  async descargarDocx(@Param('id') id: string, @Res() res: Response) {
+    const cotizacion = await this.cotizacionesService.buscarPorId(id);
+    const buffer = this.cotizacionDocxService.generarDocx(this.mapearDatosDocumento(cotizacion));
+
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'Content-Disposition': `attachment; filename="cotizacion-${cotizacion.numero}.docx"`,
+      'Content-Length': buffer.length,
+    });
+    res.end(buffer);
+  }
+
+  // GET /api/v1/cotizaciones/:id/pdf — descarga el PDF generado desde la plantilla Word
   @Get(':id/pdf')
   async descargarPdf(@Param('id') id: string, @Res() res: Response) {
     const cotizacion = await this.cotizacionesService.buscarPorId(id);
+    const buffer = this.cotizacionDocxService.generarPdf(this.mapearDatosDocumento(cotizacion));
 
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="cotizacion-${cotizacion.numero}.pdf"`,
+      'Content-Length': buffer.length,
+    });
+    res.end(buffer);
+  }
+
+  private mapearDatosDocumento(cotizacion: Awaited<ReturnType<CotizacionesService['buscarPorId']>>) {
     const cliente = cotizacion.cliente as {
       nombre: string; razonSocial?: string | null; ruc?: string | null;
       telefono: string; email?: string | null; direccion?: string | null;
     };
 
-    const datos = {
+    return {
       numero: cotizacion.numero,
       descripcion: cotizacion.descripcion,
       items: cotizacion.items as unknown as Array<{
@@ -106,14 +130,5 @@ export class CotizacionesController {
         direccion: cliente.direccion,
       },
     };
-
-    const buffer = await this.cotizacionPdfService.generarPdf(datos);
-
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="cotizacion-${cotizacion.numero}.pdf"`,
-      'Content-Length': buffer.length,
-    });
-    res.end(buffer);
   }
 }

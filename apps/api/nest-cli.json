@@ -9,6 +9,10 @@
       {
         "include": "modules/cotizaciones/pdf/assets/**/*",
         "outDir": "dist"
+      },
+      {
+        "include": "modules/cotizaciones/docx/assets/**/*",
+        "outDir": "dist"
       }
     ],
     "watchAssets": true

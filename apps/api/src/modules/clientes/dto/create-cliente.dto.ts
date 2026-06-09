@@ -18,12 +18,12 @@ export class CreateClienteDto {
 
   @IsOptional()
   @IsString()
-  @Length(2, 150)
+  @Length(2, 150, { message: 'La razon social debe tener entre 2 y 150 caracteres' })
   razonSocial?: string;
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d{11}$/, { message: 'El RUC debe tener 11 dígitos' })
+  @Matches(/^\d{11}$/, { message: 'El RUC debe tener exactamente 11 digitos' })
   ruc?: string;
 
   @IsOptional()
@@ -31,11 +31,11 @@ export class CreateClienteDto {
   contactoPrincipal?: string;
 
   @IsString()
-  @Length(7, 20, { message: 'El teléfono debe tener entre 7 y 20 caracteres' })
+  @Matches(/^\d{9}$/, { message: 'El telefono debe tener exactamente 9 digitos' })
   telefono!: string;
 
   @IsOptional()
-  @IsEmail({}, { message: 'El email no es válido' })
+  @IsEmail({}, { message: 'El email debe tener un formato valido e incluir @' })
   email?: string;
 
   @IsOptional()
