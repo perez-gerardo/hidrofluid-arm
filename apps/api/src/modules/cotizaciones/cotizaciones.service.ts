@@ -87,6 +87,8 @@ export class CotizacionesService {
       where,
       include: {
         cliente: { select: { id: true, nombre: true, ruc: true } },
+        // OT vinculada — permite mostrar el número de OT en cotizaciones convertidas
+        orden: { select: { id: true, numero: true, estado: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
