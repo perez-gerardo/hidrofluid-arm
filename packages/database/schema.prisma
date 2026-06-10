@@ -187,6 +187,8 @@ model OrdenTrabajo {
 
   /// Descripción del problema que reportó el cliente
   problemaReportado String
+  /// Técnicos de apoyo que participan junto al responsable (texto libre: "Juan P., Carlos M.")
+  tecnicosApoyo     String?
   /// Diagnóstico del técnico (se llena durante la ejecución)
   diagnostico       String?
   /// Descripción del trabajo realizado al completar

@@ -18,6 +18,11 @@ export class CreateOrdenDto {
   @IsString()
   problemaReportado!: string;
 
+  /// Técnicos de apoyo que acompañan al responsable (texto libre)
+  @IsOptional()
+  @IsString()
+  tecnicosApoyo?: string;
+
   @IsDateString({}, { message: 'La fecha de inicio debe tener formato ISO 8601' })
   fechaInicio!: string;
 

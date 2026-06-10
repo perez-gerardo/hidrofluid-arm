@@ -12,7 +12,7 @@ import { UpdateOrdenDto } from './dto/update-orden.dto';
 
 // Relaciones incluidas en todas las consultas de OT
 const ORDEN_INCLUDE = {
-  cliente: { select: { id: true, nombre: true, telefono: true, email: true } },
+  cliente: { select: { id: true, nombre: true, telefono: true, email: true, direccion: true } },
   tecnico: { select: { id: true, nombre: true, apellido: true } },
   cotizacion: { select: { id: true, numero: true, total: true } },
   equipo: { select: { id: true, nombre: true, marca: true, modelo: true } },
@@ -83,6 +83,7 @@ export class OrdenesService {
         equipoId: dto.equipoId,
         prioridad: dto.prioridad,
         problemaReportado: dto.problemaReportado,
+        tecnicosApoyo: dto.tecnicosApoyo,
         fechaInicio: new Date(dto.fechaInicio),
         observaciones: dto.observaciones,
       },

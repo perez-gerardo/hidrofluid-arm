@@ -49,6 +49,8 @@ export interface Cotizacion {
   estado: EstadoCotizacion;
   validaHasta: string;
   notas?: string;
+  /** OT creada al aprobar la cotización (si fue convertida) */
+  orden?: { id: string; numero: string; estado: EstadoOT };
   createdAt: string;
 }
 
@@ -72,6 +74,8 @@ export interface OrdenTrabajo {
   estado: EstadoOT;
   prioridad: Prioridad;
   problemaReportado: string;
+  /** Técnicos de apoyo (texto libre: "Juan P., Carlos M.") */
+  tecnicosApoyo?: string;
   diagnostico?: string;
   trabajoRealizado?: string;
   observaciones?: string;

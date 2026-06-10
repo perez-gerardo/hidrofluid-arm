@@ -283,12 +283,18 @@ function OrdenDetalleModal({
   const [estado, setEstado] = useState<EstadoOT>(orden.estado);
   const [prioridad, setPrioridad] = useState<Prioridad>(orden.prioridad);
   const [tecnicoId, setTecnicoId] = useState(orden.tecnicoId);
+  const [tecnicosApoyo, setTecnicosApoyo] = useState(orden.tecnicosApoyo ?? '');
   const [diagnostico, setDiagnostico] = useState(orden.diagnostico ?? '');
   const [trabajoRealizado, setTrabajoRealizado] = useState(orden.trabajoRealizado ?? '');
   const [observaciones, setObservaciones] = useState(orden.observaciones ?? '');
   const [costoEjecutado, setCostoEjecutado] = useState(orden.costoEjecutado ? String(orden.costoEjecutado) : '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  // Días que demoró el trabajo (solo si ya tiene fecha de fin)
+  const diasDemora = orden.fechaFin
+    ? Math.max(0, Math.round((new Date(orden.fechaFin).getTime() - new Date(orden.fechaInicio).getTime()) / 86_400_000))
+    : null;
 
   const save = async (nextEstado?: EstadoOT) => {
     const estadoFinal = nextEstado ?? estado;
@@ -303,6 +309,7 @@ function OrdenDetalleModal({
         estado: estadoFinal,
         prioridad,
         tecnicoId,
+        tecnicosApoyo,
         diagnostico,
         trabajoRealizado,
         observaciones,
@@ -394,9 +401,28 @@ function OrdenDetalleModal({
             </label>
           </div>
 
-          <div className="rounded-xl border border-border-subtle bg-white/5 p-4 text-sm text-text-secondary">
+          <div className="space-y-1.5 rounded-xl border border-border-subtle bg-white/5 p-4 text-sm text-text-secondary">
             <p><span className="font-bold text-text-primary">Problema reportado:</span> {orden.problemaReportado}</p>
+            <p><span className="font-bold text-text-primary">Dirección del servicio:</span> {orden.cliente?.direccion ?? 'No registrada — actualízala en la ficha del cliente'}</p>
+            <p><span className="font-bold text-text-primary">Teléfono del cliente:</span> {orden.cliente?.telefono ?? '-'}</p>
+            {diasDemora !== null && (
+              <p>
+                <span className="font-bold text-text-primary">Duración del trabajo:</span>{' '}
+                {diasDemora === 0 ? 'el mismo día' : `${diasDemora} día${diasDemora === 1 ? '' : 's'}`}
+                {' '}({new Date(orden.fechaInicio).toLocaleDateString('es-PE')} → {orden.fechaFin ? new Date(orden.fechaFin).toLocaleDateString('es-PE') : ''})
+              </p>
+            )}
           </div>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Técnicos de apoyo</span>
+            <input
+              value={tecnicosApoyo}
+              onChange={(e) => setTecnicosApoyo(e.target.value)}
+              placeholder='Quiénes acompañan al responsable, ej: "Juan P., Carlos M."'
+              className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary"
+            />
+          </label>
 
           <label className="block space-y-1">
             <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Diagnostico tecnico</span>
@@ -407,8 +433,14 @@ function OrdenDetalleModal({
             <textarea value={trabajoRealizado} onChange={(e) => setTrabajoRealizado(e.target.value)} rows={3} className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" placeholder="Descripcion del trabajo realizado" />
           </label>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <input value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Observaciones internas" className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
-            <input type="number" value={costoEjecutado} onChange={(e) => setCostoEjecutado(e.target.value)} placeholder="Costo ejecutado adicional" className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+            <label className="block space-y-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Observaciones internas</span>
+              <input value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas internas del trabajo" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Inversión en materiales / repuestos (S/)</span>
+              <input type="number" min={0} step="0.01" value={costoEjecutado} onChange={(e) => setCostoEjecutado(e.target.value)} placeholder="Lo que costó realizar el trabajo" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+            </label>
           </div>
 
           {error && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}

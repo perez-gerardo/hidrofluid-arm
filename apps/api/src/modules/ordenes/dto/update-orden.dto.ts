@@ -34,4 +34,9 @@ export class UpdateOrdenDto {
   @IsOptional()
   @IsString()
   tecnicoId?: string;
+
+  /// Técnicos de apoyo que acompañan al responsable (texto libre)
+  @IsOptional()
+  @IsString()
+  tecnicosApoyo?: string;
 }
