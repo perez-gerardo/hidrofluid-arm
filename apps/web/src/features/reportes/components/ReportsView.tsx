@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, Briefcase, Calendar, DollarSign, Download, Loader2, Users } from 'lucide-react';
+import { Activity, Briefcase, Calendar, DollarSign, Download, Loader2, PiggyBank, Timer, Users } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import api from '@/lib/api';
 import type { Cliente, Cotizacion, OrdenTrabajo } from '@/types/domain';
@@ -82,9 +82,28 @@ export default function ReportsView() {
     const enProceso = ordenesPeriodo.filter((o) => o.estado === 'EN_PROCESO');
     const pendientes = ordenesPeriodo.filter((o) => o.estado === 'PENDIENTE');
 
+    // Lo que pagó el cliente por los trabajos completados (total de la cotización)
     const ingresosEjecutados = completadas.reduce(
-      (acc, o) => acc + Number(o.costoEjecutado ?? o.cotizacion?.total ?? 0), 0
+      (acc, o) => acc + Number(o.cotizacion?.total ?? 0), 0
     );
+    // Lo que invirtió Hidrofluid en materiales/repuestos para esos trabajos
+    const inversionPeriodo = completadas.reduce(
+      (acc, o) => acc + Number(o.costoEjecutado ?? 0), 0
+    );
+    // Ganancia neta real de la empresa
+    const margenReal = ingresosEjecutados - inversionPeriodo;
+
+    // Días de demora promedio (fechaFin − fechaInicio) sobre completadas con fecha de cierre
+    const conFechas = completadas.filter((o) => o.fechaFin);
+    const diasPromedio = conFechas.length
+      ? Math.round(
+          (conFechas.reduce(
+            (acc, o) => acc + Math.max(0, new Date(o.fechaFin as string).getTime() - new Date(o.fechaInicio).getTime()),
+            0,
+          ) / conFechas.length / 86_400_000) * 10,
+        ) / 10
+      : 0;
+
     const ingresosCotizados = cotizacionesPeriodo
       .filter((c) => c.estado !== 'RECHAZADA')
       .reduce((acc, c) => acc + Number(c.total ?? 0), 0);
@@ -115,6 +134,7 @@ export default function ReportsView() {
       ordenesPeriodo, cotizacionesPeriodo, clientesPeriodo,
       completadas, canceladas, enProceso, pendientes,
       ingresosEjecutados, ingresosCotizados, eficiencia,
+      inversionPeriodo, margenReal, diasPromedio,
       ingresosChart, serviciosChart,
     };
   }, [clientes, cotizaciones, ordenes, mes, anio]);
@@ -129,42 +149,55 @@ export default function ReportsView() {
       [`Periodo: ${etiquetaPeriodo}`],
       [],
       ['INDICADOR', 'VALOR'],
-      ['Ingresos cotizados (S/)', stats.ingresosCotizados],
-      ['Ingresos ejecutados (S/)', stats.ingresosEjecutados],
-      ['Eficiencia operativa (%)', stats.eficiencia],
-      ['Órdenes del periodo', stats.ordenesPeriodo.length],
-      ['  - Completadas', stats.completadas.length],
-      ['  - En proceso', stats.enProceso.length],
-      ['  - Pendientes', stats.pendientes.length],
-      ['  - Canceladas', stats.canceladas.length],
-      ['Clientes nuevos', stats.clientesPeriodo.length],
-      ['Cotizaciones emitidas', stats.cotizacionesPeriodo.length],
+      ['Ingresos cotizados (S/)', stats.ingresosCotizados],              // B5
+      ['Ingresos cobrados por trabajos (S/)', stats.ingresosEjecutados], // B6
+      ['Inversión en trabajos (S/)', stats.inversionPeriodo],            // B7
+      ['Margen de ganancia real (S/)', stats.margenReal],                // B8
+      ['Días de demora promedio', stats.diasPromedio],                   // B9
+      ['Eficiencia operativa (%)', stats.eficiencia],                    // B10
+      ['Órdenes del periodo', stats.ordenesPeriodo.length],              // B11
+      ['  - Completadas', stats.completadas.length],                     // B12
+      ['  - En proceso', stats.enProceso.length],                        // B13
+      ['  - Pendientes', stats.pendientes.length],                       // B14
+      ['  - Canceladas', stats.canceladas.length],                       // B15
+      ['Clientes nuevos', stats.clientesPeriodo.length],                 // B16
+      ['Cotizaciones emitidas', stats.cotizacionesPeriodo.length],       // B17
       [],
       ['FÓRMULAS DE VERIFICACIÓN'],
-      ['Total ordenes (suma)', { f: 'E6+E7+E8+E9' }],
-      ['% Completadas sobre total', { f: 'E6/E9' }],
+      ['Margen = Cobrado − Inversión', { f: 'B6-B7' }],
+      ['Total órdenes (suma de estados)', { f: 'B12+B13+B14+B15' }],
     ];
     const wsResumen = XLSX.utils.aoa_to_sheet(resumenData);
     wsResumen['!cols'] = [{ wch: 32 }, { wch: 20 }];
     XLSX.utils.book_append_sheet(wb, wsResumen, 'Resumen');
 
-    // --- Hoja 2: Órdenes de trabajo ---
+    // --- Hoja 2: Órdenes de trabajo (con finanzas por OT) ---
+    const filaUltima = stats.ordenesPeriodo.length + 1;
     const ordenesRows = [
-      ['N° Orden', 'Cliente', 'Estado', 'Prioridad', 'Costo ejecutado (S/)', 'Total cotización (S/)', 'Fecha creación'],
-      ...stats.ordenesPeriodo.map((o) => [
-        o.numero ?? '',
-        o.cliente?.nombre ?? '',
-        o.estado,
-        o.prioridad ?? '',
-        Number(o.costoEjecutado ?? 0),
-        Number(o.cotizacion?.total ?? 0),
-        new Date(o.createdAt).toLocaleDateString('es-PE'),
-      ]),
+      ['N° Orden', 'Cliente', 'Estado', 'Prioridad', 'Total cotización (S/)', 'Inversión (S/)', 'Margen (S/)', 'Días demora', 'Fecha creación'],
+      ...stats.ordenesPeriodo.map((o) => {
+        const totalCot = Number(o.cotizacion?.total ?? 0);
+        const inversion = Number(o.costoEjecutado ?? 0);
+        const dias = o.fechaFin
+          ? Math.max(0, Math.round((new Date(o.fechaFin).getTime() - new Date(o.fechaInicio).getTime()) / 86_400_000))
+          : '';
+        return [
+          o.numero ?? '',
+          o.cliente?.nombre ?? '',
+          o.estado,
+          o.prioridad ?? '',
+          totalCot,
+          inversion,
+          o.estado === 'COMPLETADA' ? totalCot - inversion : '',
+          dias,
+          new Date(o.createdAt).toLocaleDateString('es-PE'),
+        ];
+      }),
       [],
-      ['', '', '', 'TOTAL EJECUTADO', { f: `SUM(E2:E${stats.ordenesPeriodo.length + 1})` }],
+      ['', '', '', 'TOTALES', { f: `SUM(E2:E${filaUltima})` }, { f: `SUM(F2:F${filaUltima})` }, { f: `SUM(G2:G${filaUltima})` }],
     ];
     const wsOrdenes = XLSX.utils.aoa_to_sheet(ordenesRows);
-    wsOrdenes['!cols'] = [{ wch: 16 }, { wch: 26 }, { wch: 12 }, { wch: 12 }, { wch: 20 }, { wch: 22 }, { wch: 16 }];
+    wsOrdenes['!cols'] = [{ wch: 16 }, { wch: 26 }, { wch: 12 }, { wch: 12 }, { wch: 20 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 16 }];
     XLSX.utils.book_append_sheet(wb, wsOrdenes, 'Órdenes');
 
     // --- Hoja 3: Cotizaciones ---
@@ -206,8 +239,11 @@ export default function ReportsView() {
   const aniosDisponibles = Array.from({ length: 4 }, (_, i) => hoy.getFullYear() - i);
 
   const summaryCards = [
+    { label: 'Margen de ganancia real', value: moneda(stats.margenReal),       icon: PiggyBank,  color: 'text-brand-verdigris', bg: 'bg-brand-verdigris/10' },
+    { label: 'Inversión en trabajos',   value: moneda(stats.inversionPeriodo), icon: Briefcase,  color: 'text-brand-copper',    bg: 'bg-brand-copper/10' },
+    { label: 'Días de demora promedio', value: stats.diasPromedio > 0 ? `${stats.diasPromedio} días` : '—', icon: Timer, color: 'text-purple-400', bg: 'bg-purple-500/10' },
     { label: 'Ingresos cotizados',  value: moneda(stats.ingresosCotizados),  icon: DollarSign, color: 'text-brand-copper',    bg: 'bg-brand-copper/10' },
-    { label: 'Ingresos ejecutados', value: moneda(stats.ingresosEjecutados), icon: Briefcase,  color: 'text-brand-verdigris', bg: 'bg-brand-verdigris/10' },
+    { label: 'Ingresos cobrados',   value: moneda(stats.ingresosEjecutados), icon: DollarSign, color: 'text-brand-verdigris', bg: 'bg-brand-verdigris/10' },
     { label: 'Eficiencia operativa',value: `${stats.eficiencia}%`,           icon: Activity,   color: 'text-purple-400',      bg: 'bg-purple-500/10' },
     { label: 'OT del periodo',      value: String(stats.ordenesPeriodo.length), icon: Calendar, color: 'text-orange-400',     bg: 'bg-orange-500/10' },
     { label: 'Clientes nuevos', value: String(stats.clientesPeriodo.length), icon: Users, color: 'text-brand-copper', bg: 'bg-brand-copper/10' },

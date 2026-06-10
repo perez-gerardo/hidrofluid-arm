@@ -7,6 +7,12 @@ export interface DashboardKpis {
   ingresosMensuales: number;
   clientesActivos: number;
   serviciosPendientes: number;
+  /// Suma de costoEjecutado (inversión en materiales/repuestos) de OTs completadas en el mes
+  inversionMes: number;
+  /// Ganancia neta del mes: total cotizado − inversión, sobre OTs completadas
+  margenMes: number;
+  /// Promedio de días entre fechaInicio y fechaFin de OTs completadas en el mes
+  diasPromedioCierre: number;
   ingresosPorDia: { fecha: string; etiqueta: string; ingresos: number }[];
   serviciosPorDia: { fecha: string; etiqueta: string; servicios: number }[];
 }
@@ -25,7 +31,15 @@ export class DashboardService {
 
     const [ordenes, clientesActivos, cotizacionesMes, cotizacionesRango] = await Promise.all([
       this.prisma.ordenTrabajo.findMany({
-        select: { id: true, estado: true, createdAt: true },
+        select: {
+          id: true,
+          estado: true,
+          createdAt: true,
+          fechaInicio: true,
+          fechaFin: true,
+          costoEjecutado: true,
+          cotizacion: { select: { total: true } },
+        },
       }),
       this.prisma.cliente.count({ where: { activo: true } }),
       this.prisma.cotizacion.findMany({
@@ -55,6 +69,35 @@ export class DashboardService {
       0,
     );
 
+    // ─── Finanzas reales: OTs completadas cuyo cierre cae en el mes actual ───
+    const completadasMes = ordenes.filter((o) => {
+      if (o.estado !== EstadoOT.COMPLETADA) return false;
+      const cierre = o.fechaFin ?? o.createdAt;
+      return new Date(cierre) >= inicioMes;
+    });
+
+    const inversionMes = completadasMes.reduce(
+      (sum, o) => sum + Number(o.costoEjecutado ?? 0),
+      0,
+    );
+
+    // Margen = lo que pagó el cliente (total cotización) − lo invertido en el trabajo
+    const margenMes = completadasMes.reduce(
+      (sum, o) => sum + (Number(o.cotizacion?.total ?? 0) - Number(o.costoEjecutado ?? 0)),
+      0,
+    );
+
+    const conFechas = completadasMes.filter((o) => o.fechaFin);
+    const diasPromedioCierre = conFechas.length
+      ? Math.round(
+          (conFechas.reduce(
+            (sum, o) =>
+              sum + Math.max(0, new Date(o.fechaFin as Date).getTime() - new Date(o.fechaInicio).getTime()),
+            0,
+          ) / conFechas.length / 86_400_000) * 10,
+        ) / 10
+      : 0;
+
     const ingresosPorDia = this.agruparIngresosPorDia(
       cotizacionesRango.filter((c) =>
         c.estado === EstadoCotizacion.APROBADA || c.estado === EstadoCotizacion.CONVERTIDA_OT,
@@ -72,6 +115,9 @@ export class DashboardService {
       ingresosMensuales,
       clientesActivos,
       serviciosPendientes,
+      inversionMes,
+      margenMes,
+      diasPromedioCierre,
       ingresosPorDia,
       serviciosPorDia,
     };

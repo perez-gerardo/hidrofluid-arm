@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowRight, ClipboardList, Clock, Loader2, Plus, TrendingUp, Users } from 'lucide-react';
+import { Activity, ArrowRight, Briefcase, ClipboardList, Clock, Loader2, PiggyBank, Plus, Timer, TrendingUp, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
 import type { IngresosDashboardItem, ServiciosDashboardItem } from './DashboardCharts';
@@ -23,6 +23,9 @@ interface DashboardKpisResponse {
   ingresosMensuales: number;
   clientesActivos: number;
   serviciosPendientes: number;
+  inversionMes: number;
+  margenMes: number;
+  diasPromedioCierre: number;
   ingresosPorDia: { etiqueta: string; ingresos: number }[];
   serviciosPorDia: { etiqueta: string; servicios: number }[];
 }
@@ -69,28 +72,33 @@ export default function DashboardView() {
   }, [cargarDashboard]);
 
   const datos = useMemo(() => {
-    if (!kpis) {
-      return {
-        stats: [
-          { label: 'Ordenes del dia', value: '0', icon: ClipboardList, color: 'text-brand-copper' },
-          { label: 'Ingresos mensuales', value: moneda(0), icon: TrendingUp, color: 'text-brand-verdigris' },
-          { label: 'Clientes activos', value: '0', icon: Users, color: 'text-brand-copper' },
-          { label: 'Servicios pendientes', value: '0', icon: Clock, color: 'text-brand-copper' },
-        ],
-        ingresosChart: [] as IngresosDashboardItem[],
-        serviciosChart: [] as ServiciosDashboardItem[],
-      };
-    }
+    const k = kpis ?? {
+      ordenesDelDia: 0,
+      ingresosMensuales: 0,
+      clientesActivos: 0,
+      serviciosPendientes: 0,
+      inversionMes: 0,
+      margenMes: 0,
+      diasPromedioCierre: 0,
+      ingresosPorDia: [],
+      serviciosPorDia: [],
+    };
 
     return {
       stats: [
-        { label: 'Ordenes del dia', value: String(kpis.ordenesDelDia), icon: ClipboardList, color: 'text-brand-copper' },
-        { label: 'Ingresos mensuales', value: moneda(kpis.ingresosMensuales), icon: TrendingUp, color: 'text-brand-verdigris' },
-        { label: 'Clientes activos', value: String(kpis.clientesActivos), icon: Users, color: 'text-brand-copper' },
-        { label: 'Servicios pendientes', value: String(kpis.serviciosPendientes), icon: Clock, color: 'text-brand-copper' },
+        { label: 'Ordenes del dia', value: String(k.ordenesDelDia), icon: ClipboardList, color: 'text-brand-copper' },
+        { label: 'Ingresos mensuales', value: moneda(k.ingresosMensuales), icon: TrendingUp, color: 'text-brand-verdigris' },
+        { label: 'Clientes activos', value: String(k.clientesActivos), icon: Users, color: 'text-brand-copper' },
+        { label: 'Servicios pendientes', value: String(k.serviciosPendientes), icon: Clock, color: 'text-brand-copper' },
       ],
-      ingresosChart: kpis.ingresosPorDia.map((d) => ({ name: d.etiqueta, ingresos: d.ingresos })),
-      serviciosChart: kpis.serviciosPorDia.map((d) => ({ name: d.etiqueta, servicios: d.servicios })),
+      // Finanzas reales del mes (OTs completadas)
+      finanzas: [
+        { label: 'Margen de ganancia (mes)', value: moneda(k.margenMes), icon: PiggyBank, color: 'text-brand-verdigris', hint: 'Total cotizado − inversión en trabajos completados' },
+        { label: 'Inversión en trabajos (mes)', value: moneda(k.inversionMes), icon: Briefcase, color: 'text-brand-copper', hint: 'Materiales, repuestos y costos ejecutados' },
+        { label: 'Días promedio de cierre', value: k.diasPromedioCierre > 0 ? `${k.diasPromedioCierre} días` : '—', icon: Timer, color: 'text-purple-400', hint: 'Tiempo promedio entre inicio y fin de OT' },
+      ],
+      ingresosChart: k.ingresosPorDia.map((d) => ({ name: d.etiqueta, ingresos: d.ingresos })) as IngresosDashboardItem[],
+      serviciosChart: k.serviciosPorDia.map((d) => ({ name: d.etiqueta, servicios: d.servicios })) as ServiciosDashboardItem[],
     };
   }, [kpis]);
 
@@ -121,6 +129,22 @@ export default function DashboardView() {
             </div>
             <p className="text-sm font-medium text-text-secondary">{stat.label}</p>
             <h3 className="mt-1 text-2xl font-bold text-text-primary">{stat.value}</h3>
+          </div>
+        ))}
+      </div>
+
+      {/* Finanzas reales del mes */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        {datos.finanzas.map((stat) => (
+          <div key={stat.label} className="glass-card p-6 transition-all hover:border-brand-copper/30" title={stat.hint}>
+            <div className="mb-4 flex items-center justify-between">
+              <div className={cn('rounded-lg bg-white/5 p-2', stat.color)}>
+                <stat.icon className="h-5 w-5" />
+              </div>
+            </div>
+            <p className="text-sm font-medium text-text-secondary">{stat.label}</p>
+            <h3 className="mt-1 text-2xl font-bold text-text-primary">{stat.value}</h3>
+            <p className="mt-1 text-xs text-text-secondary opacity-70">{stat.hint}</p>
           </div>
         ))}
       </div>
