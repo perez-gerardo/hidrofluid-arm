@@ -270,7 +270,7 @@ function CotizacionRapida({
             </button>
           </div>
           <div className="flex justify-end">
-            <button onClick={() => onClose('Cotizacion creada como borrador.')} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cerrar</button>
+            <button onClick={() => onClose('Cotizacion creada como borrador. Enviala y apruebala desde la seccion Cotizaciones.')} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cerrar</button>
           </div>
         </div>
       ) : (
@@ -460,7 +460,12 @@ export default function CRMView() {
                     <td className="px-6 py-4 text-sm text-text-secondary">{cliente.telefono}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1 opacity-100 transition-opacity">
-                        <button title="Enviar email" onClick={() => cliente.email ? window.location.href = `mailto:${cliente.email}?subject=Seguimiento Hidrofluid` : abrirAccion(cliente, 'detalle')} className="p-2 hover:bg-brand-copper/10 rounded-lg text-brand-copper transition-colors"><Mail className="w-4 h-4" /></button>
+                        <button
+                          title={cliente.email ? `Enviar email a ${cliente.email}` : 'Sin email registrado'}
+                          disabled={!cliente.email}
+                          onClick={() => { window.location.href = `mailto:${cliente.email}?subject=Seguimiento Hidrofluid`; }}
+                          className="p-2 hover:bg-brand-copper/10 rounded-lg text-brand-copper transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                        ><Mail className="w-4 h-4" /></button>
                         <button title="Nueva cotizacion" onClick={() => abrirAccion(cliente, 'cotizacion')} className="p-2 hover:bg-brand-verdigris/10 rounded-lg text-brand-verdigris transition-colors"><FileText className="w-4 h-4" /></button>
                         <button title="Mas opciones" onClick={() => abrirAccion(cliente, 'opciones')} className="p-2 hover:bg-white/10 rounded-lg text-text-secondary transition-colors"><MoreHorizontal className="w-4 h-4" /></button>
                       </div>
