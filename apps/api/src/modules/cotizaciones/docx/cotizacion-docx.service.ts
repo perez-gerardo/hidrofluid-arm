@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import PizZip = require('pizzip');
 
 interface ItemCotizacionDocx {
@@ -67,21 +67,25 @@ export class CotizacionDocxService {
 
   private renderizarDocumento(xml: string, c: DatosCotizacionDocx) {
     const cliente = c.cliente.razonSocial || c.cliente.nombre;
-    const totales = this.calcularTotales(c.items);
     let result = xml
-      .replace('JCH COMERCIAL SA.', this.escape(cliente))
-      .replace('cot No 250715M', this.escape(`Cotizacion No ${c.numero}`))
-      .replace('jueves 24 de julio de 2025', this.escape(this.fechaLarga(new Date())))
-      .replace('(PEN)', this.escape(`(${c.moneda})`))
-      .replace(
+      .replaceAll('JCH COMERCIAL SA.', this.escape(cliente))
+      .replaceAll('cot No 250715M', this.escape(`Cotizacion No ${c.numero}`))
+      .replaceAll('jueves 24 de julio de 2025', this.escape(this.fechaLarga(new Date())))
+      .replaceAll('(PEN)', this.escape(`(${c.moneda})`))
+      .replaceAll(
         'Nos es grato dirigirnos a Ud. Mediante la presente para saludarlo y a la vez detallarle nuestra oferta comercial',
         this.escape(
           `Nos es grato dirigirnos a Ud. Mediante la presente para saludarlo y a la vez detallarle nuestra oferta comercial: ${c.descripcion}`,
         ),
       );
 
-    result = this.reemplazarFilasItems(result, totales.items, c.moneda);
-    result = this.reemplazarBloqueTotales(result, totales, c.moneda);
+    // Usar c.items / c.subtotal / c.igv / c.total tal como vienen de la cotización guardada —
+    // antes este servicio los recalculaba desde cero con su propia función calcularTotales(),
+    // que redondea cada ítem antes de sumar (cotizaciones.service.ts redondea sólo al final).
+    // Para ciertos precios con decimales, ambos cálculos podían divergir en centavos: el Word
+    // impreso mostraba un total distinto al que quedó realmente guardado en la base de datos.
+    result = this.reemplazarFilasItems(result, c.items, c.moneda);
+    result = this.reemplazarBloqueTotales(result, c, c.moneda);
     return result;
   }
 
@@ -126,20 +130,6 @@ export class CotizacionDocxService {
     return `<w:p><w:pPr><w:tabs><w:tab w:val="right" w:leader="none" w:pos="9200"/></w:tabs><w:spacing w:before="40" w:after="0"/><w:jc w:val="right"/></w:pPr><w:r><w:rPr>${bold}<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${this.escape(label)}: </w:t></w:r><w:r><w:rPr>${bold}<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${this.escape(value)}</w:t></w:r></w:p>`;
   }
 
-  private calcularTotales(items: ItemCotizacionDocx[]) {
-    const itemsCalculados = items.map((item) => ({
-      ...item,
-      cantidad: Number(item.cantidad),
-      precioUnit: Number(item.precioUnit),
-      subtotal: Math.round(Number(item.cantidad) * Number(item.precioUnit) * 100) / 100,
-    }));
-    const subtotal = Math.round(itemsCalculados.reduce((acc, item) => acc + item.subtotal, 0) * 100) / 100;
-    const igv = Math.round(subtotal * 0.18 * 100) / 100;
-    const total = Math.round((subtotal + igv) * 100) / 100;
-
-    return { items: itemsCalculados, subtotal, igv, total };
-  }
-
   private rellenarFila(rowXml: string, values: string[]) {
     const cells = rowXml.match(/<w:tc[\s\S]*?<\/w:tc>/g) ?? [];
     let rendered = rowXml;
@@ -155,7 +145,21 @@ export class CotizacionDocxService {
   }
 
   private convertirConWord(docxPath: string, pdfPath: string) {
-    const script = `
+    // Intentar LibreOffice primero (Linux/macOS, Railway)
+    const libreOffice = this.encontrarLibreOffice();
+    if (libreOffice) {
+      const outDir = join(docxPath, '..'); // mismo directorio que el docx
+      const result = spawnSync(
+        libreOffice,
+        ['--headless', '--convert-to', 'pdf', '--outdir', outDir, docxPath],
+        { stdio: 'pipe', timeout: 60000 },
+      );
+      if (result.status === 0) return; // éxito
+    }
+
+    // Fallback: Microsoft Word vía PowerShell (solo Windows)
+    if (process.platform === 'win32') {
+      const script = `
 $word = New-Object -ComObject Word.Application
 $word.Visible = $false
 $doc = $word.Documents.Open('${this.ps(docxPath)}')
@@ -163,10 +167,34 @@ $doc.SaveAs([ref] '${this.ps(pdfPath)}', [ref] 17)
 $doc.Close()
 $word.Quit()
 `;
-    execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
-      stdio: 'pipe',
-      timeout: 60000,
-    });
+      execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+        stdio: 'pipe',
+        timeout: 60000,
+      });
+      return;
+    }
+
+    throw new Error(
+      'No se puede generar PDF: instala LibreOffice en el servidor (apt-get install libreoffice) o ejecuta en Windows con Microsoft Word.',
+    );
+  }
+
+  private encontrarLibreOffice(): string | null {
+    const candidatos = [
+      'libreoffice',
+      'soffice',
+      '/usr/bin/libreoffice',
+      '/usr/bin/soffice',
+      '/usr/local/bin/libreoffice',
+      'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
+    ];
+    for (const cmd of candidatos) {
+      try {
+        const check = spawnSync(cmd, ['--version'], { stdio: 'pipe', timeout: 5000 });
+        if (check.status === 0) return cmd;
+      } catch { /* no disponible */ }
+    }
+    return null;
   }
 
   private fechaLarga(fecha: Date) {

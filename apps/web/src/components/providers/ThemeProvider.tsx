@@ -17,6 +17,7 @@ interface ThemeSettings {
 
 interface ThemeContextValue extends ThemeSettings {
   resolvedMode: ThemeMode;
+  mounted: boolean;
   update: (patch: Partial<ThemeSettings>) => void;
 }
 
@@ -51,9 +52,8 @@ function resolveMode(mode: ThemeSettings['mode']): ThemeMode {
 }
 
 export default function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<ThemeSettings>(() =>
-    typeof window !== 'undefined' ? load() : DEFAULT_SETTINGS,
-  );
+  const [settings, setSettings] = useState<ThemeSettings>(DEFAULT_SETTINGS);
+  const [mounted, setMounted] = useState(false);
 
   const resolvedMode = resolveMode(settings.mode);
 
@@ -66,8 +66,17 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
   }, []);
 
   useEffect(() => {
-    applyAll(settings);
-  }, [settings, applyAll]);
+    const stored = load();
+    setSettings(stored);
+    setMounted(true);
+    applyAll(stored);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Aplicar cuando cambia por interacción del usuario
+  useEffect(() => {
+    if (mounted) applyAll(settings);
+  }, [settings, applyAll, mounted]);
 
   useEffect(() => {
     if (settings.mode !== 'system') return;
@@ -93,8 +102,8 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ ...settings, resolvedMode, update }),
-    [settings, resolvedMode, update],
+    () => ({ ...settings, resolvedMode, mounted, update }),
+    [settings, resolvedMode, mounted, update],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -107,9 +116,10 @@ export function useTheme() {
 }
 
 export function useThemeMode() {
-  const { mode, update } = useTheme();
+  const { mode, mounted, update } = useTheme();
   return {
     mode: mode as 'light' | 'dark' | 'system',
+    mounted,
     setMode: (m: 'light' | 'dark' | 'system') => update({ mode: m }),
   };
 }

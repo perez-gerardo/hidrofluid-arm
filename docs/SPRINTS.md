@@ -1,189 +1,182 @@
 # Registro de Sprints — Hidrofluid Service AI
 
-> Documento de seguimiento de sprints para la monografía/informe de tesis TECSUP.
-> Actualizar al iniciar y cerrar cada sprint.
+> Documento de seguimiento para la monografía/informe de tesis TECSUP.
 
-**Proyecto:** Hidrofluid Service AI
-**Equipo:** Gerardo David Perez Antonio · Santiago Agustín Salas Perez
-**Asesor:** Jaime Gómez — TECSUP Lima
+**Proyecto:** Hidrofluid Service AI  
+**Equipo:** Gerardo David Perez Antonio · Santiago Agustín Salas Perez  
+**Asesor:** Jaime Gómez — TECSUP Lima  
 **Metodología:** Scrum adaptado (sprints de 1–2 semanas)
 
 ---
 
-## Estado global del backlog
+## Estado global del proyecto (julio 2026)
 
-| Fase | Sprint | Estado | Período | % completado |
-|------|--------|--------|---------|--------------|
-| 0 — Planificación | 0 | ✅ Completo | Abr–May 2026 | 100% |
-| 1 — Fundación | 1 | ✅ Completo | Jun 2026 | 100% |
-| 1 — Fundación | 2 | 🔄 En progreso | Jun 2026 | 75% |
-| 2 — Núcleo operativo | 3 | 🔄 En progreso | Jul 2026 | 20% |
-| 2 — Núcleo operativo | 4 | ⏳ Pendiente | Jul 2026 | 0% |
-| 3 — IA + Marketing | 5 | ⏳ Pendiente | Ago 2026 | 0% |
-| 3 — IA + Marketing | 6 | ⏳ Pendiente | Ago 2026 | 0% |
-| 4 — Deploy + Pulido | 7 | ⏳ Pendiente | Sep 2026 | 0% |
+| Fase | Sprint | Estado | Período | Completado |
+|------|--------|--------|---------|------------|
+| 0 — Planificación y Arquitectura | Sprint 0 | ✅ Completo | Abr–May 2026 | 100% |
+| 1 — Fundación del Monorepo | Sprint 1 | ✅ Completo | Jun 2026 | 100% |
+| 2 — Clientes, OT y Cloudinary | Sprint 2 | ✅ Completo | Jun 2026 | 100% |
+| 3 — Dashboard, Cotizaciones e IA | Sprint 3 | ✅ Completo | Jun–Jul 2026 | 100% |
+| 4 — Meta API, n8n y Calidad | Sprint 4 | ✅ Completo | Jul 2026 | 95% |
+| 5 — Reportes y Deploy | Sprint 5 | 🔄 En progreso | Jul–Ago 2026 | 40% |
+| — Calidad, seguridad y rendimiento (transversal) | — | ✅ Completo | Jun–Jul 2026 | 100% |
 
 ---
 
 ## Sprint 0 — Planificación y Arquitectura ✅
 
-**Período:** Abril – Mayo 2026
-**Objetivo:** Definir arquitectura, stack, modelo de datos y documentación para agentes IA.
+**Período:** Abril – Mayo 2026  
+**Objetivo:** Definir arquitectura, stack, modelo de datos y documentación.
 
-### Tareas completadas
+| Tarea | Estado |
+|-------|--------|
+| Definir stack tecnológico | ✅ |
+| Diseñar prototipo visual (Google AI Studio) | ✅ |
+| Crear repositorio GitHub + monorepo Turborepo base | ✅ |
+| Escribir Prisma schema completo | ✅ |
+| Docker Compose (Postgres + Redis + n8n) | ✅ |
+| Documentación para agentes IA (`docs/agents/` 00–05) | ✅ |
 
-| Tarea | Responsable | Commit |
-|-------|-------------|--------|
-| Definir stack tecnológico v2.0 | Gerardo | — |
-| Diseñar prototipo visual en Google AI Studio | Gerardo | — |
-| Crear prototipo React+Vite (referencia visual) | Santiago | — |
-| Crear repo GitHub + monorepo base | Gerardo | b8599e6 |
-| Escribir Prisma schema completo (7 modelos) | Gerardo | b8599e6 |
-| Docker Compose (Postgres + Redis + n8n) | Gerardo | b8599e6 |
-| Documentación para agentes IA (docs/agents/ 00–05) | Gerardo | 80f99e7 |
-| Crear .cursor/rules/ (contexto automático Cursor) | Gerardo | — |
-
-### Artefactos producidos
-- `CONTEXTO_PROYECTO.md` — documento maestro del sistema
-- `docs/agents/00–05` — contexto estructurado para agentes IA
-- `packages/database/schema.prisma` — modelo de datos completo
-- `docker-compose.yml` — infraestructura local
-- `.cursor/rules/*.mdc` — reglas persistentes para Cursor AI
-
-### Decisiones técnicas tomadas
-- **Monolito Modular NestJS** sobre microservicios (2 devs, timeline de tesis)
-- **SSE** sobre WebSockets para el dashboard (unidireccional, más simple)
-- **Turborepo** para monorepo (escalabilidad futura)
-- **Prisma** como única fuente de verdad del modelo de datos
-- **BullMQ + n8n** conviven: BullMQ para jobs del sistema, n8n para flujos de negocio visuales
-
-### Lecciones aprendidas
-- El scaffold de NestJS quedó anidado en `apps/api/api/` → corregido en Sprint 1
+**Decisiones técnicas tomadas:**
+- Monolito Modular NestJS (no microservicios — 2 devs, timeline de tesis)
+- Turborepo para monorepo
+- Prisma como única fuente de verdad del modelo de datos
+- Docker Compose para entorno de desarrollo reproducible
 
 ---
 
 ## Sprint 1 — Fundación del Monorepo ✅
 
-**Período estimado:** 1–14 junio 2026
-**Objetivo:** Monorepo Turborepo funcional, Docker operativo, Prisma con migraciones, módulo Auth.
+**Período:** 1–14 junio 2026  
+**Objetivo:** Monorepo funcional, Docker operativo, Prisma con migraciones, módulo Auth.
 
-### Backlog del sprint
+| Tarea | Estado |
+|-------|--------|
+| Corregir anidamiento `apps/api/api/` → `apps/api/` | ✅ |
+| Primera migración Prisma: `migrate dev --name init` | ✅ |
+| `PrismaService` + `PrismaModule` en NestJS | ✅ |
+| Módulo Auth: login, JWT, Guards, RolesGuard | ✅ |
+| Decoradores `@CurrentUser()` y `@Roles()` | ✅ |
+| Seed inicial: usuario ADMIN | ✅ |
+| Scaffold `apps/web` con Next.js 15 App Router | ✅ |
+| Página de Login + next-auth v5 | ✅ |
+| Layout principal del dashboard (sidebar + navbar) | ✅ |
 
-| # | Tarea | Tipo | Responsable | Estado | Puntos |
-|---|-------|------|-------------|--------|--------|
-| 1.1 | Corregir anidamiento `apps/api/api/` → `apps/api/` | Fix | Gerardo | ✅ | 2 |
-| 1.2 | Crear `apps/api/package.json` con deps correctas | Config | Gerardo | ✅ | 1 |
-| 1.3 | Crear `packages/database/package.json` con scripts Prisma | Config | Gerardo | ✅ | 1 |
-| 1.4 | Verificar `docker-compose up -d` levanta Postgres + Redis + n8n | Infra | Gerardo | ✅ | 1 |
-| 1.5 | Primera migración Prisma: `migrate dev --name init` | DB | Gerardo | ✅ | 2 |
-| 1.6 | Crear `PrismaService` + `PrismaModule` en NestJS | Backend | Gerardo | ✅ | 2 |
-| 1.7 | Módulo Auth: register, login, JWT, Guards, RolesGuard | Backend | Gerardo | ✅ | 5 |
-| 1.8 | Decoradores `@CurrentUser()` y `@Roles()` | Backend | Gerardo | ✅ | 2 |
-| 1.9 | Seed inicial: usuario ADMIN | Backend | Gerardo | ✅ | 1 |
-| 1.10 | Scaffold `apps/web` con Next.js 15 App Router | Frontend | Santiago | ✅ | 3 |
-| 1.11 | Instalar shadcn/ui + Tailwind 4 en apps/web | Frontend | Santiago | ✅ | 2 |
-| 1.12 | Página de Login (`/login`) con next-auth 5 | Frontend | Santiago | ✅ | 3 |
-| 1.13 | Layout principal del dashboard (sidebar + navbar) | Frontend | Santiago | ✅ | 4 |
-| 1.14 | Verificar `npm run dev` levanta web (3000) + api (3001) | QA | Ambos | ✅ | 1 |
-
-**Total puntos:** 30 / 30
-
-### Criterios de aceptación del sprint
-- [x] `npm run dev` desde root levanta frontend en `:3000` y API en `:3001`
-- [x] `POST /auth/login` devuelve JWT válido
-- [x] `GET /auth/perfil` protegido con `JwtAuthGuard` funciona
-- [x] Página de login en Next.js redirige al dashboard tras autenticar
-- [x] Prisma migrations aplicadas sin errores
+**Criterios de aceptación cumplidos:**
+- `npm run dev` levanta frontend en `:3000` y API en `:3001`
+- `POST /auth/login` devuelve JWT válido
+- Prisma migrations aplicadas sin errores
 
 ---
 
-## Sprint 2 — Módulos Clientes y OT 🔄
+## Sprint 2 — Clientes, OT y Cloudinary ✅
 
-**Período estimado:** 15–30 junio 2026
+**Período:** junio 2026  
 **Objetivo:** CRUD completo de Clientes y Órdenes de Trabajo (backend + frontend).
 
-### Backlog del sprint (preliminar)
-
-| # | Tarea | Tipo | Responsable | Estado |
-|---|-------|------|-------------|--------|
-| 2.1 | Módulo Clientes — CRUD completo (NestJS) | Backend | Gerardo | ✅ |
-| 2.2 | Módulo OT — CRUD + estados + técnico asignado | Backend | Gerardo | ✅ |
-| 2.3 | Upload de imágenes a Cloudinary en OT | Backend | Gerardo | ⏳ |
-| 2.4 | Página `/clientes` con tabla + búsqueda + paginación | Frontend | Santiago | ✅ |
-| 2.5 | Formulario crear/editar cliente (React Hook Form + Zod) | Frontend | Santiago | ✅ |
-| 2.6 | Página `/ordenes` con lista de OTs por estado | Frontend | Santiago | ✅ |
-| 2.7 | Formulario crear OT + asignar técnico + subir foto | Frontend | Santiago | ✅ |
-| 2.8 | Worker email: confirmación de servicio (BullMQ + Resend) | Backend | Gerardo | ⏳ |
+| Tarea | Estado |
+|-------|--------|
+| Módulo Clientes — CRUD completo + búsqueda + soft delete | ✅ |
+| Módulo OT — CRUD + estados + técnico asignado | ✅ |
+| Upload de imágenes a Cloudinary en OT (tipos ANTES/DURANTE/DESPUES) | ✅ |
+| Página `/clientes` con tabla + búsqueda + formularios | ✅ |
+| Página `/ordenes` con lista + kanban de OTs | ✅ |
+| Modal crear OT + modal detalle + subir foto + botón "Generar IA" | ✅ |
 
 ---
 
-## Sprint 3 — Dashboard + KPIs 🔄
+## Sprint 3 — Dashboard, Cotizaciones e IA ✅
 
-**Período estimado:** 1–14 julio 2026
-**Objetivo:** Dashboard operativo con KPIs en tiempo real via SSE.
+**Período:** jun–jul 2026  
+**Objetivo:** Dashboard operativo, cotizaciones completas, banco de contenido IA.
 
-### Backlog del sprint (preliminar)
-
-| # | Tarea | Tipo | Estado |
-|---|-------|------|--------|
-| 3.1 | Endpoint SSE `/dashboard/eventos` con KPIs calculados | Backend | ⏳ |
-| 3.2 | Módulo Dashboard con servicio de métricas | Backend | ⏳ |
-| 3.3 | Página `/dashboard` con tarjetas KPI + Recharts | Frontend | ⏳ |
-| 3.4 | Conexión SSE en el cliente (EventSource) | Frontend | ⏳ |
-| 3.5 | Módulo Cotizaciones — CRUD + cálculo IGV + PDF | Backend | ✅ |
-
----
-
-## Sprint 4 — Módulo IA + Marketing ⏳
-
-**Período estimado:** 15–31 julio 2026
-**Objetivo:** Generador de contenido IA con Gemini + flujo de aprobación.
-
-### Backlog del sprint (preliminar)
-
-| # | Tarea | Tipo |
-|---|-------|------|
-| 4.1 | Módulo IA: integración Gemini 1.5-flash | Backend |
-| 4.2 | Worker IA: generar caption + hashtags desde foto OT | Backend |
-| 4.3 | Módulo Social: publicar en FB/IG via Meta Graph API | Backend |
-| 4.4 | Página `/contenido/generar` — carga foto + vista previa IA | Frontend |
-| 4.5 | Flujo de aprobación: Gerente aprueba → publica | Frontend |
-| 4.6 | Banco de contenido publicado | Frontend |
+| Tarea | Estado | Notas |
+|-------|--------|-------|
+| Dashboard KPIs + Recharts | ✅ | `GET /dashboard/kpis`, cache Redis TTL ~20s |
+| Módulo Cotizaciones — CRUD + IGV + DOCX | ✅ | PizZip con plantilla Word real + moneda PEN/USD |
+| Cotización PDF | ✅ | Conversión desde DOCX (pdfkit eliminado como código muerto) |
+| Módulo IA: Gemini 1.5-flash + FLUX.1 | ✅ | Cascada fallback imagen (HF → Gemini → placeholder) |
+| Módulo Marketing: Banco de Contenido | ✅ | BORRADOR → APROBADO → PUBLICADO |
+| Frontend: Banco de Contenido + modal generar IA | ✅ | `features/contenido/ContentBankView.tsx` |
+| Módulo Usuarios/Staff con gestión de roles | ✅ | Protección último-admin, reactivar usuarios, reset password |
+| Endpoint SSE Dashboard | ❌ Descartado | Reemplazado por cache Redis — suficiente para uso interno |
+| Worker BullMQ + Resend | ❌ Descartado | BullMQ sin processor real eliminado; n8n cubre los emails |
 
 ---
 
-## Sprint 5 — Meta Ads + n8n + Reportes ⏳
+## Sprint 4 — Meta API, n8n y Automatizaciones ✅
 
-**Período estimado:** 1–21 agosto 2026
-**Objetivo:** Métricas de campañas Meta Ads, automatizaciones n8n, módulo reportes.
+**Período:** jul 2026  
+**Objetivo:** Publicación real en redes sociales + automatizaciones de email con n8n.
 
-### Backlog del sprint (preliminar)
-
-| # | Tarea | Tipo |
-|---|-------|------|
-| 5.1 | Métricas Meta Ads en dashboard (reach, impressions, ROI) | Backend |
-| 5.2 | Flujos n8n: seguimiento post-servicio, recordatorios | Infra |
-| 5.3 | Módulo Reportes: exportar PDF/Excel | Backend |
-| 5.4 | Página `/reportes` con Recharts avanzado | Frontend |
+| Tarea | Estado | Notas |
+|-------|--------|-------|
+| Meta Graph API — publicar en Facebook | ✅ | `POST /{pageId}/photos` directo desde backend |
+| Meta Graph API — publicar en Instagram | ✅ | Flujo 2-pasos: container → poll → publish → permalink |
+| Tabla `PublicacionRedSocial` (una fila por plataforma) | ✅ | `Promise.allSettled` — un fallo en IG no cancela FB |
+| Tabla `ConfiguracionMeta` (singleton cifrado) | ✅ | AES-256-GCM igual que agentes IA |
+| Módulo Meta (`meta.controller.ts`) | ✅ | GET/PATCH credenciales + POST probar-conexión |
+| n8n workflows — email bienvenida cliente | ✅ | Webhook `POST /webhook/cliente-creado` |
+| n8n workflows — email notificación OT completada | ✅ | Webhook `POST /webhook/ot-completada` |
+| Página `/automatizaciones` con estado real | ✅ | 4 flujos con estado live desde backend |
+| Sidebar collapse/expand mejorado | ✅ | ChevronLeft/Right, ancho 248px/64px |
+| Login logo adaptive (modo oscuro) | ✅ | Clase `logo-adaptive` (no `dark:invert`) |
+| Módulo Equipos — CRUD | ⏳ Pendiente | Modelo en schema, falta controller+service |
+| n8n en Railway (producción) | ⏳ Pendiente | Corre en Docker local; falta deploy |
 
 ---
 
-## Sprint 6 — Deploy + Estabilización ⏳
+## Calidad, Seguridad y Rendimiento — transversal ✅
 
-**Período estimado:** 22 agosto – 15 septiembre 2026
-**Objetivo:** MVP desplegado y funcional en Vercel + Railway.
+**Período:** junio–julio 2026  
+**Objetivo:** Llevar el sistema de "funciona en desarrollo" a "verificado y seguro".
 
-### Backlog del sprint (preliminar)
+### Rendimiento
+- Índices PostgreSQL en columnas de filtros frecuentes (eliminó table scans de ~2s)
+- Cache Redis para KPIs del dashboard (reemplazó Map en memoria)
+- `next/image` en logos, code-splitting de dependencias pesadas (`xlsx`, `recharts`)
 
-| # | Tarea | Tipo |
-|---|-------|------|
-| 6.1 | Configurar Railway: API + PostgreSQL + Redis + n8n | DevOps |
-| 6.2 | Configurar Vercel: frontend Next.js | DevOps |
-| 6.3 | GitHub Actions CI/CD: lint + type-check + test en PRs | DevOps |
-| 6.4 | Variables de entorno en producción | DevOps |
-| 6.5 | Datos de demo para presentación de tesis | QA |
-| 6.6 | Tests de integración para el flujo WOW | QA |
-| 6.7 | Revisión final de seguridad (rate limiting, CORS, helmet) | QA |
+### Seguridad (bugs reales encontrados y corregidos)
+- `ThrottlerGuard` estaba configurado pero nunca registrado como `APP_GUARD` — rate limiting no funcionaba
+- IDOR: un TECNICO podía reasignar su OT a otro técnico (el PATCH solo exigía estar autenticado)
+- Race condition en numeración de cotizaciones/OTs: `count()+create()` no es atómico bajo READ COMMITTED → corregido con `pg_advisory_xact_lock`
+- Clave de cifrado con fallback hardcodeado en `SecretCryptoService` — eliminado, falla explícitamente si no hay clave
+- Webhook sin secreto permitido fuera de `NODE_ENV=production` exacto → ahora siempre lo exige con `crypto.timingSafeEqual`
+- `helmet()` agregado para cabeceras HTTP de seguridad
+
+### Bugs de lógica corregidos
+- `?activo=false` en clientes interpretado siempre como `true` (bug `Boolean("false")`)
+- DOCX recalculaba totales en vez de usar los de BD (podía divergir por redondeo)
+- PATCH genérico de cotizaciones permitía saltar la máquina de estados
+- OT COMPLETADA/CANCELADA podía "reabrirse" vía PATCH
+- Fix de IDOR tenía regresión: el técnico quedaba bloqueado para guardar su propio diagnóstico
+
+### Testing
+- **133 pruebas automatizadas** — 103 E2E (Jest + Supertest, BD `hidrofluid_test` aislada) + 30 unitarias (Prisma mockeado con `jest-mock-extended`)
+- Varios bugs encontrados al escribir los tests, no antes
+- Ver `docs/INFORME_PRUEBAS_E2E.pdf` para el informe completo
+
+### Limpieza de código muerto
+- Dependencias eliminadas: `pdfkit`, `bullmq`, `@nestjs/bullmq`, `zustand`, `framer-motion`
+- Servicio eliminado: `CotizacionPdfService` (código muerto sin controller)
+- Métodos/componentes eliminados: `CloudinaryService.crearPiezaMarketing`, `RedisCacheService.invalidar`, `MediaDropzone.tsx`, etc.
+
+---
+
+## Sprint 5 — Reportes y Deploy 🔄
+
+**Período estimado:** jul–ago 2026  
+**Objetivo:** Módulo reportes completo + deploy en producción.
+
+| Tarea | Estado | Notas |
+|-------|--------|-------|
+| Página `/reportes` con Recharts avanzado | ✅ | Gráficos de ingresos, OTs, clientes activos |
+| Exportar reportes a Excel (SheetJS) | ✅ | Generado en el cliente (navegador) |
+| Módulo Equipos CRUD completo | ⏳ Pendiente | Modelo en schema, falta implementar |
+| Configurar Railway: API + PostgreSQL + Redis + n8n | ⏳ Pendiente | |
+| Configurar Vercel: frontend Next.js | ⏳ Pendiente | |
+| GitHub Actions CI/CD | ⏳ Pendiente | |
+| Datos de demo para presentación de tesis | ⏳ Pendiente | |
 
 ---
 
@@ -191,12 +184,12 @@
 
 | Métrica | Valor |
 |---------|-------|
-| Sprints totales | 7 (incluye Sprint 0) |
-| Sprint 0 (planificación) | ✅ Completado |
-| Sprint 1 (fundación) | ✅ Completado |
-| Sprint 2 (clientes + OT) | 🔄 75% — faltan Cloudinary y email worker |
-| Sprint 3 (dashboard + KPIs) | 🔄 20% — solo Cotizaciones CRUD+PDF |
-| Sprints de desarrollo restantes | 4 (Sprints 4–7) |
+| Sprints totales | 6 (incluye Sprint 0) |
+| Sprints completados | 5 (0, 1, 2, 3, 4 + transversal) |
+| Pruebas automatizadas | 133 (103 E2E + 30 unitarias) |
+| Módulos implementados | 12 módulos NestJS |
+| Tablas en BD | 11 tablas PostgreSQL |
+| Endpoints API | ~45 rutas REST |
 | Duración estimada total | ~4 meses (Jun–Sep 2026) |
 | Entrega objetivo | Septiembre 2026 |
 
@@ -208,9 +201,13 @@
 |---------|-------------|
 | OT | Orden de Trabajo |
 | KPI | Key Performance Indicator (indicador de rendimiento) |
-| SSE | Server-Sent Events (push unidireccional servidor → cliente) |
 | IGV | Impuesto General a las Ventas (18% Perú) |
-| Meta Graph API | API de Facebook/Instagram para publicar y obtener métricas |
+| Meta Graph API | API de Facebook/Instagram para publicar contenido y obtener métricas |
+| n8n | Herramienta de automatización de flujos (self-hosted) |
+| FLUX.1 | Modelo de difusión de Hugging Face para generación de imágenes |
+| DOCX | Formato de documento Word (.docx) |
+| JWT | JSON Web Token — mecanismo de autenticación stateless |
+| ADMIN / GERENTE / TECNICO | Los tres roles del sistema con permisos diferenciados |
 
 ---
 

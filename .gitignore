@@ -13,6 +13,7 @@ build/
 # Environment
 .env
 .env.local
+.env.test
 .env.*.local
 !.env.example
 
@@ -37,6 +38,10 @@ logs/
 
 # Test coverage
 coverage/
+
+# Imágenes IA generadas localmente como fallback (no se commitean, son por-ambiente)
+apps/web/public/uploads/*
+!apps/web/public/uploads/.gitkeep
 
 # Docker
 docker-compose.override.yml

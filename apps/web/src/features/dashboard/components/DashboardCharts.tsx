@@ -25,8 +25,8 @@ export function IngresosChart({ data }: { data: IngresosDashboardItem[] }) {
   }
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={data}>
+    <ResponsiveContainer width="100%" height={300}>
+      <AreaChart data={data} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
         <defs>
           <linearGradient id="colorIngresos" x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor="#BF6A3D" stopOpacity={0.3} />
@@ -53,8 +53,8 @@ export function ServiciosChart({ data }: { data: ServiciosDashboardItem[] }) {
   }
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data}>
+    <ResponsiveContainer width="100%" height={300}>
+      <BarChart data={data} margin={{ top: 10, right: 10, left: -30, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,247,237,0.05)" vertical={false} />
         <XAxis dataKey="name" stroke="#A89C8C" fontSize={12} tickLine={false} axisLine={false} />
         <YAxis stroke="#A89C8C" fontSize={12} tickLine={false} axisLine={false} />

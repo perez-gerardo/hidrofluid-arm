@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CreateClienteDto } from './dto/create-cliente.dto';
@@ -28,7 +29,10 @@ const CLIENTE_SELECT = {
 
 @Injectable()
 export class ClientesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
 
   async crear(dto: CreateClienteDto) {
     // Validar unicidad de RUC solo si se provee
@@ -41,10 +45,14 @@ export class ClientesService {
       }
     }
 
-    return this.prisma.cliente.create({
+    const cliente = await this.prisma.cliente.create({
       data: dto,
       select: CLIENTE_SELECT,
     });
+
+    this.eventEmitter.emit('cliente.creado', cliente);
+
+    return cliente;
   }
 
   async listar(query: QueryClienteDto) {

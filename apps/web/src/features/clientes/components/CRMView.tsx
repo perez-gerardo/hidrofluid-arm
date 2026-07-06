@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Building2, Download, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Printer, Search, Trash2, User, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import api from '@/lib/api';
+import api, { cachedGet } from '@/lib/api';
 import type { Cliente, Cotizacion, TipoCliente } from '@/types/domain';
 
 interface ListaClientes {
@@ -345,7 +345,9 @@ export default function CRMView() {
       if (tipoFiltro !== 'TODOS') params.set('tipoCliente', tipoFiltro);
       params.set('pagina', String(pagina));
       params.set('limite', '20');
-      const { data } = await api.get<ListaClientes>(`/api/v1/clientes?${params}`);
+      const { data } = await cachedGet<ListaClientes>(`/api/v1/clientes?${params}`, {
+        ttlMs: 20_000,
+      });
       setClientes(data.datos);
       setTotal(data.meta.total);
       setTotalPaginas(data.meta.totalPaginas);

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { DEFAULT_CUSTOM_COLOR, hexToRgb, hslToHex, rgbToHsl } from '@/lib/themeColors';
+import { hexToRgb, hslToHex, rgbToHsl } from '@/lib/themeColors';
 
 interface InteractiveColorPickerProps {
   color: string;

@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import sharp from 'sharp';
 import { Plataforma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CloudinaryService } from '@/modules/cloudinary/cloudinary.service';
@@ -7,6 +7,9 @@ import { AgentesService } from '@/modules/agentes/agentes.service';
 import { GeneratePostDto } from './dto/generate-post.dto';
 import { GenerateContentDto } from './dto/generate-content.dto';
 import { GenerateImageDto } from './dto/generate-image.dto';
+
+type Calidad = 'rapida' | 'alta';
+type Formato = 'simple' | 'flyer';
 
 export interface ContenidoGenerado {
   titulo: string;
@@ -19,7 +22,7 @@ export interface ContenidoGenerado {
 export interface ImagenGenerada {
   url: string;
   publicId: string;
-  origen: 'gemini' | 'cloudinary' | 'ot' | 'ollama';
+  origen: 'huggingface' | 'gemini' | 'cloudinary' | 'ot' | 'ollama';
 }
 
 type OrdenContexto = {
@@ -46,6 +49,9 @@ export class IaService {
       contenido.sugerenciaImagen,
       orden.imagenes[0]?.url,
       dto.ordenId,
+      undefined,
+      dto.calidad,
+      dto.formato,
     );
     return { ...contenido, imagenUrl: imagen.url };
   }
@@ -65,8 +71,13 @@ export class IaService {
       }
     }
 
-    const imagen = await this.generarImagenInterna(contenido.sugerenciaImagen, undefined, undefined, promptImagen);
-    return { ...contenido, imagenUrl: imagen.url };
+    let imagenUrlFinal = dto.imagenReferenciaUrl;
+    if (!imagenUrlFinal) {
+      const imagen = await this.generarImagenInterna(contenido.sugerenciaImagen, undefined, undefined, promptImagen, dto.calidad, dto.formato);
+      imagenUrlFinal = imagen.url;
+    }
+
+    return { ...contenido, imagenUrl: imagenUrlFinal };
   }
 
   async generarImagen(dto: GenerateImageDto): Promise<ImagenGenerada> {
@@ -75,7 +86,135 @@ export class IaService {
       const orden = await this.obtenerOrden(dto.ordenId);
       fotoOrigen = orden.imagenes[0]?.url;
     }
-    return this.generarImagenInterna(dto.prompt, fotoOrigen, dto.ordenId, dto.prompt);
+    return this.generarImagenInterna(dto.prompt, fotoOrigen, dto.ordenId, dto.prompt, dto.calidad, dto.formato);
+  }
+
+
+
+  /**
+   * Construye el prompt óptimo para FLUX.1-schnell.
+   * Reglas: sujeto primero, entorno concreto, sin términos genéricos de calidad.
+   * FLUX responde mejor a descripciones específicas y visuales que a "4k, high quality".
+   */
+  private construirPromptFotografico(tema: string, formato: Formato): string {
+    const sinTexto = formato === 'flyer'
+      ? ', no text, no logos, no watermarks, plain photo background only'
+      : '';
+    return [
+      `Photograph of ${tema}`,
+      'industrial maintenance company in Lima Peru',
+      'professional workshop, clean organized space',
+      'metallic tools and hydraulic equipment',
+      'natural fluorescent overhead lighting',
+      'photorealistic, documentary style',
+      'sharp focus, no blurring',
+      'commercial photography',
+      'no distorted hands or faces',
+      'no AI artifacts',
+    ].join(', ') + sinTexto;
+  }
+
+  private async llamarImagenHuggingFace(prompt: string, token: string, calidad: Calidad): Promise<Buffer | null> {
+    const modelo = calidad === 'alta' ? 'black-forest-labs/FLUX.1-dev' : 'black-forest-labs/FLUX.1-schnell';
+    try {
+      const res = await fetch(
+        `https://router.huggingface.co/hf-inference/models/${modelo}`,
+        {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inputs: prompt }),
+        },
+      );
+      if (!res.ok) throw new Error(`Hugging Face respondió con error: ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    } catch (error) {
+      console.error('Error llamando a Hugging Face:', (error as any).message);
+      return null;
+    }
+  }
+
+  /**
+   * Img2img vía instruct-pix2pix: toma una foto real (de la OT) y la mejora hacia una foto
+   * de marketing. Resultado: parece foto real porque lo es — solo se mejoran iluminación y
+   * composición. Mucho más creíble que generación desde cero.
+   */
+  private async llamarImg2ImgHuggingFace(fotoUrl: string, prompt: string, token: string): Promise<Buffer | null> {
+    try {
+      const fotoRes = await fetch(fotoUrl, { signal: AbortSignal.timeout(15000) });
+      if (!fotoRes.ok) return null;
+      const fotoBase64 = Buffer.from(await fotoRes.arrayBuffer()).toString('base64');
+
+      const res = await fetch(
+        'https://router.huggingface.co/hf-inference/models/timbrooks/instruct-pix2pix',
+        {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            inputs: fotoBase64,
+            parameters: {
+              prompt: `Professional commercial marketing photograph, bright clean lighting, sharp focus, ${prompt}`,
+              num_inference_steps: 20,
+              image_guidance_scale: 1.5,
+              guidance_scale: 7.5,
+            },
+          }),
+        },
+      );
+      if (!res.ok) return null;
+      return Buffer.from(await res.arrayBuffer());
+    } catch (error) {
+      console.error('Img2img fallido:', (error as any).message);
+      return null;
+    }
+  }
+
+  /**
+   * Compone una foto generada por IA (sin texto) con una plantilla SVG real de marca encima —
+   * validado manualmente como la única forma confiable de tener texto legible en una pieza de
+   * marketing IA (los modelos de difusión renderizan texto mal, siempre). Referencia visual:
+   * docs/ejemplos-marketing/flyer_hidrofluid_ejemplo.png.
+   */
+  private async generarFlyer(fotoBuffer: Buffer, sugerencia: string): Promise<Buffer> {
+    const TAMANO = 1080;
+    const overlay = `
+<svg xmlns="http://www.w3.org/2000/svg" width="${TAMANO}" height="${TAMANO}">
+  <defs>
+    <linearGradient id="bandaSuperior" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="bandaInferior" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="${TAMANO}" height="180" fill="url(#bandaSuperior)"/>
+  <text x="40" y="70" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="900" letter-spacing="2">HIDROFLUID SERVICE</text>
+  <text x="40" y="105" fill="#f59e0b" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" letter-spacing="1">${this.escapeXml(sugerencia.slice(0, 60).toUpperCase())}</text>
+  <rect x="0" y="${TAMANO - 160}" width="${TAMANO}" height="160" fill="url(#bandaInferior)"/>
+  <text x="${TAMANO / 2}" y="${TAMANO - 70}" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" text-anchor="middle">SOLICITA TU SERVICIO</text>
+  <text x="${TAMANO / 2}" y="${TAMANO - 35}" fill="#f59e0b" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="900" text-anchor="middle">946 897 942 &#160;•&#160; 971 537 667</text>
+</svg>
+`.trim();
+
+    return sharp(fotoBuffer)
+      .resize(TAMANO, TAMANO, { fit: 'cover' })
+      .composite([{ input: Buffer.from(overlay), top: 0, left: 0 }])
+      .png()
+      .toBuffer();
+  }
+
+  private escapeXml(unsafe: string): string {
+    return unsafe.replace(/[<>&'"]/g, (c) => {
+      switch (c) {
+        case '<': return '&lt;';
+        case '>': return '&gt;';
+        case '&': return '&amp;';
+        case '\'': return '&apos;';
+        case '"': return '&quot;';
+        default: return c;
+      }
+    });
   }
 
   private async generarImagenInterna(
@@ -83,33 +222,172 @@ export class IaService {
     fotoOrigenUrl?: string,
     _ordenId?: string,
     promptExtra?: string,
+    calidad: Calidad = 'rapida',
+    formato: Formato = 'simple',
   ): Promise<ImagenGenerada> {
     const prompt = promptExtra ?? sugerencia;
-    const apiKey = await this.agentes.obtenerApiKeyGemini();
+    const hfToken = process.env.HF_ACCESS_TOKEN;
 
+    // 1. Foto real de la OT — SIEMPRE gana sobre generación IA.
+    //    Una foto real nunca se ve "de IA". En modo flyer se le compone el overlay de marca encima.
+    //    Con calidad='alta' se pasa por img2img para mejorar iluminación/composición.
+    if (fotoOrigenUrl) {
+      if (calidad === 'alta' && hfToken) {
+        const mejorada = await this.llamarImg2ImgHuggingFace(fotoOrigenUrl, prompt, hfToken);
+        if (mejorada) {
+          const bufferFinal = formato === 'flyer' ? await this.generarFlyer(mejorada, sugerencia) : mejorada;
+          const subida = await this.cloudinary.subirBufferGenerado(bufferFinal, 'hidrofluid/ia-generadas');
+          return { ...subida, origen: 'huggingface' };
+        }
+      }
+      if (formato === 'flyer') {
+        try {
+          const fotoRes = await fetch(fotoOrigenUrl, { signal: AbortSignal.timeout(15000) });
+          if (fotoRes.ok) {
+            const fotoBuffer = Buffer.from(await fotoRes.arrayBuffer());
+            const bufferFlyer = await this.generarFlyer(fotoBuffer, sugerencia);
+            const subida = await this.cloudinary.subirBufferGenerado(bufferFlyer, 'hidrofluid/ia-generadas');
+            return { ...subida, origen: 'ot' };
+          }
+        } catch { /* continúa */ }
+      }
+      // Simple sin mejora: devolver la foto real tal cual
+      return { url: fotoOrigenUrl, publicId: 'foto-origen', origen: 'ot' };
+    }
+
+    // 2. Hugging Face text-to-image (solo cuando no hay foto real)
+    if (hfToken && hfToken.trim()) {
+      try {
+        const fullPrompt = this.construirPromptFotografico(prompt, formato);
+        const imagenHF = await this.llamarImagenHuggingFace(fullPrompt, hfToken, calidad);
+        if (imagenHF) {
+          const bufferFinal = formato === 'flyer' ? await this.generarFlyer(imagenHF, sugerencia) : imagenHF;
+          const subida = await this.cloudinary.subirBufferGenerado(bufferFinal, 'hidrofluid/ia-generadas');
+          return { ...subida, origen: 'huggingface' };
+        }
+      } catch (error) {
+        console.error('Fallo la generacion con Hugging Face, intentando Gemini...', error);
+      }
+    }
+
+    // 3. Gemini Imagen
+    const apiKey = await this.agentes.obtenerApiKeyGemini();
     if (apiKey) {
       try {
         const imagenGemini = await this.llamarImagenGemini(prompt, apiKey);
         if (imagenGemini) {
-          const subida = await this.cloudinary.subirBufferGenerado(imagenGemini);
+          const subida = await this.cloudinary.subirBufferGenerado(imagenGemini, 'hidrofluid/ia-generadas');
           return { ...subida, origen: 'gemini' };
         }
-      } catch {
-        /* fallback */
+      } catch (error) {
+        console.error('Fallo la generacion con Gemini...', error);
       }
     }
 
-    if (fotoOrigenUrl) {
-      const pieza = await this.cloudinary.crearPiezaMarketing(prompt, fotoOrigenUrl);
-      return { ...pieza, origen: 'ot' };
+    // 4. Fallback: Categorías curadas de imágenes industriales en Unsplash
+    try {
+      const textToSearch = prompt.toLowerCase();
+      let photoId = 'photo-1504917595217-d4dc5ebe6122'; // Default: herramientas/técnico
+
+      if (textToSearch.includes('tablero') || textToSearch.includes('electr') || textToSearch.includes('cable') || textToSearch.includes('plc')) {
+        photoId = 'photo-1621905251189-08b45d6a269e'; // Tablero Eléctrico / Circuitos
+      } else if (textToSearch.includes('motor') || textToSearch.includes('bobina') || textToSearch.includes('trifasico') || textToSearch.includes('rotor')) {
+        photoId = 'photo-1537462715879-360eeb61a0bc'; // Maquinaria / Motor metálico
+      } else if (textToSearch.includes('aire') || textToSearch.includes('acondicionado') || textToSearch.includes('clima') || textToSearch.includes('hvac')) {
+        photoId = 'photo-1585338107529-13afc5f02586'; // Climatización / Ductos
+      } else if (textToSearch.includes('bomba') || textToSearch.includes('presion') || textToSearch.includes('tuberia') || textToSearch.includes('valvula')) {
+        photoId = 'photo-1581092160607-ee22621dd758'; // Tuberías industriales / Presión
+      } else if (textToSearch.includes('hidrolavadora') || textToSearch.includes('karcher') || textToSearch.includes('limpieza')) {
+        photoId = 'photo-1527689368864-3a821dbccc34'; // Limpieza industrial / Planta limpia
+      }
+
+      const res = await fetch(`https://images.unsplash.com/${photoId}?auto=format&fit=crop&w=1080&h=1080&q=80`);
+      if (res.ok) {
+        const buffer = Buffer.from(await res.arrayBuffer());
+        const subida = await this.cloudinary.subirBufferGenerado(buffer, 'hidrofluid/ia-generadas');
+        return { ...subida, origen: 'cloudinary' };
+      }
+    } catch (error) {
+      console.error('Error al descargar placeholder de Unsplash curado:', error);
     }
 
-    const pieza = await this.cloudinary.crearPiezaMarketing(prompt);
-    return { ...pieza, origen: 'cloudinary' };
+    // 5. Fallback final total offline: Generar y guardar un SVG en Cloudinary (o Data URI si falla)
+    try {
+      const svgString = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#60a5fa" />
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#bg)"/>
+  
+  <!-- Estructuras geométricas modernas -->
+  <circle cx="900" cy="150" r="300" fill="none" stroke="#3b82f6" stroke-width="4" opacity="0.1"/>
+  <circle cx="100" cy="900" r="400" fill="none" stroke="#f59e0b" stroke-width="6" opacity="0.08"/>
+  <rect x="-100" y="300" width="300" height="300" rx="50" transform="rotate(45)" fill="#3b82f6" opacity="0.03"/>
+  <rect x="800" y="600" width="400" height="400" rx="80" transform="rotate(15)" fill="#f59e0b" opacity="0.03"/>
+
+  <!-- Encabezado de Marca -->
+  <g transform="translate(540, 150)">
+    <text fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="54" font-weight="900" text-anchor="middle" letter-spacing="6">HIDROFLUID SERVICE</text>
+    <text y="50" fill="url(#brandGrad)" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" text-anchor="middle" letter-spacing="4">INGENIERÍA &amp; MANTENIMIENTO INDUSTRIAL</text>
+  </g>
+
+  <!-- Tarjeta Central de Contenido -->
+  <rect x="140" y="320" width="800" height="480" rx="32" fill="#0f172a" fill-opacity="0.7" stroke="#334155" stroke-width="3"/>
+  
+  <!-- Icono o Detalle de Diseño -->
+  <path d="M540,380 L580,440 L500,440 Z" fill="#f59e0b"/>
+  <circle cx="540" cy="425" r="10" fill="#0f172a"/>
+  
+  <!-- Textos de Servicio -->
+  <text x="540" y="500" fill="#f59e0b" font-family="system-ui, -apple-system, sans-serif" font-size="38" font-weight="800" text-anchor="middle">${this.escapeXml(sugerencia.slice(0, 50))}</text>
+  
+  <rect x="240" y="550" width="600" height="2" fill="#334155"/>
+
+  <!-- Descripción detallada -->
+  <text x="540" y="610" fill="#e2e8f0" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="500" text-anchor="middle">${this.escapeXml(prompt.slice(0, 60))}</text>
+  <text x="540" y="660" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="20" text-anchor="middle">${this.escapeXml(prompt.slice(60, 130))}</text>
+  <text x="540" y="700" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="20" text-anchor="middle">${this.escapeXml(prompt.slice(130, 200))}</text>
+
+  <!-- Sello de Garantia -->
+  <rect x="440" y="740" width="200" height="40" rx="20" fill="#1e293b" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="540" y="766" fill="#60a5fa" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="bold" text-anchor="middle">GARANTÍA DE OPERATIVIDAD</text>
+
+  <!-- Banner de Contacto Inferior -->
+  <rect x="0" y="940" width="1080" height="140" fill="#1e293b"/>
+  <text x="540" y="1000" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="bold" text-anchor="middle">SOLICITA UNA COTIZACIÓN E INSPECCIÓN TÉCNICA</text>
+  <text x="540" y="1045" fill="#f59e0b" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="bold" text-anchor="middle">📞 946 897 942  |  971 537 667   •   ventas@hidrofluid.com</text>
+</svg>
+`.trim();
+
+      const buffer = Buffer.from(svgString);
+      try {
+        const subida = await this.cloudinary.subirImagen(buffer, 'image/svg+xml', 'hidrofluid/ia-generadas');
+        return { ...subida, origen: 'cloudinary' };
+      } catch (uploadError) {
+        console.warn('No se pudo subir el SVG a Cloudinary (posiblemente offline), usando Data URI:', (uploadError as any).message);
+        const base64Svg = buffer.toString('base64');
+        return {
+          url: `data:image/svg+xml;base64,${base64Svg}`,
+          publicId: 'svg-offline',
+          origen: 'cloudinary',
+        };
+      }
+    } catch (error) {
+      console.error('Fallo absoluto en cascada de imagen local/Data URI:', error);
+      throw new Error('No se pudo generar la imagen ni el fallback local.');
+    }
   }
 
   private async llamarImagenGemini(prompt: string, apiKey: string): Promise<Buffer | null> {
-    const modelos = ['imagen-3.0-generate-002', 'imagen-3.0-fast-generate-001'];
+    const modelos = ['imagen-4.0-generate-001', 'imagen-4.0-fast-generate-001'];
 
     for (const modelo of modelos) {
       try {
@@ -120,7 +398,7 @@ export class IaService {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               instances: [{
-                prompt: `Foto profesional de servicio técnico industrial peruano, estilo corporativo azul celeste y blanco, marca HIDROFLUID: ${prompt}`,
+                prompt: `A highly professional advertising flyer for an industrial engineering company named "HIDROFLUID". Include corporate graphic design elements, geometric shapes, blue and orange colors, and bold typography. It must look like a real marketing advertisement. Main subject: ${prompt}. High quality, 4k.`,
               }],
               parameters: { sampleCount: 1, aspectRatio: '1:1' },
             }),
@@ -148,7 +426,7 @@ export class IaService {
 
   private async generarTextoDesdeOrden(
     orden: OrdenContexto,
-    plataforma: Plataforma,
+    plataforma: Plataforma[],
     tono: string,
   ): Promise<ContenidoGenerado> {
     const apiKey = await this.agentes.obtenerApiKeyGemini();
@@ -197,18 +475,23 @@ export class IaService {
     const match = json.response?.match(/\{[\s\S]*\}/);
     if (!match) throw new Error('Sin JSON de Ollama');
 
-    const parsed = JSON.parse(match[0]) as ContenidoGenerado;
-    await this.prisma.configuracionAgente.updateMany({
-      where: { tipo: 'OLLAMA' },
-      data: { solicitudes: { increment: 1 } },
-    });
+    try {
+      const parsed = JSON.parse(match[0]) as ContenidoGenerado;
+      await this.prisma.configuracionAgente.updateMany({
+        where: { tipo: 'OLLAMA' },
+        data: { solicitudes: { increment: 1 } },
+      });
 
-    return {
-      titulo: parsed.titulo ?? `${dto.tipoServicio} — HIDROFLUID`,
-      caption: parsed.caption ?? '',
-      hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : ['#Hidrofluid'],
-      sugerenciaImagen: parsed.sugerenciaImagen ?? dto.tipoServicio,
-    };
+      return {
+        titulo: parsed.titulo ?? `${dto.tipoServicio} — HIDROFLUID`,
+        caption: parsed.caption ?? '',
+        hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : ['#Hidrofluid'],
+        sugerenciaImagen: parsed.sugerenciaImagen ?? dto.tipoServicio,
+      };
+    } catch (error) {
+      console.error('Error al parsear JSON de Ollama:', error);
+      throw new Error('Respuesta de IA Ollama inválida o malformada');
+    }
   }
 
   private async obtenerOrden(ordenId: string): Promise<OrdenContexto> {
@@ -229,17 +512,35 @@ export class IaService {
     const modelo = await this.agentes.obtenerModeloGemini();
     const genAI = this.agentes.crearClienteGemini(apiKey);
     const model = genAI.getGenerativeModel({ model: modelo });
-    const maxCaracteres = dto.plataforma === Plataforma.INSTAGRAM ? 2200 : 63206;
+    const maxCaracteres = dto.plataforma.includes(Plataforma.INSTAGRAM) ? 2200 : 63206;
 
     const prompt = `
-Eres el asistente de marketing de HIDROFLUID SERVICE S.A.C.
-Genera contenido para ${dto.plataforma}.
-SERVICIO: ${dto.tipoServicio}
-DETALLES: ${dto.detalles ?? 'Sin detalles'}
-TONO: ${dto.tono ?? 'profesional'}
-Máximo ${maxCaracteres} caracteres.
+Eres el experto redactor creativo de marketing para la empresa HIDROFLUID SERVICE S.A.C.
+Genera un post de publicidad y marketing de alta conversión para las plataformas: ${dto.plataforma.join(', ')}.
 
-Responde ÚNICAMENTE con JSON:
+DATOS DEL TRABAJO A PROMOCIONAR:
+- Servicio: ${dto.tipoServicio}
+- Detalles del trabajo: ${dto.detalles ?? 'Mantenimiento preventivo y correctivo'}
+- Tono: ${dto.tono ?? 'profesional'}
+
+INSTRUCCIONES DE FORMATO PARA EL CAPTION (DEBES SEGUIRLAS ESTRICTAMENTE):
+1. Inicia con un título gancho en MAYÚSCULAS con emojis como 💢 y ❗️.
+2. Escribe una descripción profesional y atractiva basada en los datos del trabajo, enfocada en la calidad del servicio de HIDROFLUID.
+3. Agrega una sección estructurada con emojis de herramientas 🛠️👷‍♂️ titulada "Servicios Especializados de Hidrofluid:"
+4. Agrega una lista con el emoji ✅ que contenga los servicios clave de Hidrofluid:
+   ✅ Mantenimiento y Reparación de Motores Eléctricos (Trifásicos y Monofásicos)
+   ✅ Servicio Técnico de Hidrolavadoras Industriales (Especialistas en Kärcher y Multimarca)
+   ✅ Alquiler de Máquinas y Herramientas Industriales
+   ✅ Equipos de Taller: Diagnóstico Automotriz, Pintura y Planchado
+   ✅ Distribución de Insumos y Repuestos (Loctite, Lubricantes, EPP)
+5. Agrega dos viñetas con el emoji 🔰:
+   🔰 Trabajos con Garantía de Operatividad
+   🔰 Atendemos en Todo Lima y Provincias
+6. Agrega un bloque de llamada a la acción (CTA) claro con teléfonos oficiales de la empresa:
+   Cotiza tu Servicio: 📲 946 897 942 | 971 537 667 👉 https://wa.me/51946897942
+7. Limita el texto a un máximo de ${maxCaracteres} caracteres.
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin bloques de código markdown:
 {"titulo":"","caption":"","hashtags":[],"sugerenciaImagen":""}
 `.trim();
 
@@ -250,13 +551,18 @@ Responde ÚNICAMENTE con JSON:
     const match = texto.match(/\{[\s\S]*\}/);
     if (!match) throw new Error('Sin JSON');
 
-    const parsed = JSON.parse(match[0]) as ContenidoGenerado;
-    return {
-      titulo: parsed.titulo ?? `${dto.tipoServicio} — HIDROFLUID`,
-      caption: parsed.caption ?? '',
-      hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : [],
-      sugerenciaImagen: parsed.sugerenciaImagen ?? dto.tipoServicio,
-    };
+    try {
+      const parsed = JSON.parse(match[0]) as ContenidoGenerado;
+      return {
+        titulo: parsed.titulo ?? `${dto.tipoServicio} — HIDROFLUID`,
+        caption: parsed.caption ?? '',
+        hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : [],
+        sugerenciaImagen: parsed.sugerenciaImagen ?? dto.tipoServicio,
+      };
+    } catch (error) {
+      console.error('Error al parsear JSON de Gemini Libre:', error);
+      throw new Error('Respuesta de IA Gemini libre inválida o malformada');
+    }
   }
 
   private borradorLibreLocal(dto: GenerateContentDto): ContenidoGenerado {
@@ -271,29 +577,46 @@ Responde ÚNICAMENTE con JSON:
 
   private async llamarGemini(
     orden: OrdenContexto,
-    plataforma: Plataforma,
+    plataforma: Plataforma[],
     tono: string,
     apiKey: string,
   ): Promise<ContenidoGenerado> {
     const modelo = await this.agentes.obtenerModeloGemini();
     const genAI = this.agentes.crearClienteGemini(apiKey);
     const model = genAI.getGenerativeModel({ model: modelo });
-    const maxCaracteres = plataforma === Plataforma.INSTAGRAM ? 2200 : 63206;
+    const maxCaracteres = plataforma.includes(Plataforma.INSTAGRAM) ? 2200 : 63206;
     const nombreCliente = orden.cliente?.nombre ?? 'cliente';
 
     const prompt = `
-Eres el asistente de marketing de HIDROFLUID SERVICE S.A.C.
-Genera contenido para ${plataforma} sobre trabajo técnico completado.
+Eres el experto redactor creativo de marketing para la empresa HIDROFLUID SERVICE S.A.C.
+Genera un post de publicidad y marketing de alta conversión para las plataformas: ${plataforma.join(', ')}.
 
-OT: ${orden.numero}
-Cliente: ${nombreCliente}
-Problema: ${orden.problemaReportado}
-Diagnóstico: ${orden.diagnostico ?? 'N/A'}
-Trabajo: ${orden.trabajoRealizado ?? 'N/A'}
-Tono: ${tono}
-Máximo ${maxCaracteres} caracteres.
+DATOS DEL TRABAJO REALIZADO (CONTEXTO DE LA ORDEN DE TRABAJO):
+- Orden de Trabajo: ${orden.numero}
+- Cliente: ${nombreCliente}
+- Problema reportado: ${orden.problemaReportado}
+- Diagnóstico técnico: ${orden.diagnostico ?? 'Mantenimiento preventivo'}
+- Trabajo realizado: ${orden.trabajoRealizado ?? 'Mantenimiento y puesta en marcha'}
+- Tono: ${tono}
 
-Responde ÚNICAMENTE con JSON:
+INSTRUCCIONES DE FORMATO PARA EL CAPTION (DEBES SEGUIRLAS ESTRICTAMENTE):
+1. Inicia con un título gancho en MAYÚSCULAS con emojis como 💢 y ❗️.
+2. Escribe una descripción profesional y atractiva que explique el caso de éxito técnico para el cliente ${nombreCliente}, destacando el profesionalismo de HIDROFLUID.
+3. Agrega una sección estructurada con emojis de herramientas 🛠️👷‍♂️ titulada "Servicios Especializados de Hidrofluid:"
+4. Agrega una lista con el emoji ✅ que contenga los servicios clave de Hidrofluid:
+   ✅ Mantenimiento y Reparación de Motores Eléctricos (Trifásicos y Monofásicos)
+   ✅ Servicio Técnico de Hidrolavadoras Industriales (Especialistas en Kärcher y Multimarca)
+   ✅ Alquiler de Máquinas y Herramientas Industriales
+   ✅ Equipos de Taller: Diagnóstico Automotriz, Pintura y Planchado
+   ✅ Distribución de Insumos y Repuestos (Loctite, Lubricantes, EPP)
+5. Agrega dos viñetas con el emoji 🔰:
+   🔰 Trabajos con Garantía de Operatividad
+   🔰 Atendemos en Todo Lima y Provincias
+6. Agrega un bloque de llamada a la acción (CTA) claro con teléfonos oficiales de la empresa:
+   Cotiza tu Servicio: 📲 946 897 942 | 971 537 667 👉 https://wa.me/51946897942
+7. Limita el texto a un máximo de ${maxCaracteres} caracteres.
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin bloques de código markdown:
 {"titulo":"","caption":"","hashtags":[],"sugerenciaImagen":""}
 `.trim();
 
@@ -304,13 +627,18 @@ Responde ÚNICAMENTE con JSON:
     const match = texto.match(/\{[\s\S]*\}/);
     if (!match) throw new Error('Sin JSON');
 
-    const parsed = JSON.parse(match[0]) as ContenidoGenerado;
-    return {
-      titulo: parsed.titulo ?? `Servicio técnico — ${orden.numero}`,
-      caption: parsed.caption ?? '',
-      hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : [],
-      sugerenciaImagen: parsed.sugerenciaImagen ?? 'Foto del trabajo realizado',
-    };
+    try {
+      const parsed = JSON.parse(match[0]) as ContenidoGenerado;
+      return {
+        titulo: parsed.titulo ?? `Servicio técnico — ${orden.numero}`,
+        caption: parsed.caption ?? '',
+        hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : [],
+        sugerenciaImagen: parsed.sugerenciaImagen ?? 'Foto del trabajo realizado',
+      };
+    } catch (error) {
+      console.error('Error al parsear JSON de Gemini:', error);
+      throw new Error('Respuesta de IA Gemini (OT) inválida o malformada');
+    }
   }
 
   private async registrarTokensGemini(response: { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } }) {
@@ -321,7 +649,7 @@ Responde ÚNICAMENTE con JSON:
     }
   }
 
-  private generarBorradorLocal(orden: OrdenContexto, plataforma: Plataforma): ContenidoGenerado {
+  private generarBorradorLocal(orden: OrdenContexto, plataforma: Plataforma[]): ContenidoGenerado {
     const nombreCliente = orden.cliente?.nombre ?? 'nuestro cliente';
     const trabajo = orden.trabajoRealizado ?? orden.problemaReportado;
 
@@ -329,7 +657,7 @@ Responde ÚNICAMENTE con JSON:
       titulo: `Servicio técnico completado — ${orden.numero}`,
       caption: `✅ Trabajo completado con éxito para ${nombreCliente}.\n\n${trabajo}\n\nEn HIDROFLUID SERVICE S.A.C. garantizamos calidad y precisión en cada servicio.\n\n📞 946 897 942 | 971 537 667`,
       hashtags: ['#Hidrofluid', '#ServicioTecnico', '#MantenimientoIndustrial', '#Hidraulica', '#Peru', '#Lima'],
-      sugerenciaImagen: `Foto del trabajo ${plataforma === Plataforma.INSTAGRAM ? '1:1' : ''} con marca Hidrofluid`,
+      sugerenciaImagen: `Foto del trabajo ${plataforma.includes(Plataforma.INSTAGRAM) ? '1:1' : ''} con marca Hidrofluid`,
     };
   }
 }

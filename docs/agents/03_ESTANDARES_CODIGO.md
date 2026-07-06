@@ -75,22 +75,31 @@ export class CreateClienteDto {
 
 ### Response format — SIEMPRE usar este interceptor
 ```typescript
-// Todos los endpoints devuelven este formato:
+// FORMATO REAL (ResponseInterceptor en common/interceptors/response.interceptor.ts):
+// Todos los endpoints exitosos devuelven:
 {
-  "data": { ... },     // El resultado
-  "meta": {            // Paginación si aplica
-    "total": 42,
-    "page": 1,
-    "limit": 20
-  }
+  "exito": true,
+  "datos": { ... },    // El resultado (array u objeto)
+  "timestamp": "2026-06-09T..."
 }
-// En error:
+
+// En error (HttpExceptionFilter en common/filters/http-exception.filter.ts):
+// OJO: NO lleva el campo "exito". El texto del error va en "mensaje", no en "error"
+// ("error" es el nombre de la excepción, ej. "BadRequestException").
 {
-  "error": "Mensaje legible",
-  "code": "CLIENTE_NOT_FOUND",
-  "statusCode": 404
+  "statusCode": 404,
+  "error": "NotFoundException",
+  "mensaje": "Cliente con id xyz no encontrado",
+  "timestamp": "2026-06-09T...",
+  "path": "/api/v1/clientes/xyz"
 }
 ```
+
+> **Importante para el frontend:** El interceptor de Axios en `apps/web/src/lib/api.ts`
+> mapea automáticamente `res.data.datos → res.data`, así que en el frontend
+> `response.data` ya es el objeto/array directamente, sin necesidad de `.datos`.
+> Si ves código que hace `iaRes.data.data ?? iaRes.data`, es porque algunos endpoints
+> anidados devuelven el dato dentro de `data` (hay inconsistencia en vistas antiguas).
 
 ### Guards — Cómo proteger endpoints
 ```typescript
@@ -105,51 +114,56 @@ getProfile(@CurrentUser() user: UserPayload) {
 }
 ```
 
-### BullMQ — Cómo encolar jobs
+### Eventos internos — Cómo desacoplar módulos (en vez de BullMQ)
 ```typescript
-// En el service (NO en el controller)
-await this.emailQueue.add(
-  'notificacion-ot-completada',
-  { clienteEmail, ordenNumero, clienteNombre },
-  { attempts: 3, backoff: { type: 'exponential', delay: 2000 } }
-);
-// SIEMPRE incluir retry policy
+// En el service que origina el evento (NO en el controller)
+this.eventEmitter.emit('ot.completada', { otId, clienteId, tecnicoId });
+
+// En el service que reacciona (otro módulo, sin import directo entre ellos)
+@OnEvent('ot.completada')
+async handleOtCompletada(payload: { otId: string; clienteId: string; tecnicoId: string }) { ... }
 ```
+> BullMQ se evaluó y se removió de este proyecto (dependencia `bullmq`/`@nestjs/bullmq`
+> desinstalada) — nunca tuvo un `processor` real. Si una tarea futura sí necesita reintentos,
+> backoff o ejecutarse fuera del ciclo de vida del request, evaluar reintroducirla en ese momento
+> con un caso de uso concreto, no de forma especulativa.
 
 ## Next.js — Frontend
 
-### Estructura feature-based (obligatoria)
+### Estructura feature-based (cómo realmente está construido el proyecto)
 ```
 features/clientes/
-├── components/ClienteTable.tsx   ← UI pura, recibe props
-├── hooks/useClientes.ts          ← Lógica de fetch y estados
-├── services/clientes.api.ts      ← Calls a la API
-└── types/cliente.types.ts        ← Tipos específicos del feature
+└── components/
+    └── CRMView.tsx   ← fetch + estado + JSX del módulo completo, sin hooks/services separados
 ```
+No hay `hooks/`, `services/` ni `types/` por feature — el fetch vive directo en el componente
+(vía `@/lib/api` o `cachedGet`/`serverFetch`) y los tipos de dominio compartidos están en
+`apps/web/src/types/domain.ts`. Si un componente crece demasiado, dividir en sub-componentes
+dentro del mismo `components/`, no extraer un hook separado solo por convención.
 
 ### Cómo hacer fetching de datos
 ```typescript
-// hooks/useClientes.ts
-export function useClientes(filters: ClienteFilters) {
-  const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+// dentro del propio *View.tsx — patrón real usado en todo el proyecto
+const [clientes, setClientes] = useState<Cliente[]>([]);
+const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    clientesApi.getAll(filters, controller.signal)
-      .then(setClientes)
-      .catch(err => {
-        if (!controller.signal.aborted) setError(err.message);
-      })
-      .finally(() => setLoading(false));
+const cargar = useCallback(async () => {
+  setLoading(true);
+  try {
+    const { data } = await cachedGet<Cliente[]>('/api/v1/clientes', { ttlMs: 90_000 });
+    setClientes(data);
+  } catch {
+    setClientes([]);
+  } finally {
+    setLoading(false);
+  }
+}, []);
 
-    return () => controller.abort(); // cleanup
-  }, [filters]);
-
-  return { clientes, loading, error };
-}
+useEffect(() => { void cargar(); }, [cargar]);
 ```
+`cachedGet` (en `@/lib/api`) es un cache en memoria de corta duración para evitar refetch
+inmediato al navegar entre páginas — no usar `useEffect` + `axios` directo sin pasar por ahí en
+vistas de listado.
 
 ### Formularios con React Hook Form + Zod
 ```typescript
@@ -167,17 +181,21 @@ export function ClienteForm({ onSubmit }: Props) {
 }
 ```
 
-### SSE — Dashboard en tiempo real
+### Dashboard — sin SSE, cache en Redis con TTL corto
 ```typescript
-useEffect(() => {
-  const es = new EventSource('/api/dashboard/stream', {
-    // Con credenciales para JWT
-  });
-  es.onmessage = (e) => setKpis(JSON.parse(e.data));
-  es.onerror = () => es.close();
-  return () => es.close();
-}, []);
+// Backend: dashboard.service.ts
+async obtenerKpis(rangoDias: number) {
+  const clave = `dashboard:kpis:${rangoDias}`;
+  const cacheado = await this.cache.obtener<KpisDashboard>(clave);
+  if (cacheado) return cacheado;
+  const kpis = await this.calcularKpis(rangoDias);
+  await this.cache.guardar(clave, kpis, 20_000); // TTL 20s
+  return kpis;
+}
 ```
+Se descartó SSE (`EventSource`) explícitamente: el dashboard se consulta al montar la vista, no
+necesita push del servidor. Si en el futuro se requiere push real (ej. notificaciones), evaluar
+SSE o WebSockets en ese momento con un caso de uso concreto.
 
 ## Convenciones de commits (Conventional Commits)
 ```

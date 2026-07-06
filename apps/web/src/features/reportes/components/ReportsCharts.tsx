@@ -26,7 +26,7 @@ export function IngresosBarChart({ data }: { data: IngresosChartItem[] }) {
   }
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height={240}>
       <BarChart data={data} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,247,237,0.05)" vertical={false} />
         <XAxis dataKey="name" stroke="#A89C8C" fontSize={12} tickLine={false} axisLine={false} />

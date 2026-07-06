@@ -8,10 +8,12 @@ export class SecretCryptoService {
   private readonly key: Buffer;
 
   constructor(private readonly config: ConfigService) {
-    const secreto =
-      this.config.get<string>('AGENTS_ENCRYPTION_KEY') ??
-      this.config.get<string>('JWT_SECRET') ??
-      'hidrofluid-dev-key-cambiar-en-produccion';
+    // Sin fallback hardcodeado: ese valor vivía en el código fuente público del repo, así que
+    // cualquiera podía descifrar las API keys guardadas si el deploy olvidaba ambas variables.
+    // JWT_SECRET es obligatorio (getOrThrow en AuthModule), así que reusarlo como respaldo es
+    // aceptable, pero si tampoco existiera preferimos que la app falle a arrancar en vez de
+    // cifrar con un secreto conocido públicamente.
+    const secreto = this.config.get<string>('AGENTS_ENCRYPTION_KEY') ?? this.config.getOrThrow<string>('JWT_SECRET');
     this.key = scryptSync(secreto, 'hidrofluid-agentes', 32);
   }
 

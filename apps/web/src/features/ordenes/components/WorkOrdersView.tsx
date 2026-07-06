@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { AlertCircle, Camera, CheckCircle2, Clock, LayoutGrid, List, Loader2, MoreVertical, Plus, Save, Sparkles, Upload, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import api from '@/lib/api';
+import api, { cachedGet } from '@/lib/api';
 import type { Cotizacion, EstadoOT, OrdenTrabajo, Prioridad, TipoImagen, User } from '@/types/domain';
 
 const estadoConfig: Record<EstadoOT, { label: string; icon: React.ElementType; color: string }> = {
@@ -268,6 +269,7 @@ function ModalSubirImagen({ orden, onClose, onSubida }: {
 function OrdenDetalleModal({
   orden,
   tecnicos,
+  esTecnico,
   onClose,
   onUpdated,
   onSubirFoto,
@@ -275,6 +277,7 @@ function OrdenDetalleModal({
 }: {
   orden: OrdenTrabajo;
   tecnicos: User[];
+  esTecnico: boolean;
   onClose: () => void;
   onUpdated: (orden: OrdenTrabajo) => void;
   onSubirFoto: (orden: OrdenTrabajo) => void;
@@ -308,14 +311,18 @@ function OrdenDetalleModal({
       const payload: Record<string, unknown> = {
         estado: estadoFinal,
         prioridad,
-        tecnicoId,
         tecnicosApoyo,
         diagnostico,
         trabajoRealizado,
         observaciones,
       };
-      const costo = Number(costoEjecutado);
-      if (costoEjecutado && costo > 0) payload.costoEjecutado = costo;
+      // El backend rechaza con 403 si un TECNICO envía estos dos campos, sin importar el valor —
+      // los controla exclusivamente el administrador.
+      if (!esTecnico) {
+        payload.tecnicoId = tecnicoId;
+        const costo = Number(costoEjecutado);
+        if (costoEjecutado && costo > 0) payload.costoEjecutado = costo;
+      }
       if (estadoFinal === 'COMPLETADA') payload.fechaFin = new Date().toISOString();
       const { data } = await api.patch<OrdenTrabajo>(`/api/v1/ordenes/${orden.id}`, payload);
       onUpdated(data);
@@ -379,7 +386,7 @@ function OrdenDetalleModal({
                 <option value="PENDIENTE">Pendiente</option>
                 <option value="EN_PROCESO">En proceso</option>
                 <option value="COMPLETADA">Completada</option>
-                <option value="CANCELADA">Cancelada</option>
+                {!esTecnico && <option value="CANCELADA">Cancelada</option>}
               </select>
             </label>
             <label className="block space-y-1">
@@ -393,7 +400,12 @@ function OrdenDetalleModal({
             </label>
             <label className="block space-y-1">
               <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tecnico</span>
-              <select value={tecnicoId} onChange={(e) => setTecnicoId(e.target.value)} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary">
+              <select
+                value={tecnicoId}
+                onChange={(e) => setTecnicoId(e.target.value)}
+                disabled={esTecnico}
+                className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
+              >
                 {tecnicos.map((tecnico) => (
                   <option key={tecnico.id} value={tecnico.id}>{tecnico.nombre} {tecnico.apellido}</option>
                 ))}
@@ -437,10 +449,12 @@ function OrdenDetalleModal({
               <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Observaciones internas</span>
               <input value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Notas internas del trabajo" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
             </label>
+            {!esTecnico && (
             <label className="block space-y-1">
               <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Inversión en materiales / repuestos (S/)</span>
               <input type="number" min={0} step="0.01" value={costoEjecutado} onChange={(e) => setCostoEjecutado(e.target.value)} placeholder="Lo que costó realizar el trabajo" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
             </label>
+            )}
           </div>
 
           {error && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
@@ -459,22 +473,34 @@ function OrdenDetalleModal({
           <button onClick={() => save('COMPLETADA')} disabled={saving} className="rounded-xl bg-brand-verdigris px-4 py-2 text-sm font-bold text-bg-main hover:bg-green-600 disabled:opacity-50">
             Completar OT
           </button>
-          <button onClick={() => save('CANCELADA')} disabled={saving} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-bold text-red-300 hover:bg-red-500/20">
-            Cancelar OT
-          </button>
+          {!esTecnico && (
+            <button onClick={() => save('CANCELADA')} disabled={saving} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-bold text-red-300 hover:bg-red-500/20">
+              Cancelar OT
+            </button>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-export default function WorkOrdersView() {
+interface WorkOrdersViewProps {
+  initialOrdenes?: OrdenTrabajo[];
+  initialCotizaciones?: Cotizacion[];
+  initialTecnicos?: User[];
+}
+
+export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, initialTecnicos }: WorkOrdersViewProps = {}) {
   const searchParams = useSearchParams();
+  const { data: session } = useSession();
+  const esTecnico = (session?.user as { rol?: string })?.rol === 'TECNICO';
+  const tecnicoIdFiltro = searchParams.get('tecnicoId');
+  const hasInitialData = Boolean(initialOrdenes && initialCotizaciones && initialTecnicos);
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
-  const [ordenes, setOrdenes] = useState<OrdenTrabajo[]>([]);
-  const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>([]);
-  const [tecnicos, setTecnicos] = useState<User[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const [ordenes, setOrdenes] = useState<OrdenTrabajo[]>(initialOrdenes ?? []);
+  const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>(initialCotizaciones ?? []);
+  const [tecnicos, setTecnicos] = useState<User[]>(initialTecnicos ?? []);
+  const [cargando, setCargando] = useState(!hasInitialData);
   const [mostrarModal, setMostrarModal] = useState(false);
   const [estadoFiltro, setEstadoFiltro] = useState<EstadoOT | 'TODAS'>('TODAS');
   const [ordenSeleccionada, setOrdenSeleccionada] = useState<OrdenTrabajo | null>(null);
@@ -482,18 +508,29 @@ export default function WorkOrdersView() {
   const [mensaje, setMensaje] = useState('');
   const [generandoIA, setGenerandoIA] = useState(false);
 
+  // GET /api/v1/ordenes y /cotizaciones y /users/tecnicos son ADMIN/GERENTE — un TECNICO siempre
+  // recibía 403 en las tres y la página quedaba permanentemente en "no se pudo cargar". Un técnico
+  // sólo ve sus propias OTs (mis-ordenes) y no necesita la lista de cotizaciones ni de técnicos
+  // (no puede crear OTs ni reasignarlas).
   const cargar = useCallback(async () => {
     setCargando(true);
     setMensaje('');
     try {
-      const [ordenesRes, cotizacionesRes, tecnicosRes] = await Promise.all([
-        api.get<OrdenTrabajo[]>('/api/v1/ordenes'),
-        api.get<Cotizacion[]>('/api/v1/cotizaciones'),
-        api.get<User[]>('/api/v1/users/tecnicos'),
-      ]);
-      setOrdenes(ordenesRes.data);
-      setCotizaciones(cotizacionesRes.data);
-      setTecnicos(tecnicosRes.data);
+      if (esTecnico) {
+        const ordenesRes = await cachedGet<OrdenTrabajo[]>('/api/v1/ordenes/mis-ordenes', { ttlMs: 90_000 });
+        setOrdenes(ordenesRes.data);
+        setCotizaciones([]);
+        setTecnicos([]);
+      } else {
+        const [ordenesRes, cotizacionesRes, tecnicosRes] = await Promise.all([
+          cachedGet<OrdenTrabajo[]>('/api/v1/ordenes', { ttlMs: 90_000 }),
+          cachedGet<Cotizacion[]>('/api/v1/cotizaciones', { ttlMs: 90_000 }),
+          cachedGet<User[]>('/api/v1/users/tecnicos', { ttlMs: 90_000 }),
+        ]);
+        setOrdenes(ordenesRes.data);
+        setCotizaciones(cotizacionesRes.data);
+        setTecnicos(tecnicosRes.data);
+      }
     } catch {
       setMensaje('No se pudo cargar ordenes, cotizaciones o tecnicos.');
       setOrdenes([]);
@@ -502,21 +539,26 @@ export default function WorkOrdersView() {
     } finally {
       setCargando(false);
     }
-  }, []);
+  }, [esTecnico]);
 
-  useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => {
+    if (!hasInitialData) {
+      void cargar();
+    }
+  }, [cargar, hasInitialData]);
 
   useEffect(() => {
     if (searchParams.get('accion') === 'nueva') setMostrarModal(true);
   }, [searchParams]);
 
   const ordenesFiltradas = useMemo(
-    () => ordenes.filter((orden) =>
-      estadoFiltro === 'TODAS'
+    () => ordenes.filter((orden) => {
+      if (tecnicoIdFiltro && orden.tecnicoId !== tecnicoIdFiltro) return false;
+      return estadoFiltro === 'TODAS'
         ? orden.estado !== 'CANCELADA'
-        : orden.estado === estadoFiltro
-    ),
-    [estadoFiltro, ordenes]
+        : orden.estado === estadoFiltro;
+    }),
+    [estadoFiltro, ordenes, tecnicoIdFiltro]
   );
 
   const upsertOrden = (orden: OrdenTrabajo) => {
@@ -532,15 +574,15 @@ export default function WorkOrdersView() {
     try {
       const iaRes = await api.post('/api/v1/ia/generate-post', {
         ordenId: orden.id,
-        plataforma: 'INSTAGRAM',
+        plataforma: ['INSTAGRAM'],
       });
-      const ia = iaRes.data.data ?? iaRes.data;
+      const ia = iaRes.data;
       await api.post('/api/v1/marketing', {
         ordenId: orden.id,
         titulo: ia.titulo,
         texto: ia.caption,
         hashtags: ia.hashtags,
-        plataforma: 'INSTAGRAM',
+        plataforma: ['INSTAGRAM'],
         imagenUrl: orden.imagenes?.[0]?.url,
       });
       setMensaje(`Contenido generado para ${orden.numero}. Revisalo en Banco de Contenido.`);
@@ -574,10 +616,12 @@ export default function WorkOrdersView() {
               <LayoutGrid className="w-4 h-4" />
             </button>
           </div>
-          <button onClick={() => setMostrarModal(true)} className="flex items-center gap-2 bg-brand-copper hover:bg-brand-copper-hover text-bg-main px-4 py-2 rounded-xl transition-all glow-copper font-bold">
-            <Plus className="w-4 h-4" />
-            Nueva Orden
-          </button>
+          {!esTecnico && (
+            <button onClick={() => setMostrarModal(true)} className="flex items-center gap-2 bg-brand-copper hover:bg-brand-copper-hover text-bg-main px-4 py-2 rounded-xl transition-all glow-copper font-bold">
+              <Plus className="w-4 h-4" />
+              Nueva Orden
+            </button>
+          )}
         </div>
       </div>
 
@@ -672,6 +716,7 @@ export default function WorkOrdersView() {
         <OrdenDetalleModal
           orden={ordenSeleccionada}
           tecnicos={tecnicos}
+          esTecnico={esTecnico}
           onClose={() => setOrdenSeleccionada(null)}
           onUpdated={upsertOrden}
           onSubirFoto={(o) => { setOrdenSeleccionada(null); setOrdenSubirFoto(o); }}

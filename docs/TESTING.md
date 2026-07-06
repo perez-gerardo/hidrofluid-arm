@@ -1,0 +1,126 @@
+# TESTING — HIDROFLUID SERVICE AI
+
+## Estrategia de testing por capa
+
+### Tests unitarios (NestJS Services)
+Prueban lógica de negocio aislada de la DB con Prisma mockeado por completo
+(`jest-mock-extended`). Viven junto al service como `*.service.spec.ts`. Archivos reales:
+
+```
+apps/api/src/common/crypto/secret-crypto.service.spec.ts
+apps/api/src/modules/agentes/agentes.service.spec.ts
+apps/api/src/modules/cotizaciones/cotizaciones.service.spec.ts
+apps/api/src/modules/dashboard/dashboard.service.spec.ts
+apps/api/src/modules/marketing/marketing.service.spec.ts
+```
+
+Patrón real:
+```typescript
+import { Test, TestingModule } from '@nestjs/testing';
+import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
+import { PrismaClient } from '@prisma/client';
+import { PrismaService } from '@/modules/prisma/prisma.service';
+import { CotizacionesService } from './cotizaciones.service';
+
+describe('CotizacionesService — lógica de negocio pura (sin DB real)', () => {
+  let service: CotizacionesService;
+  let prisma: DeepMockProxy<PrismaClient>;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [CotizacionesService, { provide: PrismaService, useValue: mockDeep<PrismaClient>() }],
+    }).compile();
+    service = module.get(CotizacionesService);
+    prisma = module.get(PrismaService);
+  });
+});
+```
+Los campos `Decimal` de Prisma llegan como `Decimal` en el tipo pero como `number` en runtime
+cuando todo está mockeado — castear con `Number(res.igv)` si TypeScript se queja.
+
+### Tests E2E (HTTP completo contra una DB de test real)
+Viven en `apps/api/test/*.e2e-spec.ts`, uno por módulo:
+```
+auth.e2e-spec.ts  users.e2e-spec.ts  clientes.e2e-spec.ts  cotizaciones.e2e-spec.ts
+ordenes.e2e-spec.ts  marketing.e2e-spec.ts  ia.e2e-spec.ts  dashboard.e2e-spec.ts  agentes.e2e-spec.ts
+```
+
+Infraestructura compartida en `apps/api/test/utils/test-app.ts`:
+- `createTestApp()` — replica el bootstrap real de `main.ts`
+- `loginAs(app, email)` — hace login contra `/auth/login` y devuelve el JWT
+- `authHeader(token)` — header `Authorization: Bearer <token>`
+- `binaryParser` — para testear respuestas binarias (DOCX) con supertest
+
+Patrón real:
+```typescript
+describe('Cotizaciones (e2e)', () => {
+  let app: INestApplication;
+  let adminToken: string;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    adminToken = await loginAs(app, 'admin.e2e@hidrofluid.com');
+  });
+
+  afterAll(async () => { await app.close(); });
+
+  it('TC-COT-02: calcula IGV (18%) y total correctamente', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/cotizaciones')
+      .set(authHeader(adminToken))
+      .send({ clienteId, descripcion: 'x', items: [...], validaHasta: '...' });
+    expect(res.status).toBe(201);
+    expect(res.body.datos.subtotal).toBe(200);
+  });
+});
+```
+
+**Convención de nombres de caso:** `TC-<MODULO>-<NN>` (ej. `TC-OT-17`).
+
+## Infraestructura de la base de datos de test
+
+- **Usuarios fijos** sembrados una vez por corrida vía `apps/api/test/global-setup.js`:
+  `admin.e2e@hidrofluid.com`, `gerente.e2e@hidrofluid.com`, `tecnico.e2e@hidrofluid.com`,
+  `tecnico2.e2e@hidrofluid.com`, `inactivo.e2e@hidrofluid.com` — todos con password `Test123!`.
+- **`apps/api/.env.test`** apunta a `hidrofluid_test` (mismo Postgres de Docker, puerto 5433) —
+  nunca a `hidrofluid_dev`.
+- **Resetear antes de cada corrida "oficial":**
+  ```bash
+  docker exec hidrofluid_db psql -U hidrofluid -d postgres -c "DROP DATABASE IF EXISTS hidrofluid_test;" -c "CREATE DATABASE hidrofluid_test;"
+  cd apps/api && DATABASE_URL="postgresql://hidrofluid:<pass>@localhost:5433/hidrofluid_test" npx prisma migrate deploy --schema ../../packages/database/schema.prisma
+  ```
+- **`--runInBand` es obligatorio** (ya configurado en `jest-e2e.json` vía `maxWorkers: 1`) — los
+  specs comparten la misma base de datos; correrlos en paralelo causa colisiones de datos.
+
+## Comandos reales
+```bash
+# Desde apps/api/
+
+# Unitarios
+npm run test
+
+# E2E (requiere Docker corriendo y la DB de test ya migrada)
+npm run test:e2e
+```
+
+## Qué cubre la suite (133 pruebas — 103 E2E + 30 unitarias)
+
+- Auth: login válido/inválido, rate limiting (20 intentos/60s → 429), Guards sin token → 401,
+  rol incorrecto → 403.
+- RBAC fino por rol en cada módulo: un TECNICO no puede cancelar OTs, reasignarlas, fijar
+  `costoEjecutado`, ni ver OTs de otro técnico.
+- Transiciones de estado válidas e inválidas (cotizaciones y OTs).
+- Condiciones de carrera reales: creación concurrente de cotizaciones/OTs (numeración duplicada
+  bajo `$transaction` sin lock).
+- `fechaFin` de una OT siempre la fija el servidor, ignorando lo que mande el cliente.
+- DOCX de cotizaciones: genera un archivo válido (firma ZIP/PK), usa los totales ya guardados en
+  vez de recalcularlos.
+- Cifrado de credenciales en `agentes` (AES-256-GCM) y enmascarado de claves al listarlas.
+
+## Si vas a agregar un test nuevo
+
+- Sigue el patrón de numeración `TC-<MODULO>-<NN>` continuando desde el número más alto existente
+  en ese archivo.
+- Si el test protege contra un bug que ya pasó, etiquétalo `(regresión seguridad)` o
+  `(regresión funcional)` y describe el bug en el nombre del `it(...)`.
+- Para HTTP en E2E, usa `createTestApp()`/`loginAs()`/`authHeader()` de `test/utils/test-app.ts`.

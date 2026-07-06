@@ -3,8 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, Briefcase, Calendar, DollarSign, Download, Loader2, PiggyBank, Timer, Users } from 'lucide-react';
-import * as XLSX from 'xlsx';
-import api from '@/lib/api';
+import { cachedGet } from '@/lib/api';
 import type { Cliente, Cotizacion, OrdenTrabajo } from '@/types/domain';
 import type { IngresosChartItem, ServiciosChartItem } from './ReportsCharts';
 
@@ -41,24 +40,34 @@ const MESES = [
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
 ];
 
-export default function ReportsView() {
+interface ReportsViewProps {
+  initialOrdenes?: OrdenTrabajo[];
+  initialClientes?: Cliente[];
+  initialCotizaciones?: Cotizacion[];
+}
+
+export default function ReportsView({
+  initialOrdenes,
+  initialClientes,
+  initialCotizaciones,
+}: ReportsViewProps) {
   const hoy = new Date();
   const [mes, setMes] = useState(hoy.getMonth());
   const [anio, setAnio] = useState(hoy.getFullYear());
   const [mensaje, setMensaje] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [ordenes, setOrdenes] = useState<OrdenTrabajo[]>([]);
-  const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>([]);
+  const [loading, setLoading] = useState(!(initialOrdenes && initialClientes && initialCotizaciones));
+  const [ordenes, setOrdenes] = useState<OrdenTrabajo[]>(initialOrdenes ?? []);
+  const [clientes, setClientes] = useState<Cliente[]>(initialClientes ?? []);
+  const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>(initialCotizaciones ?? []);
 
   const cargarDatos = useCallback(async () => {
     setLoading(true);
     setMensaje('');
     try {
       const [oRes, cRes, qRes] = await Promise.all([
-        api.get<OrdenTrabajo[]>('/api/v1/ordenes'),
-        api.get<ClientesResponse>('/api/v1/clientes'),
-        api.get<Cotizacion[]>('/api/v1/cotizaciones'),
+        cachedGet<OrdenTrabajo[]>('/api/v1/ordenes', { ttlMs: 90_000 }),
+        cachedGet<ClientesResponse>('/api/v1/clientes?limite=1000', { ttlMs: 90_000 }),
+        cachedGet<Cotizacion[]>('/api/v1/cotizaciones', { ttlMs: 90_000 }),
       ]);
       setOrdenes(oRes.data);
       setClientes(normalizarClientes(cRes.data));
@@ -70,7 +79,12 @@ export default function ReportsView() {
     }
   }, []);
 
-  useEffect(() => { cargarDatos(); }, [cargarDatos]);
+  useEffect(() => {
+    if (initialOrdenes && initialClientes && initialCotizaciones) {
+      return;
+    }
+    void cargarDatos();
+  }, [cargarDatos, initialClientes, initialCotizaciones, initialOrdenes]);
 
   const stats = useMemo(() => {
     const ordenesPeriodo = ordenes.filter((o) => enMesAnio(o.createdAt, mes, anio));
@@ -139,7 +153,9 @@ export default function ReportsView() {
     };
   }, [clientes, cotizaciones, ordenes, mes, anio]);
 
-  const exportarExcel = () => {
+  const exportarExcel = async () => {
+    // xlsx pesa ~600KB minificado: se carga solo al exportar, no en el bundle inicial de /reportes
+    const XLSX = await import('xlsx');
     const etiquetaPeriodo = `${MESES[mes]} ${anio}`;
     const wb = XLSX.utils.book_new();
 

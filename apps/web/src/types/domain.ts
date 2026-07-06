@@ -4,7 +4,7 @@ export type EstadoCotizacion = 'BORRADOR' | 'ENVIADA' | 'APROBADA' | 'RECHAZADA'
 export type EstadoOT = 'PENDIENTE' | 'EN_PROCESO' | 'COMPLETADA' | 'CANCELADA';
 export type Prioridad = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
 export type TipoImagen = 'ANTES' | 'DURANTE' | 'DESPUES' | 'EVIDENCIA_GENERAL';
-export type Plataforma = 'FACEBOOK' | 'INSTAGRAM' | 'AMBOS';
+export type Plataforma = 'FACEBOOK' | 'INSTAGRAM' | 'THREADS';
 export type EstadoContenido = 'BORRADOR' | 'APROBADO' | 'PUBLICADO' | 'RECHAZADO';
 export type TipoProveedorIa = 'GEMINI' | 'CLOUDINARY' | 'OLLAMA';
 export type EstadoAgente = 'CONECTADO' | 'ERROR' | 'NO_CONFIGURADO' | 'INACTIVO';
@@ -95,6 +95,18 @@ export interface Imagen {
   nombre?: string;
 }
 
+export interface PublicacionRedSocial {
+  id: string;
+  contenidoId: string;
+  plataforma: Plataforma;
+  /** Reusa EstadoAgente: NO_CONFIGURADO=pendiente, CONECTADO=publicado, ERROR=fallo */
+  estado: EstadoAgente;
+  postId?: string;
+  postUrl?: string;
+  ultimoError?: string;
+  publicadoAt?: string;
+}
+
 export interface ContenidoMarketing {
   id: string;
   ordenId?: string;
@@ -102,12 +114,27 @@ export interface ContenidoMarketing {
   texto: string;
   hashtags: string[];
   imagenUrl?: string;
-  plataforma: Plataforma;
+  plataforma: Plataforma[];
   estado: EstadoContenido;
   publicadoAt?: string;
   postId?: string;
   postUrl?: string;
+  publicaciones?: PublicacionRedSocial[];
   createdAt: string;
+}
+
+export interface ConfiguracionMeta {
+  appId: string | null;
+  appSecretEnmascarado: string | null;
+  pageAccessTokenEnmascarado: string | null;
+  pageId: string | null;
+  igBusinessAccountId: string | null;
+  pageNombreCache: string | null;
+  igUsernameCache: string | null;
+  estado: EstadoAgente;
+  ultimoError: string | null;
+  ultimaPruebaAt: string | null;
+  configurado: boolean;
 }
 
 export interface AgenteIa {
@@ -128,13 +155,4 @@ export interface AgenteIa {
   ultimaPruebaAt: string | null;
   configurado: boolean;
   usadoPor: string[];
-}
-
-export interface ApiResponse<T> {
-  data: T;
-  meta?: {
-    total: number;
-    page: number;
-    limit: number;
-  };
 }

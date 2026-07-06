@@ -8,5 +8,9 @@
   },
   "moduleNameMapper": {
     "^@/(.*)$": "<rootDir>/../src/$1"
-  }
+  },
+  "globalSetup": "<rootDir>/global-setup.js",
+  "setupFiles": ["<rootDir>/jest-e2e.setup.js"],
+  "testTimeout": 30000,
+  "maxWorkers": 1
 }

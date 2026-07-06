@@ -1,6 +1,20 @@
 import { auth } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 
+// Mismo mapeo de permisos por módulo que apps/web/src/components/layout/Sidebar.tsx — el
+// Sidebar solo oculta el link, no impide navegar directo por URL. Cualquier ruta no listada
+// aquí (ej. /ordenes) es accesible para todos los roles autenticados.
+const RUTAS_RESTRINGIDAS: Record<string, string[]> = {
+  '/dashboard': ['ADMIN', 'GERENTE'],
+  '/clientes': ['ADMIN', 'GERENTE'],
+  '/cotizaciones': ['ADMIN', 'GERENTE'],
+  '/staff': ['ADMIN', 'GERENTE'],
+  '/agentes': ['ADMIN', 'GERENTE'],
+  '/contenido': ['ADMIN', 'GERENTE'],
+  '/automatizaciones': ['ADMIN', 'GERENTE'],
+  '/reportes': ['ADMIN', 'GERENTE'],
+};
+
 export default auth((req) => {
   const isAuthenticated = !!req.auth;
   const isLoginPage = req.nextUrl.pathname === '/login';
@@ -11,6 +25,15 @@ export default auth((req) => {
 
   if (isAuthenticated && isLoginPage) {
     return NextResponse.redirect(new URL('/dashboard', req.nextUrl.origin));
+  }
+
+  if (isAuthenticated) {
+    const rol = (req.auth?.user as { rol?: string } | undefined)?.rol;
+    const base = '/' + (req.nextUrl.pathname.split('/')[1] ?? '');
+    const rolesPermitidos = RUTAS_RESTRINGIDAS[base];
+    if (rolesPermitidos && rol && !rolesPermitidos.includes(rol)) {
+      return NextResponse.redirect(new URL('/ordenes', req.nextUrl.origin));
+    }
   }
 });
 

@@ -8,6 +8,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Rol } from '@prisma/client';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -24,9 +25,11 @@ import { UsuarioAutenticado } from './interfaces/jwt-payload.interface';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  // POST /api/v1/auth/login — público
+  // POST /api/v1/auth/login — público. Límite propio mucho más estricto que el global (150/min):
+  // sin esto, un atacante podía intentar ~2.5 contraseñas por segundo contra una sola cuenta.
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }

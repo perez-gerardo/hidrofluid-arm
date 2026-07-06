@@ -7,10 +7,10 @@ import {
   Clock,
   ExternalLink,
   Facebook,
+  Image as ImageIcon,
   Instagram,
   Loader2,
   Newspaper,
-  Plus,
   RefreshCw,
   Send,
   Sparkles,
@@ -20,34 +20,72 @@ import {
 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { cn } from '@/lib/utils';
-import api from '@/lib/api';
-import MediaDropzone from '@/components/ui/MediaDropzone';
-import type { ContenidoMarketing, EstadoContenido, OrdenTrabajo, Plataforma } from '@/types/domain';
+import api, { cachedGet } from '@/lib/api';
+import type {
+  ContenidoMarketing,
+  EstadoContenido,
+  OrdenTrabajo,
+  Plataforma,
+  TipoImagen,
+} from '@/types/domain';
+import GenerarLibreTab from './GenerarLibreTab';
 
-// ─── helpers ─────────────────────────────────────────────────────────────────
+type ImagenBanco = {
+  id: string;
+  url: string;
+  publicId: string;
+  tipo: TipoImagen;
+  nombre?: string;
+  ordenId: string;
+  ordenNumero: string;
+  ordenEstado: OrdenTrabajo['estado'];
+  clienteNombre: string;
+};
 
 function badgeEstado(estado: EstadoContenido) {
-  const mapa: Record<EstadoContenido, { label: string; class: string }> = {
-    BORRADOR: { label: 'Borrador', class: 'bg-white/10 text-text-secondary' },
-    APROBADO: { label: 'Aprobado', class: 'bg-brand-verdigris/20 text-brand-verdigris' },
-    PUBLICADO: { label: 'Publicado', class: 'bg-green-500/20 text-green-400' },
-    RECHAZADO: { label: 'Rechazado', class: 'bg-red-500/20 text-red-400' },
+  const mapa: Record<EstadoContenido, { label: string; className: string }> = {
+    BORRADOR: { label: 'Borrador', className: 'bg-white/10 text-text-secondary' },
+    APROBADO: { label: 'Aprobado', className: 'bg-brand-verdigris/20 text-brand-verdigris' },
+    PUBLICADO: { label: 'Publicado', className: 'bg-green-500/20 text-green-400' },
+    RECHAZADO: { label: 'Rechazado', className: 'bg-red-500/20 text-red-400' },
   };
+
   return mapa[estado] ?? mapa.BORRADOR;
 }
 
-function iconPlataforma(plataforma: Plataforma) {
-  if (plataforma === 'FACEBOOK') return <Facebook className="h-4 w-4" />;
-  if (plataforma === 'INSTAGRAM') return <Instagram className="h-4 w-4" />;
-  return (
-    <span className="flex gap-0.5">
-      <Facebook className="h-3.5 w-3.5" />
-      <Instagram className="h-3.5 w-3.5" />
-    </span>
-  );
+function badgeTipoImagen(tipo: TipoImagen) {
+  const mapa: Record<TipoImagen, { label: string; className: string }> = {
+    ANTES: { label: 'Antes', className: 'bg-sky-500/15 text-sky-300' },
+    DURANTE: { label: 'Durante', className: 'bg-amber-500/15 text-amber-300' },
+    DESPUES: { label: 'Despues', className: 'bg-emerald-500/15 text-emerald-300' },
+    EVIDENCIA_GENERAL: { label: 'Evidencia', className: 'bg-white/10 text-text-secondary' },
+  };
+
+  return mapa[tipo] ?? mapa.EVIDENCIA_GENERAL;
 }
 
-// ─── Modal detalle ────────────────────────────────────────────────────────────
+function iconPlataforma(plataforma: Plataforma) {
+  if (plataforma === 'FACEBOOK') return <Facebook className="h-4 w-4 text-blue-500" />;
+  if (plataforma === 'INSTAGRAM') return <Instagram className="h-4 w-4 text-pink-500" />;
+  if (plataforma === 'THREADS') {
+    return (
+      <svg
+        className="inline-block h-4 w-4 text-white"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+        <path d="M12 16.5c-2.5 0-3.5-1.5-3.5-3s1-3 3.5-3 3.5 1.5 3.5 3c0 2-1.5 3.5-3.5 3.5c-1.5 0-2.5-.8-2.5-1.8" />
+      </svg>
+    );
+  }
+
+  return null;
+}
 
 function ModalDetalle({
   contenido,
@@ -56,6 +94,7 @@ function ModalDetalle({
   onRechazar,
   onPublicar,
   guardando,
+  esAdminOGerente,
 }: {
   contenido: ContenidoMarketing;
   onClose: () => void;
@@ -63,23 +102,29 @@ function ModalDetalle({
   onRechazar: (id: string) => Promise<void>;
   onPublicar: (id: string) => Promise<void>;
   guardando: string | null;
+  esAdminOGerente: boolean;
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
       <div className="glass-card w-full max-w-2xl overflow-hidden">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-border-subtle px-6 py-4">
           <div className="flex items-center gap-2">
-            {iconPlataforma(contenido.plataforma)}
+            <div className="flex items-center gap-1">
+              {contenido.plataforma.map((plataforma) => (
+                <span key={plataforma}>{iconPlataforma(plataforma)}</span>
+              ))}
+            </div>
             <h2 className="font-semibold text-text-primary">{contenido.titulo}</h2>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-text-secondary hover:bg-white/5 hover:text-text-primary">
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-text-secondary hover:bg-white/5 hover:text-text-primary"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="max-h-[60vh] overflow-y-auto px-6 py-4 space-y-4">
+        <div className="max-h-[60vh] space-y-4 overflow-y-auto px-6 py-4">
           {contenido.imagenUrl && (
             <img
               src={contenido.imagenUrl}
@@ -89,33 +134,62 @@ function ModalDetalle({
           )}
 
           <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-secondary">Caption</p>
-            <p className="whitespace-pre-wrap text-sm text-text-primary leading-relaxed">{contenido.texto}</p>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-secondary">
+              Caption
+            </p>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-text-primary">
+              {contenido.texto}
+            </p>
           </div>
 
           {contenido.hashtags.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-secondary">Hashtags</p>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                Hashtags
+              </p>
               <p className="text-sm text-brand-verdigris">{contenido.hashtags.join(' ')}</p>
             </div>
           )}
 
-          {contenido.postUrl && (
-            <a
-              href={contenido.postUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 text-sm text-brand-copper hover:underline"
-            >
-              <ExternalLink className="h-4 w-4" />
-              Ver post publicado
-            </a>
+          {contenido.publicaciones && contenido.publicaciones.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                Resultado por plataforma
+              </p>
+              {contenido.publicaciones.map((pub) => (
+                <div
+                  key={pub.plataforma}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-white/5 px-3 py-2"
+                >
+                  <div className="flex items-center gap-2 text-sm text-text-primary">
+                    {iconPlataforma(pub.plataforma)}
+                    <span>{pub.plataforma.charAt(0) + pub.plataforma.slice(1).toLowerCase()}</span>
+                  </div>
+                  {pub.estado === 'CONECTADO' && pub.postUrl ? (
+                    <a
+                      href={pub.postUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 text-xs font-semibold text-green-400 hover:underline"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Ver post
+                    </a>
+                  ) : pub.estado === 'ERROR' ? (
+                    <span className="text-xs text-red-400" title={pub.ultimoError ?? undefined}>
+                      Error: {pub.ultimoError ?? 'desconocido'}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-text-secondary">Pendiente</span>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </div>
 
-        {/* Footer acciones */}
         <div className="flex items-center justify-end gap-3 border-t border-border-subtle px-6 py-4">
-          {contenido.estado === 'BORRADOR' && (
+          {esAdminOGerente && contenido.estado === 'BORRADOR' && (
             <>
               <button
                 onClick={() => onRechazar(contenido.id)}
@@ -130,21 +204,31 @@ function ModalDetalle({
                 disabled={guardando === contenido.id}
                 className="flex items-center gap-2 rounded-xl bg-brand-verdigris px-4 py-2 text-sm font-semibold text-bg-main hover:opacity-90 disabled:opacity-50"
               >
-                {guardando === contenido.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <ThumbsUp className="h-4 w-4" />}
+                {guardando === contenido.id ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ThumbsUp className="h-4 w-4" />
+                )}
                 Aprobar
               </button>
             </>
           )}
-          {contenido.estado === 'APROBADO' && (
+
+          {esAdminOGerente && contenido.estado === 'APROBADO' && (
             <button
               onClick={() => onPublicar(contenido.id)}
               disabled={guardando === contenido.id}
-              className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-semibold text-bg-main hover:opacity-90 disabled:opacity-50 glow-copper"
+              className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-semibold text-bg-main hover:opacity-90 disabled:opacity-50"
             >
-              {guardando === contenido.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              {guardando === contenido.id ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
               Publicar en redes
             </button>
           )}
+
           {contenido.estado === 'PUBLICADO' && (
             <span className="flex items-center gap-2 text-sm text-green-400">
               <CheckCircle className="h-4 w-4" />
@@ -157,8 +241,6 @@ function ModalDetalle({
   );
 }
 
-// ─── Modal generar desde OT ───────────────────────────────────────────────────
-
 function ModalGenerarIA({
   ordenes,
   onClose,
@@ -169,36 +251,56 @@ function ModalGenerarIA({
   onGenerado: () => void;
 }) {
   const [ordenId, setOrdenId] = useState('');
-  const [plataforma, setPlataforma] = useState<Plataforma>('INSTAGRAM');
+  const [plataformas, setPlataformas] = useState<Plataforma[]>(['INSTAGRAM']);
   const [generando, setGenerando] = useState(false);
   const [error, setError] = useState('');
 
-  const ordenesCompletadas = ordenes.filter((o) => o.estado === 'COMPLETADA');
+  const ordenesCompletadas = ordenes.filter((orden) => orden.estado === 'COMPLETADA');
+
+  const togglePlataforma = (plataforma: Plataforma) => {
+    setPlataformas((prev) =>
+      prev.includes(plataforma)
+        ? prev.filter((item) => item !== plataforma)
+        : [...prev, plataforma],
+    );
+  };
 
   const generar = async () => {
-    if (!ordenId) { setError('Selecciona una orden de trabajo'); return; }
+    if (!ordenId) {
+      setError('Selecciona una orden de trabajo');
+      return;
+    }
+
+    if (plataformas.length === 0) {
+      setError('Selecciona al menos una plataforma');
+      return;
+    }
+
     setGenerando(true);
     setError('');
-    try {
-      // Primero generar caption con IA
-      const iaRes = await api.post('/api/v1/ia/generate-post', { ordenId, plataforma });
-      const ia = iaRes.data.data ?? iaRes.data;
 
-      // Luego crear el contenido en el banco
+    try {
+      const iaRes = await api.post('/api/v1/ia/generate-post', {
+        ordenId,
+        plataforma: plataformas,
+      });
+
+      const ia = iaRes.data;
+
       await api.post('/api/v1/marketing', {
         ordenId,
         titulo: ia.titulo,
         texto: ia.caption,
         hashtags: ia.hashtags,
         imagenUrl: ia.imagenUrl,
-        plataforma,
+        plataforma: plataformas,
       });
 
       onGenerado();
       onClose();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error al generar contenido';
-      setError(msg);
+      const mensaje = err instanceof Error ? err.message : 'Error al generar contenido';
+      setError(mensaje);
     } finally {
       setGenerando(false);
     }
@@ -210,7 +312,7 @@ function ModalGenerarIA({
         <div className="flex items-center justify-between border-b border-border-subtle px-6 py-4">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-brand-verdigris" />
-            <h2 className="font-semibold text-text-primary">Generar con IA</h2>
+            <h2 className="font-semibold text-text-primary">Generar publicacion</h2>
           </div>
           <button onClick={onClose} className="rounded-lg p-1.5 text-text-secondary hover:bg-white/5">
             <X className="h-5 w-5" />
@@ -219,50 +321,66 @@ function ModalGenerarIA({
 
         <div className="space-y-4 px-6 py-4">
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-text-primary">Orden de trabajo completada</label>
+            <label className="mb-1.5 block text-sm font-medium text-text-primary">
+              Orden de trabajo completada
+            </label>
             <select
               value={ordenId}
-              onChange={(e) => setOrdenId(e.target.value)}
+              onChange={(event) => setOrdenId(event.target.value)}
               className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-brand-copper"
             >
               <option value="">Seleccionar OT...</option>
-              {ordenesCompletadas.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.numero} — {o.cliente?.nombre ?? 'Cliente'} ({o.problemaReportado.slice(0, 40)}...)
+              {ordenesCompletadas.map((orden) => (
+                <option key={orden.id} value={orden.id}>
+                  {orden.numero} - {orden.cliente?.nombre ?? 'Cliente'} (
+                  {orden.problemaReportado.slice(0, 40)}...)
                 </option>
               ))}
             </select>
             {ordenesCompletadas.length === 0 && (
-              <p className="mt-1 text-xs text-brand-copper">No hay órdenes completadas aún.</p>
+              <p className="mt-1 text-xs text-brand-copper">
+                No hay ordenes completadas aun.
+              </p>
             )}
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-text-primary">Plataforma</label>
+            <label className="mb-1.5 block text-sm font-medium text-text-primary">
+              Plataformas
+            </label>
             <div className="flex gap-2">
-              {(['INSTAGRAM', 'FACEBOOK', 'AMBOS'] as Plataforma[]).map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setPlataforma(p)}
-                  className={cn(
-                    'flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-all',
-                    plataforma === p
-                      ? 'border-brand-verdigris bg-brand-verdigris/10 text-brand-verdigris'
-                      : 'border-border-subtle text-text-secondary hover:border-brand-verdigris/40',
-                  )}
-                >
-                  {iconPlataforma(p)}
-                  {p === 'AMBOS' ? 'Ambos' : p.charAt(0) + p.slice(1).toLowerCase()}
-                </button>
-              ))}
+              {(['INSTAGRAM', 'FACEBOOK', 'THREADS'] as Plataforma[]).map((plataforma) => {
+                const activo = plataformas.includes(plataforma);
+                return (
+                  <button
+                    key={plataforma}
+                    type="button"
+                    onClick={() => togglePlataforma(plataforma)}
+                    className={cn(
+                      'flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-all',
+                      activo
+                        ? 'border-brand-verdigris bg-brand-verdigris/10 text-brand-verdigris'
+                        : 'border-border-subtle text-text-secondary hover:border-brand-verdigris/40',
+                    )}
+                  >
+                    {iconPlataforma(plataforma)}
+                    {plataforma.charAt(0) + plataforma.slice(1).toLowerCase()}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
+          {error && (
+            <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>
+          )}
         </div>
 
         <div className="flex justify-end gap-3 border-t border-border-subtle px-6 py-4">
-          <button onClick={onClose} className="rounded-xl px-4 py-2 text-sm text-text-secondary hover:bg-white/5">
+          <button
+            onClick={onClose}
+            className="rounded-xl px-4 py-2 text-sm text-text-secondary hover:bg-white/5"
+          >
             Cancelar
           </button>
           <button
@@ -270,8 +388,12 @@ function ModalGenerarIA({
             disabled={generando || !ordenId}
             className="flex items-center gap-2 rounded-xl bg-brand-verdigris px-4 py-2 text-sm font-semibold text-bg-main hover:opacity-90 disabled:opacity-50"
           >
-            {generando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {generando ? 'Generando...' : 'Generar con Gemini'}
+            {generando ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4" />
+            )}
+            {generando ? 'Generando...' : 'Generar con IA'}
           </button>
         </div>
       </div>
@@ -279,9 +401,7 @@ function ModalGenerarIA({
   );
 }
 
-// ─── Vista principal ──────────────────────────────────────────────────────────
-
-const FILTROS: { label: string; value: EstadoContenido | 'TODOS' }[] = [
+const FILTROS_CONTENIDO: { label: string; value: EstadoContenido | 'TODOS' }[] = [
   { label: 'Todos', value: 'TODOS' },
   { label: 'Borradores', value: 'BORRADOR' },
   { label: 'Aprobados', value: 'APROBADO' },
@@ -289,11 +409,21 @@ const FILTROS: { label: string; value: EstadoContenido | 'TODOS' }[] = [
   { label: 'Rechazados', value: 'RECHAZADO' },
 ];
 
+const FILTROS_IMAGEN: { label: string; value: TipoImagen | 'TODOS' }[] = [
+  { label: 'Todas', value: 'TODOS' },
+  { label: 'Antes', value: 'ANTES' },
+  { label: 'Durante', value: 'DURANTE' },
+  { label: 'Despues', value: 'DESPUES' },
+  { label: 'Evidencias', value: 'EVIDENCIA_GENERAL' },
+];
+
 export default function ContentBankView() {
   const { data: session } = useSession();
   const [contenidos, setContenidos] = useState<ContenidoMarketing[]>([]);
   const [ordenes, setOrdenes] = useState<OrdenTrabajo[]>([]);
-  const [filtro, setFiltro] = useState<EstadoContenido | 'TODOS'>('TODOS');
+  const [vista, setVista] = useState<'IMAGENES' | 'PUBLICACIONES' | 'GENERAR'>('IMAGENES');
+  const [filtroContenido, setFiltroContenido] = useState<EstadoContenido | 'TODOS'>('TODOS');
+  const [filtroImagen, setFiltroImagen] = useState<TipoImagen | 'TODOS'>('TODOS');
   const [loading, setLoading] = useState(true);
   const [guardando, setGuardando] = useState<string | null>(null);
   const [seleccionado, setSeleccionado] = useState<ContenidoMarketing | null>(null);
@@ -307,33 +437,59 @@ export default function ContentBankView() {
     setLoading(true);
     try {
       const [contRes, ordRes] = await Promise.all([
-        api.get<ContenidoMarketing[]>('/api/v1/marketing'),
-        api.get<OrdenTrabajo[]>('/api/v1/ordenes'),
+        cachedGet<ContenidoMarketing[]>('/api/v1/marketing', { ttlMs: 30_000 }),
+        cachedGet<OrdenTrabajo[]>('/api/v1/ordenes', { ttlMs: 30_000 }),
       ]);
       setContenidos(contRes.data);
       setOrdenes(ordRes.data);
     } catch {
-      setMensaje('Error al cargar el banco de contenido.');
+      setMensaje('Error al cargar banco de imagenes y publicaciones.');
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
-  const contenidosFiltrados = filtro === 'TODOS'
-    ? contenidos
-    : contenidos.filter((c) => c.estado === filtro);
+  const contenidosFiltrados =
+    filtroContenido === 'TODOS'
+      ? contenidos
+      : contenidos.filter((contenido) => contenido.estado === filtroContenido);
+
+  const imagenesBanco: ImagenBanco[] = ordenes.flatMap((orden) =>
+    (orden.imagenes ?? []).map((imagen) => ({
+      ...imagen,
+      ordenId: orden.id,
+      ordenNumero: orden.numero,
+      ordenEstado: orden.estado,
+      clienteNombre: orden.cliente?.nombre ?? 'Cliente sin nombre',
+    })),
+  );
+
+  const imagenesFiltradas =
+    filtroImagen === 'TODOS'
+      ? imagenesBanco
+      : imagenesBanco.filter((imagen) => imagen.tipo === filtroImagen);
+
+  // Reusa las imágenes de publicaciones ya cargadas — evita un fetch duplicado que antes
+  // hacía AIGeneratorView por su cuenta para mostrar el selector de "imagen de referencia".
+  const bankImages = contenidos
+    .filter((c) => c.imagenUrl)
+    .map((c) => ({ id: c.id, url: c.imagenUrl as string, titulo: c.titulo }));
 
   const accion = async (id: string, endpoint: string) => {
     setGuardando(id);
     try {
       const res = await api.patch<ContenidoMarketing>(`/api/v1/marketing/${id}/${endpoint}`);
       const actualizado = res.data;
-      setContenidos((prev) => prev.map((c) => (c.id === id ? actualizado : c)));
-      if (seleccionado?.id === id) setSeleccionado(actualizado);
+      setContenidos((prev) => prev.map((item) => (item.id === id ? actualizado : item)));
+      if (seleccionado?.id === id) {
+        setSeleccionado(actualizado);
+      }
     } catch {
-      setMensaje(`Error al ejecutar la acción.`);
+      setMensaje('Error al ejecutar la accion.');
     } finally {
       setGuardando(null);
     }
@@ -345,225 +501,455 @@ export default function ContentBankView() {
   const publicar = async (id: string) => {
     setGuardando(id);
     try {
-      const res = await api.patch<ContenidoMarketing>(`/api/v1/marketing/${id}/publicar`);
-      setContenidos((prev) => prev.map((c) => (c.id === id ? res.data : c)));
-      if (seleccionado?.id === id) setSeleccionado(res.data);
-      setMensaje('Contenido publicado correctamente.');
-    } catch {
-      setMensaje('Error al publicar.');
+      // Instagram puede tardar hasta ~20s (polling del media container) — timeout generoso
+      // solo para esta llamada, sin afectar el timeout por defecto del resto de la app.
+      const res = await api.patch<ContenidoMarketing>(`/api/v1/marketing/${id}/publicar`, undefined, { timeout: 30_000 });
+      const actualizado = res.data;
+      setContenidos((prev) => prev.map((item) => (item.id === id ? actualizado : item)));
+      if (seleccionado?.id === id) {
+        setSeleccionado(actualizado);
+      }
+      setMensaje('Publicado en redes correctamente.');
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { mensaje?: string } } };
+      setMensaje(axiosErr.response?.data?.mensaje ?? 'Error al publicar contenido.');
     } finally {
       setGuardando(null);
     }
   };
 
-  const subirArchivos = async (files: FileList) => {
-    setMensaje('');
-    for (const file of Array.from(files)) {
-      const form = new FormData();
-      form.append('file', file);
-      form.append('titulo', file.name.replace(/\.[^.]+$/, ''));
-      await api.post<ContenidoMarketing>('/api/v1/marketing/upload', form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-    }
-    await cargar();
-    setMensaje(`${files.length} archivo(s) subido(s) al banco de contenido.`);
+  const contadoresContenido = {
+    borradores: contenidos.filter((contenido) => contenido.estado === 'BORRADOR').length,
+    aprobados: contenidos.filter((contenido) => contenido.estado === 'APROBADO').length,
+    publicados: contenidos.filter((contenido) => contenido.estado === 'PUBLICADO').length,
   };
 
-  // Contadores por estado
-  const contadores = {
-    BORRADOR: contenidos.filter((c) => c.estado === 'BORRADOR').length,
-    APROBADO: contenidos.filter((c) => c.estado === 'APROBADO').length,
-    PUBLICADO: contenidos.filter((c) => c.estado === 'PUBLICADO').length,
+  const contadoresImagen = {
+    imagenes: imagenesBanco.length,
+    ordenesConEvidencia: ordenes.filter((orden) => (orden.imagenes?.length ?? 0) > 0).length,
+    ordenesSinEvidencia: ordenes.filter((orden) => (orden.imagenes?.length ?? 0) === 0).length,
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-text-primary">Banco de Contenido</h1>
-          <p className="mt-1 text-text-secondary">Gestiona y publica contenido generado por IA para redes sociales.</p>
+          <h1 className="text-3xl font-bold tracking-tight text-text-primary">
+            Banco de Contenido
+          </h1>
+          <p className="mt-1 text-text-secondary">
+            Separa evidencias reales del trabajo tecnico y publicaciones listas para redes
+            sociales.
+          </p>
         </div>
-        {esAdminOGerente && (
+
+        <div className="flex items-center gap-2 rounded-2xl border border-border-subtle bg-white/5 p-1">
           <button
-            onClick={() => setModalIA(true)}
-            className="flex items-center gap-2 rounded-xl bg-brand-verdigris px-4 py-2 text-sm font-bold text-bg-main hover:opacity-90 transition-all"
+            onClick={() => setVista('IMAGENES')}
+            className={cn(
+              'rounded-xl px-4 py-2 text-sm font-semibold transition-all',
+              vista === 'IMAGENES'
+                ? 'bg-brand-copper text-bg-main'
+                : 'text-text-secondary hover:text-text-primary',
+            )}
           >
-            <Sparkles className="h-4 w-4" />
-            Generar con IA
+            Banco de imagenes
           </button>
-        )}
+          <button
+            onClick={() => setVista('PUBLICACIONES')}
+            className={cn(
+              'rounded-xl px-4 py-2 text-sm font-semibold transition-all',
+              vista === 'PUBLICACIONES'
+                ? 'bg-brand-verdigris text-bg-main'
+                : 'text-text-secondary hover:text-text-primary',
+            )}
+          >
+            Publicaciones
+          </button>
+          <button
+            onClick={() => setVista('GENERAR')}
+            className={cn(
+              'flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition-all',
+              vista === 'GENERAR'
+                ? 'bg-brand-copper text-bg-main'
+                : 'text-text-secondary hover:text-text-primary',
+            )}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Generar
+          </button>
+        </div>
       </div>
 
-      {/* KPI cards */}
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          { label: 'Borradores', value: contadores.BORRADOR, icon: Clock, color: 'text-brand-copper' },
-          { label: 'Aprobados', value: contadores.APROBADO, icon: Check, color: 'text-brand-verdigris' },
-          { label: 'Publicados', value: contadores.PUBLICADO, icon: CheckCircle, color: 'text-green-400' },
-        ].map((stat) => (
-          <div key={stat.label} className="glass-card flex items-center gap-4 p-5">
-            <div className={cn('rounded-xl bg-white/5 p-2.5', stat.color)}>
-              <stat.icon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-text-primary">{stat.value}</p>
-              <p className="text-sm text-text-secondary">{stat.label}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Mensaje de error/info */}
       {mensaje && (
         <div className="flex items-center justify-between rounded-xl border border-brand-copper/20 bg-brand-copper/5 px-4 py-3 text-sm text-brand-copper">
           <span>{mensaje}</span>
-          <button onClick={() => setMensaje('')}><X className="h-4 w-4" /></button>
+          <button onClick={() => setMensaje('')}>
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      {/* Subir archivos */}
-      {esAdminOGerente && (
-        <MediaDropzone
-          onFiles={subirArchivos}
-          label="Arrastra fotos o videos al banco de contenido"
-          hint="Admin y gerente pueden subir material directamente — queda en historial como borrador"
+      {vista === 'IMAGENES' ? (
+        <>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {[
+              {
+                label: 'Imagenes registradas',
+                value: contadoresImagen.imagenes,
+                icon: ImageIcon,
+                color: 'text-brand-copper',
+              },
+              {
+                label: 'OT con evidencia',
+                value: contadoresImagen.ordenesConEvidencia,
+                icon: CheckCircle,
+                color: 'text-brand-verdigris',
+              },
+              {
+                label: 'OT sin evidencia',
+                value: contadoresImagen.ordenesSinEvidencia,
+                icon: Clock,
+                color: 'text-text-secondary',
+              },
+            ].map((stat) => (
+              <div key={stat.label} className="glass-card flex items-center gap-4 p-5">
+                <div className={cn('rounded-xl bg-white/5 p-2.5', stat.color)}>
+                  <stat.icon className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold text-text-primary">{stat.value}</p>
+                  <p className="text-sm text-text-secondary">{stat.label}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="glass-card flex flex-col gap-3 p-5 text-sm text-text-secondary lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p className="font-semibold text-text-primary">
+                Aqui viven solo las evidencias del trabajo tecnico.
+              </p>
+              <p>
+                Estas imagenes salen de las ordenes de trabajo. No son publicaciones ni
+                borradores de redes.
+              </p>
+            </div>
+            <button
+              onClick={() => void cargar()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle px-3 py-2 text-sm text-text-secondary hover:bg-white/5"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Actualizar
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {FILTROS_IMAGEN.map((filtro) => (
+              <button
+                key={filtro.value}
+                onClick={() => setFiltroImagen(filtro.value)}
+                className={cn(
+                  'rounded-xl border px-4 py-1.5 text-sm font-medium transition-all',
+                  filtroImagen === filtro.value
+                    ? 'border-brand-copper bg-brand-copper/10 text-brand-copper'
+                    : 'border-border-subtle text-text-secondary hover:border-brand-copper/30 hover:text-text-primary',
+                )}
+              >
+                {filtro.label}
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {[1, 2, 3].map((item) => (
+                <div key={item} className="glass-card h-64 animate-pulse bg-white/5" />
+              ))}
+            </div>
+          ) : imagenesFiltradas.length === 0 ? (
+            <div className="glass-card flex flex-col items-center justify-center py-16 text-text-secondary">
+              <ImageIcon className="mb-3 h-12 w-12 opacity-20" />
+              <p className="text-sm">
+                No hay imagenes registradas en este filtro. Las evidencias se cargan desde
+                Ordenes de Trabajo.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {imagenesFiltradas.map((imagen) => {
+                const badge = badgeTipoImagen(imagen.tipo);
+                return (
+                  <div key={imagen.id} className="glass-card overflow-hidden">
+                    <img
+                      src={imagen.url}
+                      alt={imagen.nombre ?? imagen.ordenNumero}
+                      className="h-48 w-full object-cover"
+                    />
+                    <div className="space-y-3 p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={cn(
+                            'rounded-full px-2.5 py-1 text-xs font-semibold',
+                            badge.className,
+                          )}
+                        >
+                          {badge.label}
+                        </span>
+                        <span className="text-xs uppercase tracking-wide text-text-secondary">
+                          {imagen.ordenEstado.replaceAll('_', ' ')}
+                        </span>
+                      </div>
+
+                      <div>
+                        <p className="text-sm font-semibold text-text-primary">
+                          {imagen.nombre ?? 'Imagen sin nombre'}
+                        </p>
+                        <p className="text-sm text-text-secondary">{imagen.clienteNombre}</p>
+                      </div>
+
+                      <div className="rounded-xl border border-border-subtle bg-white/5 p-3 text-xs text-text-secondary">
+                        <p>
+                          <span className="font-semibold text-text-primary">OT:</span>{' '}
+                          {imagen.ordenNumero}
+                        </p>
+                        <p className="mt-1">
+                          Esta imagen es evidencia operativa. Para redes sociales primero debe
+                          convertirse en una publicacion.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : vista === 'PUBLICACIONES' ? (
+        <>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {[
+              {
+                label: 'Borradores',
+                value: contadoresContenido.borradores,
+                icon: Clock,
+                color: 'text-brand-copper',
+              },
+              {
+                label: 'Aprobados',
+                value: contadoresContenido.aprobados,
+                icon: Check,
+                color: 'text-brand-verdigris',
+              },
+              {
+                label: 'Publicados',
+                value: contadoresContenido.publicados,
+                icon: CheckCircle,
+                color: 'text-green-400',
+              },
+            ].map((stat) => (
+              <div key={stat.label} className="glass-card flex items-center gap-4 p-5">
+                <div className={cn('rounded-xl bg-white/5 p-2.5', stat.color)}>
+                  <stat.icon className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold text-text-primary">{stat.value}</p>
+                  <p className="text-sm text-text-secondary">{stat.label}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="glass-card flex flex-col gap-3 p-5 text-sm text-text-secondary lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p className="font-semibold text-text-primary">
+                Aqui viven solo los borradores y publicaciones.
+              </p>
+              <p>
+                Este espacio usa las evidencias ya existentes para preparar piezas de marketing,
+                aprobarlas y publicarlas.
+              </p>
+            </div>
+            {esAdminOGerente && (
+              <button
+                onClick={() => setModalIA(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-brand-verdigris px-4 py-2 text-sm font-bold text-bg-main hover:opacity-90"
+              >
+                <Sparkles className="h-4 w-4" />
+                Generar publicacion con IA
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {FILTROS_CONTENIDO.map((filtro) => (
+              <button
+                key={filtro.value}
+                onClick={() => setFiltroContenido(filtro.value)}
+                className={cn(
+                  'rounded-xl border px-4 py-1.5 text-sm font-medium transition-all',
+                  filtroContenido === filtro.value
+                    ? 'border-brand-copper bg-brand-copper/10 text-brand-copper'
+                    : 'border-border-subtle text-text-secondary hover:border-brand-copper/30 hover:text-text-primary',
+                )}
+              >
+                {filtro.label}
+              </button>
+            ))}
+            <button
+              onClick={() => void cargar()}
+              className="ml-auto flex items-center gap-1.5 rounded-xl border border-border-subtle px-3 py-1.5 text-sm text-text-secondary hover:bg-white/5"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Actualizar
+            </button>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((item) => (
+                <div key={item} className="glass-card h-56 animate-pulse bg-white/5" />
+              ))}
+            </div>
+          ) : contenidosFiltrados.length === 0 ? (
+            <div className="glass-card flex flex-col items-center justify-center py-16 text-text-secondary">
+              <Newspaper className="mb-3 h-12 w-12 opacity-20" />
+              <p className="text-sm">
+                {filtroContenido === 'TODOS'
+                  ? 'No hay publicaciones aun. Genera tu primer borrador con IA.'
+                  : `No hay publicaciones en estado "${filtroContenido}".`}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {contenidosFiltrados.map((contenido) => {
+                const badge = badgeEstado(contenido.estado);
+                return (
+                  <div
+                    key={contenido.id}
+                    className="glass-card flex cursor-pointer flex-col gap-3 p-5 transition-all hover:border-brand-copper/30"
+                    onClick={() => setSeleccionado(contenido)}
+                  >
+                    {contenido.imagenUrl && (
+                      /\.(mp4|webm|mov)(\?|$)/i.test(contenido.imagenUrl) ? (
+                        <video
+                          src={contenido.imagenUrl}
+                          className="h-36 w-full rounded-lg object-cover"
+                          muted
+                          playsInline
+                        />
+                      ) : (
+                        <img
+                          src={contenido.imagenUrl}
+                          alt={contenido.titulo}
+                          className="h-36 w-full rounded-lg object-cover"
+                        />
+                      )
+                    )}
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
+                          badge.className,
+                        )}
+                      >
+                        {badge.label}
+                      </span>
+
+                      <span className="flex items-center gap-1 text-xs text-text-secondary">
+                        <span className="mr-1 flex items-center gap-0.5">
+                          {contenido.plataforma.map((plataforma) => (
+                            <span key={plataforma}>{iconPlataforma(plataforma)}</span>
+                          ))}
+                        </span>
+                        <span className="uppercase opacity-75">
+                          {contenido.plataforma.join(' + ')}
+                        </span>
+                      </span>
+                    </div>
+
+                    <h3 className="line-clamp-1 font-semibold text-text-primary">
+                      {contenido.titulo}
+                    </h3>
+                    <p className="line-clamp-2 flex-1 text-sm leading-relaxed text-text-secondary">
+                      {contenido.texto}
+                    </p>
+
+                    {contenido.hashtags.length > 0 && (
+                      <p className="line-clamp-1 text-xs text-brand-verdigris opacity-80">
+                        {contenido.hashtags.slice(0, 4).join(' ')}
+                        {contenido.hashtags.length > 4 &&
+                          ` +${contenido.hashtags.length - 4}`}
+                      </p>
+                    )}
+
+                    {esAdminOGerente && contenido.estado === 'BORRADOR' && (
+                      <div className="flex gap-2 border-t border-border-subtle pt-3">
+                        <button
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void rechazar(contenido.id);
+                          }}
+                          disabled={guardando === contenido.id}
+                          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-500/30 py-1.5 text-xs text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                        >
+                          <ThumbsDown className="h-3.5 w-3.5" />
+                          Rechazar
+                        </button>
+                        <button
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void aprobar(contenido.id);
+                          }}
+                          disabled={guardando === contenido.id}
+                          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand-verdigris/10 py-1.5 text-xs font-semibold text-brand-verdigris hover:bg-brand-verdigris/20 disabled:opacity-50"
+                        >
+                          {guardando === contenido.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <ThumbsUp className="h-3.5 w-3.5" />
+                          )}
+                          Aprobar
+                        </button>
+                      </div>
+                    )}
+
+                    {esAdminOGerente && contenido.estado === 'APROBADO' && (
+                      <div className="border-t border-border-subtle pt-3">
+                        <button
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void publicar(contenido.id);
+                          }}
+                          disabled={guardando === contenido.id}
+                          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-copper/10 py-1.5 text-xs font-semibold text-brand-copper hover:bg-brand-copper/20 disabled:opacity-50"
+                        >
+                          {guardando === contenido.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Send className="h-3.5 w-3.5" />
+                          )}
+                          Publicar en redes
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : (
+        <GenerarLibreTab
+          bankImages={bankImages}
+          onGuardado={() => {
+            setVista('PUBLICACIONES');
+            void cargar();
+          }}
         />
       )}
 
-      {/* Filtros */}
-      <div className="flex gap-2 flex-wrap">
-        {FILTROS.map((f) => (
-          <button
-            key={f.value}
-            onClick={() => setFiltro(f.value)}
-            className={cn(
-              'rounded-xl border px-4 py-1.5 text-sm font-medium transition-all',
-              filtro === f.value
-                ? 'border-brand-copper bg-brand-copper/10 text-brand-copper'
-                : 'border-border-subtle text-text-secondary hover:border-brand-copper/30 hover:text-text-primary',
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-        <button
-          onClick={cargar}
-          className="ml-auto flex items-center gap-1.5 rounded-xl border border-border-subtle px-3 py-1.5 text-sm text-text-secondary hover:bg-white/5"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Actualizar
-        </button>
-      </div>
-
-      {/* Lista de contenidos */}
-      {loading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="glass-card h-56 animate-pulse bg-white/5" />
-          ))}
-        </div>
-      ) : contenidosFiltrados.length === 0 ? (
-        <div className="glass-card flex flex-col items-center justify-center py-16 text-text-secondary">
-          <Newspaper className="mb-3 h-12 w-12 opacity-20" />
-          <p className="text-sm">
-            {filtro === 'TODOS' ? 'No hay contenido aún. Genera tu primer post con IA.' : `No hay contenido en estado "${filtro}".`}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {contenidosFiltrados.map((contenido) => {
-            const badge = badgeEstado(contenido.estado);
-            return (
-              <div
-                key={contenido.id}
-                className="glass-card flex cursor-pointer flex-col gap-3 p-5 transition-all hover:border-brand-copper/30"
-                onClick={() => setSeleccionado(contenido)}
-              >
-                {/* Imagen preview */}
-                {contenido.imagenUrl && (
-                  /\.(mp4|webm|mov)(\?|$)/i.test(contenido.imagenUrl) ? (
-                    <video
-                      src={contenido.imagenUrl}
-                      className="h-36 w-full rounded-lg object-cover"
-                      muted
-                      playsInline
-                    />
-                  ) : (
-                    <img
-                      src={contenido.imagenUrl}
-                      alt={contenido.titulo}
-                      className="h-36 w-full rounded-lg object-cover"
-                    />
-                  )
-                )}
-
-                {/* Meta */}
-                <div className="flex items-center justify-between gap-2">
-                  <span className={cn('flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold', badge.class)}>
-                    {badge.label}
-                  </span>
-                  <span className="flex items-center gap-1 text-xs text-text-secondary">
-                    {iconPlataforma(contenido.plataforma)}
-                    {contenido.plataforma === 'AMBOS' ? 'FB + IG' : contenido.plataforma.charAt(0) + contenido.plataforma.slice(1).toLowerCase()}
-                  </span>
-                </div>
-
-                {/* Título */}
-                <h3 className="line-clamp-1 font-semibold text-text-primary">{contenido.titulo}</h3>
-
-                {/* Preview caption */}
-                <p className="line-clamp-2 flex-1 text-sm leading-relaxed text-text-secondary">{contenido.texto}</p>
-
-                {/* Hashtags */}
-                {contenido.hashtags.length > 0 && (
-                  <p className="line-clamp-1 text-xs text-brand-verdigris opacity-80">
-                    {contenido.hashtags.slice(0, 4).join(' ')}
-                    {contenido.hashtags.length > 4 && ` +${contenido.hashtags.length - 4}`}
-                  </p>
-                )}
-
-                {/* Acciones rápidas */}
-                {esAdminOGerente && contenido.estado === 'BORRADOR' && (
-                  <div className="flex gap-2 border-t border-border-subtle pt-3">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); void rechazar(contenido.id); }}
-                      disabled={guardando === contenido.id}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-500/30 py-1.5 text-xs text-red-400 hover:bg-red-500/10 disabled:opacity-50"
-                    >
-                      <ThumbsDown className="h-3.5 w-3.5" />
-                      Rechazar
-                    </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); void aprobar(contenido.id); }}
-                      disabled={guardando === contenido.id}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand-verdigris/10 py-1.5 text-xs font-semibold text-brand-verdigris hover:bg-brand-verdigris/20 disabled:opacity-50"
-                    >
-                      {guardando === contenido.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ThumbsUp className="h-3.5 w-3.5" />}
-                      Aprobar
-                    </button>
-                  </div>
-                )}
-                {esAdminOGerente && contenido.estado === 'APROBADO' && (
-                  <div className="border-t border-border-subtle pt-3">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); void publicar(contenido.id); }}
-                      disabled={guardando === contenido.id}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-copper/10 py-1.5 text-xs font-semibold text-brand-copper hover:bg-brand-copper/20 disabled:opacity-50 glow-copper"
-                    >
-                      {guardando === contenido.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                      Publicar en redes
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Modales */}
       {seleccionado && (
         <ModalDetalle
           contenido={seleccionado}
@@ -572,6 +958,7 @@ export default function ContentBankView() {
           onRechazar={rechazar}
           onPublicar={publicar}
           guardando={guardando}
+          esAdminOGerente={esAdminOGerente}
         />
       )}
 
@@ -579,7 +966,9 @@ export default function ContentBankView() {
         <ModalGenerarIA
           ordenes={ordenes}
           onClose={() => setModalIA(false)}
-          onGenerado={() => { void cargar(); }}
+          onGenerado={() => {
+            void cargar();
+          }}
         />
       )}
     </div>

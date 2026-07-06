@@ -25,9 +25,13 @@
 ## ❌ NUNCA — Reglas de negocio
 
 - **No crear OT sin cotización en estado APROBADA** — lanzar `BadRequestException`
-- **No permitir que un técnico cambie el estado a CANCELADA** — solo ADMIN puede cancelar
+- **No permitir que un técnico cambie el estado de una OT a CANCELADA, la reasigne a otro técnico,
+  ni fije `costoEjecutado`** — eso es exclusivo de ADMIN/GERENTE
+- **No permitir reabrir una OT en estado COMPLETADA o CANCELADA** — son estados terminales
+- **No dejar que el campo `estado` viaje sin validar en un PATCH genérico** — usar endpoints
+  dedicados (`enviar()`/`aprobar()`/`rechazar()`) que validen la transición de origen, o
+  descartar explícitamente `estado` del DTO genérico
 - **No publicar contenido en redes sin que esté en estado APROBADO** — verificar en el service
-- **No llamar a Meta Graph API directamente desde el controller** — va en el service o worker
 - **No permitir que un técnico vea OTs de otros técnicos** — filtrar siempre por `tecnicoId`
 
 ## ❌ NUNCA — Arquitectura
@@ -51,9 +55,15 @@
 - **Preguntar antes de cambiar el schema de Prisma** — tiene impacto en toda la aplicación
 - **Incluir manejo de errores** — try/catch o use `@nestjs/common` exceptions
 - **Documentar decisiones no obvias** con comentarios inline
-- **Agregar retry policy en todos los BullMQ jobs** — `attempts: 3, backoff: exponential`
-- **Limpiar event sources y timers** en `useEffect` de React — prevenir memory leaks
+- **Limpiar timers e intervalos** en `useEffect` de React — prevenir memory leaks
 - **Testear el happy path y al menos un error path** por cada función de service
+- **Si un endpoint rechaza algo basándose en "el campo viene en el body" (`!== undefined`), revisar
+  qué envía realmente el formulario/modal del frontend antes de asumir que el bloqueo es seguro**
+  — un modal que precarga un campo con su valor actual y lo reenvía sin cambios puede activar el
+  bloqueo aunque el usuario no intentó modificar nada (bug real: esto dejó a los técnicos sin
+  poder guardar su propia OT). Comparar contra el valor actual, no solo contra `undefined`.
+- **No instalar BullMQ ni reintroducir SSE sin un caso de uso concreto** — ambos se evaluaron y se
+  removieron de este proyecto por no tener ningún consumidor real (ver `01_ARQUITECTURA.md`)
 
 ## 🔒 Checklist antes de hacer PR
 
@@ -63,4 +73,6 @@
 - [ ] ¿Los Guards están aplicados en los nuevos endpoints?
 - [ ] ¿Los DTOs tienen validaciones?
 - [ ] ¿Se respeta la estructura de carpetas?
-- [ ] ¿El response tiene el formato estándar `{ data, meta }` o `{ error, code }`?
+- [ ] ¿El response tiene el formato estándar — éxito `{ exito, datos, timestamp }` (vía
+      `ResponseInterceptor`), error `{ statusCode, error, mensaje, timestamp, path }` (vía
+      `HttpExceptionFilter`, sin campo `exito`)?

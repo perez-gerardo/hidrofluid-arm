@@ -18,7 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import api from '@/lib/api';
+import api, { cachedGet } from '@/lib/api';
 import type { Cotizacion, EstadoCotizacion, Prioridad, User } from '@/types/domain';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -349,8 +349,8 @@ export default function QuotesView() {
     setError('');
     try {
       const [cotRes, tecRes] = await Promise.all([
-        api.get<Cotizacion[]>('/api/v1/cotizaciones'),
-        api.get<User[]>('/api/v1/users/tecnicos'),
+        cachedGet<Cotizacion[]>('/api/v1/cotizaciones', { ttlMs: 30_000 }),
+        cachedGet<User[]>('/api/v1/users/tecnicos', { ttlMs: 30_000 }),
       ]);
       setCotizaciones(cotRes.data);
       setTecnicos(tecRes.data);

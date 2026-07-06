@@ -13,7 +13,7 @@ const options: ModeOption[] = [
 ];
 
 export default function ThemeToggle({ compact = false }: { compact?: boolean }) {
-  const { mode, setMode } = useThemeMode();
+  const { mode, setMode, mounted } = useThemeMode();
 
   return (
     <div
@@ -26,7 +26,7 @@ export default function ThemeToggle({ compact = false }: { compact?: boolean }) 
     >
       {options.map((option) => {
         const Icon = option.icon;
-        const active = mode === option.mode;
+        const active = mounted && mode === option.mode;
         return (
           <button
             key={option.mode}

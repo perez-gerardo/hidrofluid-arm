@@ -18,8 +18,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import api from '@/lib/api';
+import api, { cachedGet } from '@/lib/api';
 import type { AgenteIa, EstadoAgente, TipoProveedorIa } from '@/types/domain';
+import MetaCard from './MetaCard';
 
 const ICONOS: Record<TipoProveedorIa, typeof Sparkles> = {
   GEMINI: Sparkles,
@@ -349,7 +350,7 @@ export default function AgentsView() {
     setLoading(true);
     setErrorApi('');
     try {
-      const res = await api.get<AgenteIa[]>('/api/v1/agentes');
+      const res = await cachedGet<AgenteIa[]>('/api/v1/agentes', { ttlMs: 30_000 });
       if (res.data?.length) {
         setAgentes(res.data);
       } else {
@@ -433,6 +434,13 @@ export default function AgentsView() {
             onActualizado={cargar}
           />
         ))}
+      </div>
+
+      <div>
+        <h2 className="mb-4 text-xl font-bold text-text-primary">Redes sociales</h2>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <MetaCard puedeEditar={puedeEditar} />
+        </div>
       </div>
     </div>
   );

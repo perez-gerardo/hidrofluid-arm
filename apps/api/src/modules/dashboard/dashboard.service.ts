@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EstadoCotizacion, EstadoOT } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
+import { RedisCacheService } from '@/modules/cache/redis-cache.service';
 
 export interface DashboardKpis {
   ordenesDelDia: number;
@@ -17,11 +18,31 @@ export interface DashboardKpis {
   serviciosPorDia: { fecha: string; etiqueta: string; servicios: number }[];
 }
 
+// KPIs recalculados a cada request son costosos (varias queries agregadas).
+// Caché en Redis de corta duración: vive en el proceso de Redis (no en memoria del backend),
+// así que sobrevive a un restart/redeploy de la API y evita recalcular en navegaciones repetidas.
+const KPIS_CACHE_TTL_SEGUNDOS = 20;
+
 @Injectable()
 export class DashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: RedisCacheService,
+  ) {}
 
   async obtenerKpis(rangoDias = 7): Promise<DashboardKpis> {
+    const clave = `dashboard:kpis:${rangoDias}`;
+    const cacheado = await this.cache.obtener<DashboardKpis>(clave);
+    if (cacheado) {
+      return cacheado;
+    }
+
+    const data = await this.calcularKpis(rangoDias);
+    await this.cache.guardar(clave, data, KPIS_CACHE_TTL_SEGUNDOS);
+    return data;
+  }
+
+  private async calcularKpis(rangoDias: number): Promise<DashboardKpis> {
     const hoy = new Date();
     hoy.setHours(0, 0, 0, 0);
 
@@ -29,17 +50,36 @@ export class DashboardService {
     const limiteRango = new Date(hoy);
     limiteRango.setDate(limiteRango.getDate() - rangoDias + 1);
 
-    const [ordenes, clientesActivos, cotizacionesMes, cotizacionesRango] = await Promise.all([
+    // Cada métrica se calcula con su propia consulta acotada en la DB
+    // (antes se traía la tabla completa de OTs y se filtraba en JS).
+    const [
+      ordenesDelDia,
+      serviciosPendientes,
+      completadasMes,
+      ordenesRango,
+      clientesActivos,
+      cotizacionesMes,
+      cotizacionesRango,
+    ] = await Promise.all([
+      this.prisma.ordenTrabajo.count({ where: { createdAt: { gte: hoy } } }),
+      this.prisma.ordenTrabajo.count({
+        where: { estado: { in: [EstadoOT.PENDIENTE, EstadoOT.EN_PROCESO] } },
+      }),
       this.prisma.ordenTrabajo.findMany({
+        where: {
+          estado: EstadoOT.COMPLETADA,
+          OR: [{ fechaFin: { gte: inicioMes } }, { fechaFin: null, createdAt: { gte: inicioMes } }],
+        },
         select: {
-          id: true,
-          estado: true,
-          createdAt: true,
           fechaInicio: true,
           fechaFin: true,
           costoEjecutado: true,
           cotizacion: { select: { total: true } },
         },
+      }),
+      this.prisma.ordenTrabajo.findMany({
+        where: { createdAt: { gte: limiteRango } },
+        select: { createdAt: true },
       }),
       this.prisma.cliente.count({ where: { activo: true } }),
       this.prisma.cotizacion.findMany({
@@ -55,26 +95,10 @@ export class DashboardService {
       }),
     ]);
 
-    const ordenesDelDia = ordenes.filter((o) => {
-      const d = new Date(o.createdAt);
-      return d >= hoy;
-    }).length;
-
-    const serviciosPendientes = ordenes.filter(
-      (o) => o.estado === EstadoOT.PENDIENTE || o.estado === EstadoOT.EN_PROCESO,
-    ).length;
-
     const ingresosMensuales = cotizacionesMes.reduce(
       (sum, c) => sum + Number(c.total),
       0,
     );
-
-    // ─── Finanzas reales: OTs completadas cuyo cierre cae en el mes actual ───
-    const completadasMes = ordenes.filter((o) => {
-      if (o.estado !== EstadoOT.COMPLETADA) return false;
-      const cierre = o.fechaFin ?? o.createdAt;
-      return new Date(cierre) >= inicioMes;
-    });
 
     const inversionMes = completadasMes.reduce(
       (sum, o) => sum + Number(o.costoEjecutado ?? 0),
@@ -105,10 +129,7 @@ export class DashboardService {
       rangoDias,
     );
 
-    const serviciosPorDia = this.agruparServiciosPorDia(
-      ordenes.filter((o) => new Date(o.createdAt) >= limiteRango),
-      rangoDias,
-    );
+    const serviciosPorDia = this.agruparServiciosPorDia(ordenesRango, rangoDias);
 
     return {
       ordenesDelDia,

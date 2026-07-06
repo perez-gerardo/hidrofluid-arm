@@ -1,5 +1,6 @@
 import { config as dotenvConfig } from 'dotenv';
 dotenvConfig(); // carga .env ANTES de que cualquier módulo instancie PrismaClient
+import helmet from 'helmet';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -10,6 +11,10 @@ import { ResponseInterceptor } from './common/interceptors/response.interceptor'
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
+
+  // Cabeceras de seguridad HTTP (X-Content-Type-Options, X-Frame-Options, HSTS, etc.)
+  // No había ninguna protección de este tipo antes.
+  app.use(helmet());
 
   // Prefijo global para todos los endpoints
   app.setGlobalPrefix('api/v1');

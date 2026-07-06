@@ -2,9 +2,6 @@
 
 export type ThemeMode = 'light' | 'dark';
 
-/** @deprecated Solo compatibilidad — el tema usa customColor */
-export type AccentColor = 'custom';
-
 export const DEFAULT_CUSTOM_COLOR = '#3B82F6';
 
 interface Palette {
@@ -196,10 +193,3 @@ function applyPalette(palette: Palette) {
 export function applyCustomColorToDocument(hex: string, mode: ThemeMode): void {
   applyPalette(buildPaletteFromHex(hex, mode));
 }
-
-/** Compatibilidad con código legacy */
-export function applyThemeToDocument(_accent: AccentColor, mode: ThemeMode, customColor?: string): void {
-  applyCustomColorToDocument(customColor ?? DEFAULT_CUSTOM_COLOR, mode);
-}
-
-export const palettes = { dark: {}, light: {} };

@@ -35,48 +35,44 @@ function calcularTotales(items: ItemCotizacionDto[]): TotalesCalculados {
   return { items: itemsCalculados, subtotal, igv, total };
 }
 
-// Genera número correlativo formato COT-YYYY-NNN
-async function generarNumero(prisma: PrismaService): Promise<string> {
-  const año = new Date().getFullYear();
-  const count = await prisma.cotizacion.count({
-    where: { numero: { startsWith: `COT-${año}-` } },
-  });
-  const correlativo = String(count + 1).padStart(3, '0');
-  return `COT-${año}-${correlativo}`;
-}
 
 @Injectable()
 export class CotizacionesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async crear(dto: CreateCotizacionDto) {
-    // Verificar que el cliente existe
-    const cliente = await this.prisma.cliente.findUnique({
-      where: { id: dto.clienteId },
-    });
-    if (!cliente) {
-      throw new NotFoundException(`Cliente con id ${dto.clienteId} no encontrado`);
-    }
+    return this.prisma.$transaction(async (tx) => {
+      const cliente = await tx.cliente.findUnique({ where: { id: dto.clienteId } });
+      if (!cliente) throw new NotFoundException(`Cliente con id ${dto.clienteId} no encontrado`);
 
-    const { items, subtotal, igv, total } = calcularTotales(dto.items);
-    const numero = await generarNumero(this.prisma);
+      const { items, subtotal, igv, total } = calcularTotales(dto.items);
 
-    return this.prisma.cotizacion.create({
-      data: {
-        numero,
-        clienteId: dto.clienteId,
-        descripcion: dto.descripcion,
-        items: items as unknown as Prisma.InputJsonValue,
-        subtotal,
-        igv,
-        total,
-        moneda: dto.moneda ?? 'PEN',
-        validaHasta: new Date(dto.validaHasta),
-        notas: dto.notas,
-      },
-      include: {
-        cliente: { select: { id: true, nombre: true, ruc: true } },
-      },
+      // Generar número dentro de la transacción NO basta: en READ COMMITTED (default de Postgres),
+      // dos transacciones concurrentes pueden leer el mismo count() antes de que ninguna haga commit
+      // (confirmado con un test E2E de 3 creaciones en paralelo). El advisory lock serializa la
+      // generación del número para este año aunque las transacciones se solapen.
+      const año = new Date().getFullYear();
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cotizacion-${año}`}))`;
+      const count = await tx.cotizacion.count({ where: { numero: { startsWith: `COT-${año}-` } } });
+      const numero = `COT-${año}-${String(count + 1).padStart(3, '0')}`;
+
+      return tx.cotizacion.create({
+        data: {
+          numero,
+          clienteId: dto.clienteId,
+          descripcion: dto.descripcion,
+          items: items as unknown as Prisma.InputJsonValue,
+          subtotal,
+          igv,
+          total,
+          moneda: dto.moneda ?? 'PEN',
+          validaHasta: new Date(dto.validaHasta),
+          notas: dto.notas,
+        },
+        include: {
+          cliente: { select: { id: true, nombre: true, ruc: true } },
+        },
+      });
     });
   }
 
@@ -118,15 +114,17 @@ export class CotizacionesService {
   async actualizar(id: string, dto: UpdateCotizacionDto) {
     const cotizacion = await this.buscarPorId(id);
 
-    // Solo se puede editar una cotización en estado BORRADOR
-    if (cotizacion.estado !== EstadoCotizacion.BORRADOR && !dto.estado) {
+    // El cambio de estado solo se hace vía enviar()/aprobar()/rechazar() (cada uno valida
+    // su propia transición de origen). Este PATCH genérico nunca escribe `estado` — si se
+    // permitiera, una cotización podría saltar de BORRADOR a APROBADA sin pasar por ENVIADA.
+    const { estado: _nuevoEstado, items: itemsDto, ...restoDto } = dto;
+    const actualizandoDatos = Object.keys(restoDto).length > 0 || Boolean(itemsDto?.length);
+    if (actualizandoDatos && cotizacion.estado !== EstadoCotizacion.BORRADOR) {
       throw new BadRequestException(
         'Solo se pueden editar cotizaciones en estado BORRADOR',
       );
     }
 
-    // Construir el objeto de actualización sin el campo items (se maneja por separado)
-    const { items: itemsDto, ...restoDto } = dto;
     const datosActualizacion: Prisma.CotizacionUpdateInput = { ...restoDto };
 
     // Si se actualizan los ítems, recalcular montos

@@ -1,5 +1,5 @@
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 import { TipoCliente } from '@prisma/client';
 
 export class QueryClienteDto {
@@ -11,8 +11,12 @@ export class QueryClienteDto {
   @IsEnum(TipoCliente)
   tipoCliente?: TipoCliente;
 
+  // @Type(() => Boolean) NO sirve para query strings: Boolean("false") es true (string no vacío),
+  // así que ?activo=false terminaba filtrando por activos en vez de inactivos. Se compara contra
+  // el string literal, igual que ya se hace a mano en users.controller.ts.
   @IsOptional()
-  @Type(() => Boolean)
+  @Transform(({ value }) => (value === undefined ? undefined : value === 'true' || value === true))
+  @IsBoolean()
   activo?: boolean;
 
   @IsOptional()
@@ -25,6 +29,6 @@ export class QueryClienteDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(1000)
   limite?: number = 20;
 }

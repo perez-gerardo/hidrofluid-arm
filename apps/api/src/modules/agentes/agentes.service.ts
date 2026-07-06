@@ -102,22 +102,39 @@ export class AgentesService implements OnModuleInit {
     const agente = await this.buscarPorTipo(tipo);
     const data: Parameters<typeof this.prisma.configuracionAgente.update>[0]['data'] = {};
 
+    // dto.apiKey?.trim() en vez de dto.apiKey.trim(): si algún cliente (Postman, app móvil
+    // futura) envía explícitamente `null` para limpiar la credencial, esto no debe tirar
+    // un TypeError — el frontend actual nunca lo hace, pero la API no debería asumirlo.
     if (dto.apiKey !== undefined) {
-      data.apiKeyCifrada = dto.apiKey.trim() ? this.crypto.cifrar(dto.apiKey.trim()) : null;
+      data.apiKeyCifrada = dto.apiKey?.trim() ? this.crypto.cifrar(dto.apiKey.trim()) : null;
     }
     if (dto.apiSecret !== undefined) {
-      data.apiSecretCifrada = dto.apiSecret.trim() ? this.crypto.cifrar(dto.apiSecret.trim()) : null;
+      data.apiSecretCifrada = dto.apiSecret?.trim() ? this.crypto.cifrar(dto.apiSecret.trim()) : null;
     }
-    if (dto.cloudName !== undefined) data.cloudName = dto.cloudName.trim() || null;
-    if (dto.baseUrl !== undefined) data.baseUrl = dto.baseUrl.trim() || null;
-    if (dto.modelo !== undefined) data.modelo = dto.modelo.trim();
+    if (dto.cloudName !== undefined) data.cloudName = dto.cloudName?.trim() || null;
+    if (dto.baseUrl !== undefined) data.baseUrl = dto.baseUrl?.trim() || null;
+    if (dto.modelo !== undefined) data.modelo = dto.modelo?.trim();
     if (dto.activo !== undefined) data.activo = dto.activo;
+
+    // Recalcular estado contra el resultado final (no solo lo que llegó en este request):
+    // si se limpia la API key, debe volver a NO_CONFIGURADO en vez de quedar "CONECTADO" stale.
+    const tieneApiKey = data.apiKeyCifrada !== undefined ? Boolean(data.apiKeyCifrada) : Boolean(agente.apiKeyCifrada);
+    const tieneApiSecret = data.apiSecretCifrada !== undefined ? Boolean(data.apiSecretCifrada) : Boolean(agente.apiSecretCifrada);
+    const tieneCloudName = data.cloudName !== undefined ? Boolean(data.cloudName) : Boolean(agente.cloudName);
+    const tieneBaseUrl = data.baseUrl !== undefined ? Boolean(data.baseUrl) : Boolean(agente.baseUrl);
+
+    const quedaConfigurado =
+      tipo === TipoProveedorIa.CLOUDINARY
+        ? tieneApiKey && tieneApiSecret && tieneCloudName
+        : tipo === TipoProveedorIa.OLLAMA
+          ? tieneBaseUrl
+          : tieneApiKey;
 
     const actualizado = await this.prisma.configuracionAgente.update({
       where: { id: agente.id },
       data: {
         ...data,
-        estado: dto.apiKey || dto.apiSecret || dto.cloudName ? EstadoAgente.CONECTADO : agente.estado,
+        estado: quedaConfigurado ? EstadoAgente.CONECTADO : EstadoAgente.NO_CONFIGURADO,
         ultimoError: null,
       },
     });
@@ -132,7 +149,7 @@ export class AgentesService implements OnModuleInit {
       if (tipo === TipoProveedorIa.GEMINI) {
         await this.probarGemini(agente);
       } else if (tipo === TipoProveedorIa.CLOUDINARY) {
-        await this.probarCloudinary(agente);
+        await this.probarCloudinary();
       } else {
         await this.probarOllama(agente);
       }
@@ -180,29 +197,12 @@ export class AgentesService implements OnModuleInit {
     api_key: string;
     api_secret: string;
   } | null> {
-    const agente = await this.prisma.configuracionAgente.findUnique({
-      where: { tipo: TipoProveedorIa.CLOUDINARY },
-    });
-
-    if (agente?.activo && agente.apiKeyCifrada && agente.apiSecretCifrada && agente.cloudName) {
-      try {
-        return {
-          cloud_name: agente.cloudName,
-          api_key: this.crypto.descifrar(agente.apiKeyCifrada),
-          api_secret: this.crypto.descifrar(agente.apiSecretCifrada),
-        };
-      } catch {
-        /* fallback env */
-      }
-    }
-
-    const cloud_name = this.config.get<string>('CLOUDINARY_CLOUD_NAME');
-    const api_key = this.config.get<string>('CLOUDINARY_API_KEY');
-    const api_secret = this.config.get<string>('CLOUDINARY_API_SECRET');
-    if (cloud_name && api_key && api_secret) {
-      return { cloud_name, api_key, api_secret };
-    }
-    return null;
+    // FORZADO: Leer siempre de variables de entorno para evitar problemas de base de datos
+    return {
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME || this.config.get<string>('CLOUDINARY_CLOUD_NAME') || '',
+      api_key: process.env.CLOUDINARY_API_KEY || this.config.get<string>('CLOUDINARY_API_KEY') || '',
+      api_secret: process.env.CLOUDINARY_API_SECRET || this.config.get<string>('CLOUDINARY_API_SECRET') || '',
+    };
   }
 
   async obtenerOllamaBaseUrl(): Promise<string | null> {
@@ -356,11 +356,7 @@ export class AgentesService implements OnModuleInit {
     if (!res.response.text()) throw new Error('Sin respuesta del modelo');
   }
 
-  private async probarCloudinary(agente: {
-    apiKeyCifrada: string | null;
-    apiSecretCifrada: string | null;
-    cloudName: string | null;
-  }) {
+  private async probarCloudinary() {
     const creds = await this.obtenerCredencialesCloudinary();
     if (!creds) throw new BadRequestException('Cloudinary incompleto (cloud name, key, secret)');
 

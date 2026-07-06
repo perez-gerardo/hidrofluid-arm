@@ -1,8 +1,8 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
-  Headers,
   Param,
   Patch,
   Post,
@@ -17,7 +17,6 @@ import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { CreateContenidoDto } from './dto/create-contenido.dto';
-import { PublishCallbackDto } from './dto/publish-callback.dto';
 import { UpdateContenidoDto } from './dto/update-contenido.dto';
 import { MarketingService } from './marketing.service';
 
@@ -32,9 +31,24 @@ export class MarketingController {
   subirArchivo(
     @UploadedFile() file: Express.Multer.File,
     @Body('titulo') titulo?: string,
-    @Body('plataforma') plataforma?: Plataforma,
+    @Body('plataforma') plataforma?: string | Plataforma[],
   ) {
-    return this.marketingService.subirArchivo(file, titulo, plataforma ?? 'AMBOS');
+    let platforms: Plataforma[] = ['FACEBOOK', 'INSTAGRAM', 'THREADS'];
+    if (plataforma) {
+      platforms = Array.isArray(plataforma)
+        ? plataforma
+        : plataforma.split(',').map((p) => p.trim()).filter(Boolean) as Plataforma[];
+
+      // @Body('plataforma') no pasa por el ValidationPipe del DTO — sin esto, un valor inválido
+      // (ej. ?plataforma=TIKTOK) llegaba intacto hasta el create() de Prisma, que lo rechazaba
+      // con un error de enum no controlado (500) en vez de un 400 claro.
+      const validas = new Set<string>(Object.values(Plataforma));
+      const invalida = platforms.find((p) => !validas.has(p));
+      if (invalida) {
+        throw new BadRequestException(`Plataforma inválida: ${invalida}`);
+      }
+    }
+    return this.marketingService.subirArchivo(file, titulo, platforms);
   }
 
   @Get()
@@ -91,20 +105,5 @@ export class MarketingController {
   @Roles(Rol.ADMIN, Rol.GERENTE)
   publicar(@Param('id') id: string) {
     return this.marketingService.publicar(id);
-  }
-
-  @Get(':id/n8n-payload')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Rol.ADMIN, Rol.GERENTE)
-  payloadN8n(@Param('id') id: string) {
-    return this.marketingService.payloadN8n(id);
-  }
-
-  @Post('publication-callback')
-  confirmarPublicado(
-    @Body() dto: PublishCallbackDto,
-    @Headers('x-automation-secret') secret?: string,
-  ) {
-    return this.marketingService.confirmarPublicado(dto, secret);
   }
 }

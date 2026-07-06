@@ -2,15 +2,14 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { EstadoContenido, EstadoOT, Plataforma, Prisma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CloudinaryService } from '@/modules/cloudinary/cloudinary.service';
+import { MetaPublicacionService } from '@/modules/meta/meta-publicacion.service';
 import { CreateContenidoDto } from './dto/create-contenido.dto';
 import { UpdateContenidoDto } from './dto/update-contenido.dto';
-import { PublishCallbackDto } from './dto/publish-callback.dto';
 
 const CONTENIDO_INCLUDE = {
   orden: {
@@ -26,6 +25,7 @@ const CONTENIDO_INCLUDE = {
       imagenes: { select: { id: true, url: true, tipo: true, nombre: true }, orderBy: { createdAt: 'asc' } },
     },
   },
+  publicaciones: true,
 } satisfies Prisma.ContenidoMarketingInclude;
 
 @Injectable()
@@ -33,6 +33,7 @@ export class MarketingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cloudinary: CloudinaryService,
+    private readonly metaPublicacion: MetaPublicacionService,
   ) {}
 
   async listar(estado?: EstadoContenido) {
@@ -75,45 +76,53 @@ export class MarketingService {
   }
 
   async prepararDesdeOrden(ordenId: string) {
-    const orden = await this.prisma.ordenTrabajo.findUnique({
-      where: { id: ordenId },
-      include: {
-        cliente: { select: { nombre: true } },
-        imagenes: { select: { url: true, tipo: true }, orderBy: { createdAt: 'asc' } },
-      },
-    });
+    // El listener de 'ot.completada' (más abajo) llama a este mismo método de forma asíncrona
+    // justo cuando se cierra la OT. Si un admin pide el borrador "a mano" en ese mismo instante,
+    // un simple "buscar si existe, si no crear" puede correr dos veces en paralelo y duplicar el
+    // contenido (confirmado con un test E2E). El advisory lock por ordenId serializa ambas rutas.
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contenido-orden-${ordenId}`}))`;
 
-    if (!orden) {
-      throw new NotFoundException(`Orden de trabajo con id ${ordenId} no encontrada`);
-    }
+      const orden = await tx.ordenTrabajo.findUnique({
+        where: { id: ordenId },
+        include: {
+          cliente: { select: { nombre: true } },
+          imagenes: { select: { url: true, tipo: true }, orderBy: { createdAt: 'asc' } },
+        },
+      });
 
-    if (orden.estado !== EstadoOT.COMPLETADA) {
-      throw new BadRequestException('Solo se prepara contenido comercial desde OTs COMPLETADAS');
-    }
+      if (!orden) {
+        throw new NotFoundException(`Orden de trabajo con id ${ordenId} no encontrada`);
+      }
 
-    if (!orden.trabajoRealizado?.trim()) {
-      throw new BadRequestException('La OT debe tener trabajo realizado antes de generar contenido');
-    }
+      if (orden.estado !== EstadoOT.COMPLETADA) {
+        throw new BadRequestException('Solo se prepara contenido comercial desde OTs COMPLETADAS');
+      }
 
-    const existente = await this.prisma.contenidoMarketing.findFirst({
-      where: { ordenId: orden.id, estado: { in: [EstadoContenido.BORRADOR, EstadoContenido.APROBADO, EstadoContenido.PUBLICADO] } },
-    });
+      if (!orden.trabajoRealizado?.trim()) {
+        throw new BadRequestException('La OT debe tener trabajo realizado antes de generar contenido');
+      }
 
-    if (existente) {
-      return this.buscarPorId(existente.id);
-    }
+      const existente = await tx.contenidoMarketing.findFirst({
+        where: { ordenId: orden.id, estado: { in: [EstadoContenido.BORRADOR, EstadoContenido.APROBADO, EstadoContenido.PUBLICADO] } },
+      });
 
-    return this.prisma.contenidoMarketing.create({
-      data: {
-        ordenId: orden.id,
-        titulo: `Servicio tecnico finalizado - ${orden.numero}`,
-        texto: this.crearCaptionOperativo(orden),
-        hashtags: ['#Hidrofluid', '#ServicioTecnico', '#MantenimientoIndustrial', '#Peru'],
-        imagenUrl: orden.imagenes[0]?.url,
-        plataforma: 'AMBOS',
-        estado: EstadoContenido.BORRADOR,
-      },
-      include: CONTENIDO_INCLUDE,
+      if (existente) {
+        return tx.contenidoMarketing.findUniqueOrThrow({ where: { id: existente.id }, include: CONTENIDO_INCLUDE });
+      }
+
+      return tx.contenidoMarketing.create({
+        data: {
+          ordenId: orden.id,
+          titulo: `Servicio tecnico finalizado - ${orden.numero}`,
+          texto: this.crearCaptionOperativo(orden),
+          hashtags: ['#Hidrofluid', '#ServicioTecnico', '#MantenimientoIndustrial', '#Peru'],
+          imagenUrl: orden.imagenes[0]?.url,
+          plataforma: ['FACEBOOK', 'INSTAGRAM', 'THREADS'],
+          estado: EstadoContenido.BORRADOR,
+        },
+        include: CONTENIDO_INCLUDE,
+      });
     });
   }
 
@@ -140,28 +149,67 @@ export class MarketingService {
     });
   }
 
+  /** Botón manual "Publicar en redes" — sirve para reintentar cuando el intento automático
+   * de aprobar() falló (sin credenciales, sin imagen, error de Meta, etc). */
   async publicar(id: string) {
     const contenido = await this.buscarPorId(id);
     if (contenido.estado !== EstadoContenido.APROBADO) {
       throw new BadRequestException('Solo contenido APROBADO puede publicarse');
     }
 
-    // Publicación directa (demo) — cuando Meta Graph API esté configurada, n8n usará payloadN8n
-    return this.prisma.contenidoMarketing.update({
-      where: { id },
-      data: {
-        estado: EstadoContenido.PUBLICADO,
-        publicadoAt: new Date(),
-        postUrl: contenido.imagenUrl ?? undefined,
-      },
-      include: CONTENIDO_INCLUDE,
-    });
+    const resultado = await this.intentarPublicarEnMeta(contenido);
+    if (!resultado.exito) {
+      throw new BadRequestException(resultado.mensaje);
+    }
+
+    return this.buscarPorId(id);
+  }
+
+  /** Centraliza la llamada real a Meta — la usan aprobar() (automático) y publicar() (manual,
+   * para reintentar). Nunca lanza: devuelve { exito, mensaje } para que el caller decida si
+   * eso es un error duro (publicar()) o algo recuperable que deja el contenido en APROBADO
+   * (aprobar()). El caption SIEMPRE incluye el texto/descripción real + los hashtags reales
+   * del contenido — nunca un texto genérico. */
+  private async intentarPublicarEnMeta(contenido: {
+    id: string;
+    imagenUrl: string | null;
+    texto: string;
+    hashtags: string[];
+    plataforma: Plataforma[];
+  }): Promise<{ exito: boolean; mensaje?: string }> {
+    if (!contenido.imagenUrl) {
+      return { exito: false, mensaje: 'El contenido necesita una imagen pública para publicarse en Meta' };
+    }
+
+    try {
+      const publicaciones = await this.metaPublicacion.publicarContenido({
+        id: contenido.id,
+        imagenUrl: contenido.imagenUrl,
+        caption: this.armarCaptionConHashtags(contenido.texto, contenido.hashtags),
+        plataforma: contenido.plataforma,
+      });
+
+      const huboExito = publicaciones.some((p) => p.estado === 'CONECTADO');
+      if (!huboExito) {
+        const errores = publicaciones.map((p) => `${p.plataforma}: ${p.ultimoError ?? 'error desconocido'}`).join(' / ');
+        return { exito: false, mensaje: `No se pudo publicar en ninguna plataforma. ${errores}` };
+      }
+
+      await this.prisma.contenidoMarketing.update({
+        where: { id: contenido.id },
+        data: { estado: EstadoContenido.PUBLICADO, publicadoAt: new Date() },
+      });
+      return { exito: true };
+    } catch (err) {
+      const mensaje = err instanceof Error ? err.message : 'Error desconocido al publicar en Meta';
+      return { exito: false, mensaje };
+    }
   }
 
   async subirArchivo(
     file: Express.Multer.File,
     titulo?: string,
-    plataforma: Plataforma = 'AMBOS',
+    plataforma: Plataforma[] = ['FACEBOOK', 'INSTAGRAM', 'THREADS'],
   ) {
     if (!file) {
       throw new BadRequestException('Archivo requerido');
@@ -193,6 +241,11 @@ export class MarketingService {
     });
   }
 
+  /** Aprobar y publicar son un solo paso: en cuanto se aprueba, se intenta publicar de
+   * inmediato en Meta. Si el intento falla (sin credenciales, sin imagen, error de la API),
+   * el contenido se queda en APROBADO — nunca se pierde el trabajo de aprobación — y el botón
+   * "Publicar en redes" del frontend (ya condicionado a estado === APROBADO) sirve como
+   * reintento manual sin tener que volver a aprobar nada. */
   async aprobar(id: string) {
     const contenido = await this.buscarPorId(id);
     if (contenido.estado !== EstadoContenido.BORRADOR) {
@@ -201,11 +254,14 @@ export class MarketingService {
 
     this.validarContenidoBase(contenido.texto, contenido.hashtags);
 
-    return this.prisma.contenidoMarketing.update({
+    await this.prisma.contenidoMarketing.update({
       where: { id },
       data: { estado: EstadoContenido.APROBADO },
-      include: CONTENIDO_INCLUDE,
     });
+
+    await this.intentarPublicarEnMeta(contenido);
+
+    return this.buscarPorId(id);
   }
 
   async rechazar(id: string) {
@@ -217,59 +273,6 @@ export class MarketingService {
     return this.prisma.contenidoMarketing.update({
       where: { id },
       data: { estado: EstadoContenido.RECHAZADO },
-      include: CONTENIDO_INCLUDE,
-    });
-  }
-
-  async payloadN8n(id: string) {
-    const contenido = await this.buscarPorId(id);
-    if (contenido.estado !== EstadoContenido.APROBADO) {
-      throw new BadRequestException('Solo contenido APROBADO puede enviarse a automatizacion');
-    }
-
-    return {
-      contenidoId: contenido.id,
-      titulo: contenido.titulo,
-      caption: contenido.texto,
-      hashtags: contenido.hashtags,
-      imagenUrl: contenido.imagenUrl,
-      plataforma: contenido.plataforma,
-      orden: contenido.orden ? {
-        id: contenido.orden.id,
-        numero: contenido.orden.numero,
-        cliente: contenido.orden.cliente.nombre,
-        problemaReportado: contenido.orden.problemaReportado,
-        diagnostico: contenido.orden.diagnostico,
-        trabajoRealizado: contenido.orden.trabajoRealizado,
-        imagenes: contenido.orden.imagenes,
-      } : null,
-      callback: {
-        metodo: 'POST',
-        url: '/api/v1/marketing/publication-callback',
-        requiereHeader: 'X-Automation-Secret',
-      },
-    };
-  }
-
-  async confirmarPublicado(dto: PublishCallbackDto, secret?: string) {
-    const expectedSecret = process.env.AUTOMATION_WEBHOOK_SECRET;
-    if (expectedSecret && secret !== expectedSecret) {
-      throw new UnauthorizedException('Webhook de automatizacion no autorizado');
-    }
-
-    const contenido = await this.buscarPorId(dto.contenidoId);
-    if (contenido.estado !== EstadoContenido.APROBADO) {
-      throw new BadRequestException('Solo contenido APROBADO puede marcarse como PUBLICADO');
-    }
-
-    return this.prisma.contenidoMarketing.update({
-      where: { id: dto.contenidoId },
-      data: {
-        estado: EstadoContenido.PUBLICADO,
-        publicadoAt: new Date(),
-        postId: dto.postId,
-        postUrl: dto.postUrl,
-      },
       include: CONTENIDO_INCLUDE,
     });
   }
@@ -327,5 +330,10 @@ export class MarketingService {
     ].filter(Boolean);
 
     return partes.join('\n\n');
+  }
+
+  /** Meta Graph API no separa texto de hashtags — hay que concatenarlos en un solo caption */
+  private armarCaptionConHashtags(texto: string, hashtags: string[]) {
+    return `${texto}\n\n${hashtags.join(' ')}`;
   }
 }

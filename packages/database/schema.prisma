@@ -53,7 +53,7 @@ enum TipoImagen {
 enum Plataforma {
   FACEBOOK
   INSTAGRAM
-  AMBOS
+  THREADS
 }
 
 enum EstadoContenido {
@@ -120,6 +120,7 @@ model Cliente {
   equipos      Equipo[]
   ordenes      OrdenTrabajo[]
 
+  @@index([activo])
   @@map("clientes")
 }
 
@@ -168,6 +169,9 @@ model Cotizacion {
   /// Una cotización aprobada genera exactamente una OT
   orden   OrdenTrabajo?
 
+  @@index([clienteId])
+  @@index([estado])
+  @@index([createdAt])
   @@map("cotizaciones")
 }
 
@@ -211,6 +215,10 @@ model OrdenTrabajo {
   imagenes   Imagen[]
   contenidos ContenidoMarketing[]
 
+  @@index([clienteId])
+  @@index([tecnicoId])
+  @@index([estado])
+  @@index([createdAt])
   @@map("ordenes_trabajo")
 }
 
@@ -240,7 +248,7 @@ model ContenidoMarketing {
   texto       String
   hashtags    String[]
   imagenUrl   String?
-  plataforma  Plataforma
+  plataforma  Plataforma[]
   estado      EstadoContenido @default(BORRADOR)
   /// Fecha en que se publicó en redes
   publicadoAt DateTime?
@@ -251,9 +259,37 @@ model ContenidoMarketing {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  orden OrdenTrabajo? @relation(fields: [ordenId], references: [id])
+  orden         OrdenTrabajo?          @relation(fields: [ordenId], references: [id])
+  publicaciones PublicacionRedSocial[]
 
+  @@index([estado])
+  @@index([ordenId])
   @@map("contenido_marketing")
+}
+
+/// Resultado real de publicar un ContenidoMarketing en una red social — una fila por
+/// plataforma porque Meta Graph API devuelve un postId/postUrl distinto por cada una,
+/// y permite publicación parcial (ej. Facebook exitoso, Instagram con error).
+model PublicacionRedSocial {
+  id          String       @id @default(cuid())
+  contenidoId String
+  plataforma  Plataforma
+  /// Reusa EstadoAgente: NO_CONFIGURADO=pendiente, CONECTADO=publicado, ERROR=fallo
+  estado      EstadoAgente @default(NO_CONFIGURADO)
+  /// post id devuelto por Graph API (FB: id de /photos; IG: id del media object)
+  postId      String?
+  /// permalink público del post
+  postUrl     String?
+  ultimoError String?
+  intentos    Int          @default(0)
+  publicadoAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  contenido ContenidoMarketing @relation(fields: [contenidoId], references: [id], onDelete: Cascade)
+
+  @@unique([contenidoId, plataforma])
+  @@map("publicaciones_red_social")
 }
 
 /// Configuración de proveedores IA (Gemini, Cloudinary, Ollama)
@@ -278,4 +314,31 @@ model ConfiguracionAgente {
   updatedAt        DateTime        @updatedAt
 
   @@map("configuracion_agentes")
+}
+
+/// Credenciales de la integración Meta Graph API (Facebook + Instagram) — singleton,
+/// se espera una sola fila (id fijo "default"). Separado de ConfiguracionAgente porque
+/// Meta es un canal de distribución con 5 campos interdependientes, no un proveedor de
+/// IA intercambiable. App Secret y Page Access Token se cifran con SecretCryptoService
+/// (mismo AES-256-GCM que ya usa ConfiguracionAgente).
+model ConfiguracionMeta {
+  id                     String       @id @default("default")
+  appId                  String?
+  appSecretCifrado       String?
+  pageAccessTokenCifrado String?
+  pageId                 String?
+  igBusinessAccountId    String?
+  /// Nombre de la página, cacheado tras la última prueba de conexión exitosa
+  pageNombreCache        String?
+  igUsernameCache        String?
+  estado                 EstadoAgente @default(NO_CONFIGURADO)
+  ultimoError            String?
+  ultimaPruebaAt         DateTime?
+  /// El Page Access Token de larga duración expira ~60 días; si no se renueva, las
+  /// publicaciones empiezan a fallar con el código de error 190 de Meta.
+  tokenExpiraAt          DateTime?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  @@map("configuracion_meta")
 }

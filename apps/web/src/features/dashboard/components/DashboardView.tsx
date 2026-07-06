@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowRight, Briefcase, ClipboardList, Clock, Loader2, PiggyBank, Plus, Timer, TrendingUp, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import api from '@/lib/api';
+import { cachedGet } from '@/lib/api';
 import type { IngresosDashboardItem, ServiciosDashboardItem } from './DashboardCharts';
 
 const IngresosChart = dynamic(
@@ -30,6 +30,10 @@ interface DashboardKpisResponse {
   serviciosPorDia: { etiqueta: string; servicios: number }[];
 }
 
+interface DashboardViewProps {
+  initialKpis?: DashboardKpisResponse | null;
+}
+
 function moneda(valor: number) {
   return new Intl.NumberFormat('es-PE', {
     style: 'currency',
@@ -45,20 +49,22 @@ const actividad = [
   'Cerrar OT y registrar resultado del servicio',
 ];
 
-export default function DashboardView() {
+export default function DashboardView({ initialKpis = null }: DashboardViewProps) {
   const router = useRouter();
   const [rango, setRango] = useState<'7d' | '30d'>('7d');
   const [mostrarActividad, setMostrarActividad] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialKpis);
   const [mensaje, setMensaje] = useState('');
-  const [kpis, setKpis] = useState<DashboardKpisResponse | null>(null);
+  const [kpis, setKpis] = useState<DashboardKpisResponse | null>(initialKpis);
 
   const cargarDashboard = useCallback(async () => {
     setLoading(true);
     setMensaje('');
     try {
       const dias = rango === '7d' ? '7' : '30';
-      const res = await api.get<DashboardKpisResponse>(`/api/v1/dashboard/kpis?dias=${dias}`);
+      const res = await cachedGet<DashboardKpisResponse>(`/api/v1/dashboard/kpis?dias=${dias}`, {
+        ttlMs: 90_000,
+      });
       setKpis(res.data);
     } catch {
       setMensaje('No se pudieron cargar los indicadores del dashboard. Verifica que la API esté corriendo en el puerto 3001.');
@@ -68,8 +74,11 @@ export default function DashboardView() {
   }, [rango]);
 
   useEffect(() => {
+    if (rango === '7d' && initialKpis && kpis === initialKpis) {
+      return;
+    }
     void cargarDashboard();
-  }, [cargarDashboard]);
+  }, [cargarDashboard, initialKpis, kpis, rango]);
 
   const datos = useMemo(() => {
     const k = kpis ?? {
@@ -160,8 +169,8 @@ export default function DashboardView() {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="glass-card p-6 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="glass-card p-6 lg:col-span-2 min-w-0">
+          <div className="mb-4 flex items-center justify-between h-[28px]">
             <h3 className="text-lg font-semibold text-text-primary">Rendimiento de Ingresos</h3>
             <select
               value={rango}
@@ -177,8 +186,10 @@ export default function DashboardView() {
           </div>
         </div>
 
-        <div className="glass-card p-6">
-          <h3 className="mb-8 text-lg font-semibold text-text-primary">Servicios por Dia</h3>
+        <div className="glass-card p-6 min-w-0">
+          <div className="mb-4 flex items-center justify-between h-[28px]">
+            <h3 className="text-lg font-semibold text-text-primary">Servicios por Dia</h3>
+          </div>
           <div className="h-[300px] min-h-[300px] w-full">
             <ServiciosChart data={datos.serviciosChart} />
           </div>

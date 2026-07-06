@@ -4,14 +4,13 @@ import { FormEvent, KeyboardEvent, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, Loader2, Search, UserRound, X } from 'lucide-react';
 import { useSession } from 'next-auth/react';
-import ThemeToggle from '@/components/layout/ThemeToggle';
 import api from '@/lib/api';
 
 const rutasBusqueda = [
   { keys: ['cliente', 'clientes', 'crm', 'ruc'], href: '/clientes', label: 'Clientes' },
   { keys: ['orden', 'ot', 'trabajo', 'servicio'], href: '/ordenes', label: 'Ordenes de trabajo' },
   { keys: ['tecnico', 'personal', 'staff'], href: '/staff', label: 'Personal tecnico' },
-  { keys: ['ia', 'post', 'gemini', 'marketing', 'publicacion'], href: '/ia', label: 'Generador IA' },
+  { keys: ['ia', 'post', 'gemini', 'marketing', 'publicacion', 'contenido'], href: '/contenido', label: 'Banco de Contenido' },
   { keys: ['reporte', 'ingreso', 'estadistica'], href: '/reportes', label: 'Reportes' },
 ];
 
@@ -171,8 +170,6 @@ export default function Header() {
       </div>
 
       <div className="flex items-center gap-6">
-        <ThemeToggle compact />
-
         <div className="relative">
           <button
             onClick={() => setShowNotifications((actual) => !actual)}

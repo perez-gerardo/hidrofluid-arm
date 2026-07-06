@@ -52,30 +52,36 @@ export class OrdenesController {
     return this.ordenesService.misOrdenes(usuario.id);
   }
 
-  // GET /api/v1/ordenes/:id — todos los autenticados pueden ver el detalle
+  // GET /api/v1/ordenes/:id — ADMIN/GERENTE ven cualquier OT; TECNICO solo las suyas
   @Get(':id')
-  buscarPorId(@Param('id') id: string) {
-    return this.ordenesService.buscarPorId(id);
+  buscarPorId(
+    @Param('id') id: string,
+    @CurrentUser() usuario: UsuarioAutenticado,
+  ) {
+    return this.ordenesService.buscarPorId(id, usuario);
   }
 
-  // PATCH /api/v1/ordenes/:id — actualizar estado, diagnóstico, trabajo realizado
+  // PATCH /api/v1/ordenes/:id — ADMIN/GERENTE editan cualquier OT; TECNICO solo las suyas (sin CANCELAR)
   @Patch(':id')
   actualizar(
     @Param('id') id: string,
     @Body() dto: UpdateOrdenDto,
+    @CurrentUser() usuario: UsuarioAutenticado,
   ) {
-    return this.ordenesService.actualizar(id, dto);
+    return this.ordenesService.actualizar(id, dto, usuario);
   }
 
   // POST /api/v1/ordenes/:id/imagenes — subir foto a Cloudinary y registrar en DB
+  // ADMIN/GERENTE suben a cualquier OT; TECNICO solo a las suyas (mismo guard que buscarPorId)
   @Post(':id/imagenes')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   subirImagen(
     @Param('id') id: string,
     @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() usuario: UsuarioAutenticado,
     @Query('tipo') tipo?: TipoImagen,
   ) {
-    return this.ordenesService.subirImagen(id, file, tipo ?? TipoImagen.EVIDENCIA_GENERAL);
+    return this.ordenesService.subirImagen(id, file, tipo ?? TipoImagen.EVIDENCIA_GENERAL, usuario);
   }
 
   // DELETE /api/v1/ordenes/:id/imagenes/:imagenId — eliminar imagen de OT y Cloudinary

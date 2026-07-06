@@ -5,6 +5,9 @@ const API_URL = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http:
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: process.env.NEXTAUTH_SECRET,
+  // Self-hosted en Railway (no Vercel): Auth.js v5 exige trustHost explícito en
+  // producción o lanza "UntrustedHost" y rompe sesión/login (no se ve en `next dev`).
+  trustHost: true,
   providers: [
     Credentials({
       credentials: {

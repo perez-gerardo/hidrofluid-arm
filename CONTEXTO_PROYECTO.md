@@ -10,7 +10,7 @@
 | Rol | Persona | GitHub |
 |-----|---------|--------|
 | Desarrollador Principal / Arquitecto | Gerardo Perez | `perez-gerardo` |
-| Desarrollador Frontend | Santiago Salas | — |
+| Desarrollador Frontend | `Santiago Salas` | — |
 | Asesor Académico | Jaime Gómez | TECSUP |
 | Institución | TECSUP Lima | 5to Ciclo — Desarrollo de Software |
 
@@ -65,7 +65,7 @@ Construir un **Sistema Inteligente de Gestión Comercial y Operativa** que:
 1. Centralice OTs, clientes y cotizaciones — eliminando Excel definitivamente
 2. Genere contenido de marketing automáticamente con IA (Google Gemini) a partir de fotos reales de trabajos
 3. Publique ese contenido directamente en Facebook e Instagram via Meta Graph API
-4. Automatice flujos post-servicio (emails, notificaciones) usando BullMQ y n8n
+4. Automatice flujos post-servicio (notificaciones) usando eventos internos + webhooks a n8n
 5. Muestre métricas de campañas Meta Ads en el dashboard
 
 ---
@@ -80,7 +80,6 @@ Construir un **Sistema Inteligente de Gestión Comercial y Operativa** que:
 | **TypeScript** | 5.x | Tipado estático en todo el proyecto |
 | **Tailwind CSS** | 4.x | Estilos utilitarios |
 | **shadcn/ui** | latest | Componentes UI accesibles y profesionales |
-| **Zustand** | 5.x | Estado global del cliente (sin Redux) |
 | **React Hook Form + Zod** | latest | Formularios con validación end-to-end |
 | **next-auth** | 5.x | Sesión/auth en Next.js (JWT strategy) |
 | **Recharts** | 3.x | Gráficos del dashboard |
@@ -99,10 +98,10 @@ Construir un **Sistema Inteligente de Gestión Comercial y Operativa** que:
 | **TypeScript** | 5.x | Tipado estático |
 | **Passport.js + JWT** | latest | Autenticación y Guards declarativos |
 | **class-validator + class-transformer** | latest | Validación de DTOs |
-| **@nestjs/throttler** | latest | Rate limiting por IP y por usuario |
-| **BullMQ** | latest | Cola de jobs asíncronos |
-| **@nestjs/event-emitter** | latest | Eventos internos síncronos entre módulos |
-| **SSE (Server-Sent Events)** | nativo | Push del servidor al cliente para dashboard en tiempo real |
+| **@nestjs/throttler** | latest | Rate limiting global (`APP_GUARD`) + límite específico en login |
+| **@nestjs/event-emitter** | latest | Eventos internos síncronos entre módulos (`ot.completada`, `cliente.creado`, `contenido.aprobado`) |
+| **ioredis** | latest | Cache persistente (KPIs de dashboard) — ver nota más abajo |
+| **helmet** | latest | Cabeceras HTTP de seguridad |
 
 > **¿Por qué Monolito Modular y NO Microservicios?**
 > Para 2 desarrolladores de tesis, los microservicios requieren orquestar deployments independientes, mensajería (Kafka/RabbitMQ), service discovery y DevOps dedicado. Con NestJS modular se obtienen los mismos principios (SOLID, separación de responsabilidades, DI) con un solo deploy. Cada módulo ya está desacoplado para extraerse como microservicio si HIDROFLUID escala en el futuro.
@@ -115,7 +114,7 @@ Construir un **Sistema Inteligente de Gestión Comercial y Operativa** que:
 |-----------|-----|
 | **PostgreSQL 16** | Base de datos relacional principal |
 | **Prisma ORM** | Migraciones, type-safety, queries |
-| **Redis 7** | Cache de sesiones + BullMQ queues + rate limiting |
+| **Redis 7** | Cache persistente de KPIs (`RedisCacheService`, TTL corto) — degrada a cache-miss si no está disponible |
 
 ---
 
@@ -132,28 +131,24 @@ POST /ia/generate-post   → Llama Gemini y devuelve el caption (puede ser lento
 POST /social/publish     → Llama Meta Graph API y devuelve postId
 ```
 
-#### Comunicación ASÍNCRONA (BullMQ Queues)
-Usada para procesos que pueden ejecutarse en background sin bloquear al usuario:
+#### Comunicación ASÍNCRONA (eventos internos + webhooks n8n)
+**Implementado realmente** (se descartó BullMQ — nunca llegó a tener un worker; las únicas tareas
+que se necesitaban encolar eran disparos de webhook, ya cubiertos por `@nestjs/event-emitter` +
+`fetch` fire-and-forget, sin justificar la infraestructura de colas):
 ```
 OT marcada como COMPLETADA
-  → Job encolado: "email-notificacion" → Worker → Resend API → Email al cliente
-  → Job encolado: "ia-content-sugerencia" → Worker → Gemini → Guarda borrador
-  → Webhook enviado a n8n → Flujo de seguimiento comercial
+  → eventEmitter.emit('ot.completada', {...})
+  → MarketingService crea borrador de ContenidoMarketing automáticamente
+  → AutomationsService envía webhook a N8N_WEBHOOK_OT_COMPLETADA (si está configurado)
 ```
 
-#### Comunicación en TIEMPO REAL (SSE — Server-Sent Events)
-Usada para el dashboard que se actualiza sin que el usuario recargue:
-```
-Cliente abre /dashboard
-  → EventSource conecta a GET /dashboard/stream
-  → NestJS emite cada 10s: { otsPendientes, ingresosHoy, leadsNuevos }
-  → React actualiza los KPI cards automáticamente
-```
-
-> **¿Por qué SSE y no WebSockets?**
-> El dashboard solo necesita recibir datos DEL servidor (unidireccional). SSE es más simple,
-> no requiere librerías adicionales, funciona perfectamente sobre HTTP/1.1 y es suficiente para este caso.
-> WebSockets se justificaría si necesitáramos comunicación bidireccional en tiempo real (ej: chat).
+#### Dashboard en tiempo real
+**No implementado con SSE** — se descartó a favor de algo más simple y suficiente para el caso de
+uso real: el backend expone `GET /dashboard/kpis?dias=N`, cacheado en Redis (TTL ~20s) para que
+navegar entre páginas no vuelva a golpear la base de datos. El frontend pide ese endpoint al
+montar la vista; no hay push del servidor. Para un dashboard interno de unos pocos usuarios
+concurrentes, el polling/cache resuelve el mismo problema sin la complejidad de mantener
+conexiones SSE abiertas.
 
 ---
 
@@ -190,12 +185,17 @@ Cliente abre /dashboard
 
 #### n8n (Self-hosted)
 - **Uso:** Automatizaciones de negocio visuales que el cliente puede modificar sin tocar código
-- **Flujos implementados:**
-  1. **Post-servicio:** OT completada → espera 24h → email de seguimiento al cliente → si no responde, otro en 72h
-  2. **Bienvenida:** Cliente nuevo creado en CRM → email de bienvenida + WhatsApp
-  3. **Alerta stock:** (Fase 3) producto por debajo de stock mínimo → notificación al admin
-- **Integración:** NestJS envía webhook a n8n cuando ocurre un evento de negocio. n8n orquesta el resto.
-- **Deploy:** Self-hosted en Railway (gratis en tier básico)
+- **Estado real:** El lado del backend está implementado (`AutomationsService`, módulo
+  `automations/`) — escucha 3 eventos internos y dispara un webhook firmado
+  (header `X-Automation-Secret`) a una URL leída de variable de entorno por cada uno:
+  - `cliente.creado` → `N8N_WEBHOOK_CLIENTE_CREADO`
+  - `ot.completada` → `N8N_WEBHOOK_OT_COMPLETADA` (incluye datos del cliente y del trabajo realizado)
+  - `contenido.aprobado` → `N8N_WEBHOOK_CONTENIDO_APROBADO` (payload rico para publicar en redes)
+  Si la variable de entorno correspondiente no está configurada, el evento solo se loguea como
+  warning — no rompe el flujo principal.
+- **Lo que falta:** n8n en sí no está desplegado en Railway todavía, así que ningún workflow
+  visual (seguimiento 24h/72h, bienvenida, alertas de stock) existe aún — el backend ya tiene
+  el punto de entrada listo para cuando se configure.
 
 ---
 
@@ -216,63 +216,62 @@ Cliente abre /dashboard
 ## 📁 Estructura del Repositorio (Monorepo con Turborepo)
 
 ```
-hidrofluid-service-ai/          ← Repo principal (GitHub: perez-gerardo)
+hidrofluid-service-ai/          ← Repo principal
 │
 ├── apps/
-│   ├── web/                    ← Next.js 15 (Frontend DEFINITIVO)
+│   ├── web/                    ← Next.js 15 (Frontend)
 │   │   └── src/
 │   │       ├── app/
 │   │       │   ├── (auth)/
 │   │       │   │   └── login/page.tsx
 │   │       │   └── (dashboard)/
-│   │       │       ├── layout.tsx          ← Sidebar + Navbar
-│   │       │       ├── page.tsx            ← Dashboard KPIs + SSE
-│   │       │       ├── clientes/           ← CRM
-│   │       │       ├── ordenes/            ← Órdenes de Trabajo
-│   │       │       ├── contenido/
-│   │       │       │   └── generar/        ← Generador IA
-│   │       │       └── reportes/
-│   │       ├── components/
-│   │       │   ├── ui/                     ← shadcn/ui
-│   │       │   ├── layout/
-│   │       │   ├── dashboard/
-│   │       │   ├── clientes/
-│   │       │   └── ordenes/
-│   │       ├── lib/
-│   │       │   ├── api.ts                  ← axios instance con JWT interceptor
-│   │       │   └── auth.ts                 ← next-auth config
-│   │       └── store/                      ← Zustand stores
+│   │       │       ├── layout.tsx          ← Sidebar + Header
+│   │       │       ├── dashboard/          ← KPIs (ADMIN/GERENTE)
+│   │       │       ├── clientes/           ← CRM (ADMIN/GERENTE)
+│   │       │       ├── cotizaciones/       ← (ADMIN/GERENTE)
+│   │       │       ├── ordenes/            ← Órdenes de Trabajo (todos los roles)
+│   │       │       ├── staff/              ← Personal/RRHH (ADMIN/GERENTE)
+│   │       │       ├── ia/                 ← Generador IA (ADMIN/GERENTE)
+│   │       │       ├── agentes/            ← Config proveedores IA/Cloudinary (ADMIN/GERENTE)
+│   │       │       ├── contenido/          ← Banco de Contenido (ADMIN/GERENTE)
+│   │       │       ├── automatizaciones/   ← Vista informativa de webhooks n8n
+│   │       │       └── reportes/           ← (ADMIN/GERENTE)
+│   │       ├── components/{layout,ui,settings,providers}/
+│   │       ├── features/<modulo>/components/   ← un *View.tsx por módulo (no hooks/ ni services/ separados)
+│   │       ├── middleware.ts                    ← auth + control de acceso por rol y ruta
+│   │       └── lib/
+│   │           ├── api.ts                  ← axios con interceptor JWT + cache en memoria (cachedGet)
+│   │           ├── server-api.ts           ← fetch desde Server Components (serverFetch)
+│   │           └── auth.ts                 ← next-auth config
 │   │
 │   └── api/                    ← NestJS (Backend)
 │       └── src/
 │           ├── modules/
-│           │   ├── auth/       ← JWT, Guards, Passport strategies
-│           │   ├── users/      ← Usuarios del sistema y roles
-│           │   ├── clientes/   ← CRM completo
-│           │   ├── ordenes/    ← Work Orders (OT)
-│           │   ├── contenido/  ← Banco de contenido + upload Cloudinary
-│           │   ├── ia/         ← Integración Gemini API
-│           │   ├── social/     ← Meta Graph API (publicar + métricas)
-│           │   └── dashboard/  ← KPIs + SSE stream
-│           ├── workers/
-│           │   ├── email.worker.ts        ← BullMQ → Resend
-│           │   └── ia-content.worker.ts   ← BullMQ → Gemini async
+│           │   ├── auth/         ← JWT, Guards, Passport strategies
+│           │   ├── users/        ← Usuarios del sistema y roles
+│           │   ├── clientes/     ← CRM completo
+│           │   ├── cotizaciones/ ← CRUD + transiciones + export DOCX
+│           │   ├── ordenes/      ← Work Orders (OT) + upload Cloudinary
+│           │   ├── cloudinary/   ← Subida/borrado de imágenes y media
+│           │   ├── ia/           ← Integración Gemini + Hugging Face (cascada de imágenes)
+│           │   ├── agentes/      ← Credenciales cifradas de proveedores IA/Cloudinary
+│           │   ├── marketing/    ← Banco de Contenido + payload/callback n8n
+│           │   ├── automations/  ← Listeners de eventos → webhooks n8n
+│           │   ├── cache/        ← RedisCacheService (cache persistente, no en memoria)
+│           │   └── dashboard/    ← KPIs (cacheados en Redis)
 │           ├── common/
 │           │   ├── decorators/            ← @Roles(), @CurrentUser()
 │           │   ├── guards/                ← JwtAuthGuard, RolesGuard
-│           │   ├── interceptors/          ← Response transformer, Logger
-│           │   └── filters/               ← Global exception filter
+│           │   ├── interceptors/          ← Response transformer
+│           │   ├── filters/               ← Global exception filter
+│           │   └── crypto/                ← SecretCryptoService (AES-256-GCM)
 │           └── main.ts
 │
 ├── packages/
-│   ├── database/               ← Prisma schema compartido
-│   │   ├── schema.prisma       ← Fuente de verdad del modelo de datos
-│   │   └── migrations/
-│   └── types/                  ← DTOs e interfaces TypeScript compartidos
-│
-├── prototype/                  ← Prototipo de Santiago (React+Vite) — REFERENCIA VISUAL
-│   ├── frontend/               ← React 19 + Vite + Tailwind (UI de referencia)
-│   └── backend/                ← NestJS básico (referencia de módulos)
+│   └── database/               ← Prisma schema compartido
+│       ├── schema.prisma       ← Fuente de verdad del modelo de datos
+│       ├── migrations/
+│       └── prisma/seed.ts      ← seed idempotente (3 cuentas + datos de ejemplo)
 │
 ├── docker-compose.yml          ← PostgreSQL + Redis + n8n (desarrollo local)
 ├── turbo.json
@@ -284,63 +283,80 @@ hidrofluid-service-ai/          ← Repo principal (GitHub: perez-gerardo)
 
 ---
 
-## 📂 Estado Actual del Prototipo (Santiago)
+## 📂 Prototipo inicial (histórico)
 
-El compañero Santiago avanzó un prototipo usando:
-- **Frontend:** React 19 + Vite + Tailwind CSS 4 + React Router 7 + Recharts + Lucide + Motion
-- **Backend:** NestJS 11 básico con módulos: `auth`, `clients`, `work-orders`, `ia`, `marketing`, `staff`, `reports`, `automations`, `audit`
-
-**Decisión tomada:** Este prototipo NO se convierte en el producto final. Se integra como `prototype/` en el repo para:
-1. Extraer la lógica visual y los componentes como **referencia de diseño**
-2. Reutilizar la estructura de módulos del backend NestJS como base
-3. Migrar gradualmente a Next.js 15 (el stack definitivo acordado)
-
-**¿Por qué no usar React+Vite como está?**
-- No tiene SSR (necesario para dashboard con datos frescos)
-- Auth compleja de implementar sin next-auth
-- Dos repos separados complican el monorepo y el deploy conjunto
+Antes de converger en el stack definitivo, Santiago avanzó un prototipo visual en React 19 + Vite
+(referencia de diseño) y Gerardo uno en NestJS básico. Ninguno de los dos se convirtió en el
+producto final — la carpeta `prototype/` que los contenía ya no existe en el repo; todo el código
+vivo está en `apps/web` (Next.js 15) y `apps/api` (NestJS 11, reescrito sobre la base conceptual
+del prototipo de Gerardo).
 
 ---
 
 ## 🗄️ Modelo de Datos (Prisma Schema)
 
+> Resumen — la fuente de verdad real es `packages/database/schema.prisma`. 9 modelos, 7 enums.
+
 ```prisma
-enum Rol { ADMIN  GERENTE  TECNICO }
-enum EstadoOT { PENDIENTE  EN_PROCESO  COMPLETADA  CANCELADA }
-enum Prioridad { BAJA  MEDIA  ALTA  URGENTE }
-enum Plataforma { FACEBOOK  INSTAGRAM  AMBOS }
-enum EstadoContenido { BORRADOR  APROBADO  PUBLICADO  RECHAZADO }
+enum Rol              { ADMIN  GERENTE  TECNICO }
+enum TipoCliente       { EMPRESA  PERSONA_NATURAL }
+enum EstadoCotizacion  { BORRADOR  ENVIADA  APROBADA  RECHAZADA  VENCIDA  CONVERTIDA_OT }
+enum EstadoOT          { PENDIENTE  EN_PROCESO  COMPLETADA  CANCELADA }
+enum Prioridad         { BAJA  MEDIA  ALTA  URGENTE }
+enum TipoImagen        { ANTES  DURANTE  DESPUES  EVIDENCIA_GENERAL }
+enum Plataforma        { FACEBOOK  INSTAGRAM  THREADS }   // ContenidoMarketing.plataforma es Plataforma[] (array)
+enum EstadoContenido   { BORRADOR  APROBADO  PUBLICADO  RECHAZADO }
+enum TipoProveedorIa   { GEMINI  CLOUDINARY  OLLAMA }
+enum EstadoAgente      { CONECTADO  ERROR  NO_CONFIGURADO  INACTIVO }
 
 model User {
-  id, email, password, nombre, apellido, telefono, rol, activo
-  → relación: ordenes (como técnico asignado)
+  id, email, password (bcrypt), nombre, apellido, telefono?, rol, activo
+  → ordenesComoTecnico (OrdenTrabajo[])
 }
 
 model Cliente {
-  id, nombre, empresa, telefono, email, direccion, ruc, notas, activo
-  → relaciones: ordenes, cotizaciones
+  id, tipoCliente, nombre, razonSocial?, ruc? (único), contactoPrincipal?,
+  telefono, email?, direccion?, notas?, activo
+  → cotizaciones, equipos, ordenes
 }
 
-model OrdenTrabajo {
-  id, numero (OT-2025-001), descripcion, estado, prioridad
-  clienteId, tecnicoId, fechaInicio, fechaFin, observaciones, totalCosto
-  → relaciones: cliente, tecnico, imagenes, contenidos
-}
-
-model Imagen {
-  id, url (Cloudinary), publicId, nombre, ordenId
-}
-
-model ContenidoMarketing {
-  id, titulo, texto, hashtags[], imagenUrl, plataforma, estado
-  publicadoAt, postId (Meta), postUrl, ordenId
+model Equipo {
+  id, clienteId, nombre, marca?, modelo?, serie?, descripcion?, activo
+  → ordenes   // modelo existe, sin controller/service propio todavía
 }
 
 model Cotizacion {
-  id, numero (COT-2025-001), clienteId, descripcion
-  items (JSON), subtotal, igv, total, estado, validaHasta, notas
+  id, numero (COT-YYYY-NNN, único), clienteId, descripcion, items (JSON),
+  subtotal, igv, total (Decimal), moneda ("PEN"|"USD"), estado, validaHasta, notas?
+  → orden (OrdenTrabajo? — relación 1:1, una cotización aprobada genera exactamente una OT)
+}
+
+model OrdenTrabajo {
+  id, numero (OT-YYYY-NNN, único), cotizacionId (único), clienteId, equipoId?, tecnicoId,
+  estado, prioridad, problemaReportado, tecnicosApoyo?, diagnostico?, trabajoRealizado?,
+  observaciones?, costoEjecutado? (Decimal), fechaInicio, fechaFin?
+  → cotizacion, cliente, equipo?, tecnico, imagenes[], contenidos[]
+}
+
+model Imagen {
+  id, ordenId, url (Cloudinary), publicId, tipo, nombre?
+}
+
+model ContenidoMarketing {
+  id, ordenId?, titulo, texto, hashtags (String[]), imagenUrl?,
+  plataforma (Plataforma[]), estado, publicadoAt?, postId?, postUrl?
+}
+
+model ConfiguracionAgente {
+  id, tipo (único), nombre, modelo, apiKeyCifrada?, apiSecretCifrada?, cloudName?,
+  baseUrl?, activo, tokensEntrada, tokensSalida, solicitudes, estado, ultimoError?, ultimaPruebaAt?
+  // credenciales cifradas con AES-256-GCM (SecretCryptoService) — nunca en texto plano
 }
 ```
+
+**Índices implementados** (no solo "recomendados" — ya están en migraciones aplicadas):
+`Cliente.activo`; `Cotizacion.clienteId/estado/createdAt`;
+`OrdenTrabajo.clienteId/tecnicoId/estado/createdAt`; `ContenidoMarketing.estado/ordenId`.
 
 ---
 
@@ -354,16 +370,21 @@ DATABASE_URL="postgresql://hidrofluid:secret@localhost:5432/hidrofluid_dev"
 JWT_SECRET="..."
 JWT_EXPIRES_IN="7d"
 
-# Redis
+# Redis (solo cache persistente — no se usa para colas de trabajo)
 REDIS_URL="redis://localhost:6379"
 
 # Gemini AI
 GEMINI_API_KEY="AIza..."
+# Hugging Face — opcional, primer eslabón de la cascada de generación de imágenes IA
+HF_ACCESS_TOKEN="hf_..."
 
-# Meta Graph API
+# Cifrado de credenciales guardadas en Agentes (IA) — AES-256-GCM
+AGENTS_ENCRYPTION_KEY="..."
+
+# Meta Graph API (reservado — aún no se lee en código, publicación a Meta está simulada)
 META_APP_ID="..."
 META_APP_SECRET="..."
-META_PAGE_ACCESS_TOKEN="..."    # Long-lived token (60 días, renovable)
+META_PAGE_ACCESS_TOKEN="..."
 META_PAGE_ID="..."
 
 # Cloudinary
@@ -371,9 +392,15 @@ CLOUDINARY_CLOUD_NAME="..."
 CLOUDINARY_API_KEY="..."
 CLOUDINARY_API_SECRET="..."
 
-# Resend
+# Resend (reservado — aún no se lee en código, sin worker implementado)
 RESEND_API_KEY="re_..."
 RESEND_FROM_EMAIL="noreply@hidrofluid.com"
+
+# Automatización externa / n8n
+AUTOMATION_WEBHOOK_SECRET="..."          # firma el callback que n8n llama de vuelta
+N8N_WEBHOOK_CLIENTE_CREADO="..."
+N8N_WEBHOOK_OT_COMPLETADA="..."
+N8N_WEBHOOK_CONTENIDO_APROBADO="..."
 
 # App
 PORT=3001
@@ -387,43 +414,55 @@ FRONTEND_URL="http://localhost:3000"
 
 | Rol | Permisos |
 |-----|---------|
-| `ADMIN` | Acceso total — configuración, usuarios, todos los módulos |
-| `GERENTE` | Dashboard completo, reportes, aprobar contenido, ver métricas Meta Ads |
-| `TECNICO` | Crear/actualizar OTs, subir fotos, ver sus propias OTs asignadas |
+| `ADMIN` | Acceso total — usuarios, todos los módulos |
+| `GERENTE` | En el código real: todo excepto gestión de usuarios (puede editar clientes/cotizaciones, generar y aprobar contenido IA, y administrar credenciales de Agentes — esto último difiere de una versión anterior de esta tabla que decía "solo ADMIN"; confirmado en `agentes.controller.ts`) |
+| `TECNICO` | Solo Órdenes de Trabajo: ver y actualizar las suyas (diagnóstico, trabajo realizado, completar), subir fotos. No puede cancelar, reasignar a otro técnico, ni fijar el costo ejecutado — eso es exclusivo de ADMIN/GERENTE |
 
 ---
 
-## 📋 Backlog Priorizado
+## 📋 Backlog Priorizado (Estado real — junio 2026)
 
-### Fase 1 — Core Operativo (MVP mínimo para tesis)
-- [ ] Scaffold monorepo + Docker Compose funcional
-- [ ] Prisma schema + primera migración
-- [ ] Auth: register, login, JWT, Guards, Roles
-- [ ] Módulo Clientes: CRUD + búsqueda + paginación
-- [ ] Módulo OT: CRUD + estados + asignación de técnico
-- [ ] Upload imágenes a Cloudinary desde OT
-- [ ] Dashboard KPIs (endpoint + SSE stream)
-- [ ] Frontend: Login + Layout (Sidebar/Navbar)
-- [ ] Frontend: Módulo Clientes (tabla + formulario)
-- [ ] Frontend: Módulo OT (tabla + formulario + cambio de estado)
-- [ ] Frontend: Dashboard con gráficos en tiempo real
-- [ ] Worker Email: notificación al completar OT (BullMQ + Resend)
+### Fase 1 — Core Operativo
+- [x] Scaffold monorepo + Docker Compose funcional
+- [x] Prisma schema + primera migración (7 modelos, `packages/database/schema.prisma`)
+- [x] Auth: login, JWT, Guards, RolesGuard, decoradores `@CurrentUser()` / `@Roles()`
+- [x] Módulo Clientes: CRUD completo (`apps/api/src/modules/clientes/`)
+- [x] Módulo OT: CRUD + estados + asignación de técnico + emisión de eventos (`ot.creada`, `ot.completada`)
+- [x] Upload imágenes a Cloudinary desde OT — **IMPLEMENTADO** (`CloudinaryService`, endpoint `POST /ordenes/:id/imagenes?tipo=`)
+- [x] Frontend: Login + Layout (Sidebar/Navbar)
+- [x] Frontend: Módulo Clientes (tabla + formulario — `features/clientes/`)
+- [x] Frontend: Módulo OT (lista + kanban + modal detalle + subir foto + botón Generar IA — `features/ordenes/`)
+- [x] Frontend: Dashboard con gráficos Recharts — `GET /dashboard/kpis` cacheado en Redis (TTL ~20s), no SSE
+- [x] Rate limiting real: `ThrottlerGuard` registrado globalmente (`APP_GUARD`) + límite estricto en login
+- [x] Seguridad: `helmet()`, cifrado AES-256-GCM de credenciales, fix de IDOR en OTs, locks de Postgres contra condiciones de carrera en numeración
+- [x] Suite de pruebas: 103 E2E (Jest + Supertest, DB de test aislada) + 30 unitarias (jest-mock-extended)
+- [ ] Email transaccional (Resend) — **PENDIENTE**, sin worker; se descartó BullMQ (nunca tuvo processor, se retiró del proyecto)
 
-### Fase 2 — Diferenciador IA (el "wow factor" de la tesis)
-- [ ] Integración Gemini API (módulo `ia`)
-- [ ] Endpoint `POST /ia/generate-post`
-- [ ] Módulo Banco de Contenido (CRUD + estados)
-- [ ] Integración Meta Graph API (módulo `social`)
-- [ ] Endpoint `POST /social/publish`
-- [ ] Frontend: Módulo Generador IA + vista de aprobación
-- [ ] Frontend: Banco de Contenido con botón Publicar
-- [ ] n8n self-hosted en Railway
-- [ ] Flujo n8n: post-OT completada
+### Fase 2 — Diferenciador IA
+- [x] Integración Gemini API (`modules/ia/`, modelo `gemini-1.5-flash`, con fallback local si no hay GEMINI_API_KEY)
+- [x] Endpoint `POST /api/v1/ia/generate-post` (recibe `ordenId`, `plataforma`, `tono`)
+- [x] Módulo Marketing/Banco de Contenido (`modules/marketing/`) — CRUD + flujo BORRADOR→APROBADO→PUBLICADO
+- [x] Endpoint `GET /api/v1/marketing/:id/n8n-payload` — prepara el payload estructurado para enviar a n8n
+- [x] Endpoint `POST /api/v1/marketing/publication-callback` — webhook que recibe confirmación de n8n tras publicar
+- [x] `@OnEvent('ot.completada')` en `MarketingService` — crea borrador de contenido automáticamente al cerrar OT
+- [x] Frontend: Banco de Contenido con filtros, aprobación, rechazo (`features/contenido/`)
+- [x] Frontend: Modal "Generar con IA" desde OT completada (en `WorkOrdersView` y en `ContentBankView`)
+- [ ] Meta Graph API directa — **NO implementada** (el botón "Publicar" llama a `/aprobar` otra vez; se delegó a n8n)
+- [ ] n8n self-hosted en Railway — **PENDIENTE**
+- [ ] Flujo n8n: post-OT completada — **PENDIENTE** (el hook webhook está listo en el backend, falta configurar n8n)
 
-### Fase 3 — Bonus si da el tiempo
-- [ ] Módulo Cotizaciones (PDF generado)
+### Fase 2 complementaria — Cotizaciones
+- [x] Módulo Cotizaciones: CRUD + IGV automático + transiciones de estado + `moneda` (PEN/USD)
+- [x] Generación DOCX (`pizzip`, plantilla Word real) de cotizaciones — el export a PDF vía
+      `pdfkit` se eliminó (código muerto, sin ningún controller que lo llamara; el flujo real
+      siempre fue DOCX)
+- [x] Endpoint "Convertir cotización en OT" desde la vista de cotizaciones (`QuotesView.tsx`)
+
+### Fase 3 — Bonus
+- [ ] Módulo Equipos: endpoints CRUD para `Equipo` (modelo en schema.prisma, **sin controller/service todavía**)
 - [ ] Meta Ads Dashboard (métricas de campañas)
-- [ ] Prospección / Pipeline comercial
+- [ ] Paginación en endpoints (actualmente devuelven todos los registros sin paginación)
+- [ ] Módulo Reportes exportar Excel (librería `xlsx` instalada en web, sin integración backend)
 - [ ] Flujos n8n adicionales (bienvenida, alertas)
 
 ---
@@ -443,9 +482,9 @@ FRONTEND_URL="http://localhost:3000"
 
 1. **Monolito Modular vs Microservicios:** Se eligió el monolito modular con NestJS porque para un equipo de 2 desarrolladores en tiempo de tesis, los microservicios añaden overhead de infraestructura (service discovery, mensajería distribuida, deployments independientes) sin beneficios reales a esta escala. La arquitectura modular garantiza el mismo nivel de desacoplamiento y puede evolucionar a microservicios si Hidrofluid escala.
 
-2. **SSE vs WebSockets para el Dashboard:** Server-Sent Events (SSE) es suficiente para el caso de uso de un dashboard (flujo unidireccional servidor→cliente). Es más simple, funciona sobre HTTP estándar y no requiere dependencias adicionales. WebSockets se justificaría para comunicación bidireccional en tiempo real como un chat.
+2. **Cache en Redis vs SSE para el Dashboard (decisión revisada):** Se planeó originalmente SSE para push en tiempo real, pero se descartó — el caso de uso real (pocos usuarios internos consultando KPIs) no necesita push del servidor. Se implementó en su lugar `GET /dashboard/kpis` con cache en Redis de TTL corto: resuelve el mismo problema de "no recalcular todo en cada navegación" con muchísima menos complejidad operativa que mantener conexiones SSE abiertas.
 
-3. **BullMQ vs n8n:** Ambos conviven con roles diferenciados. BullMQ maneja jobs técnicos ligados al código (emails transaccionales, procesamiento de imágenes). n8n maneja flujos de negocio que el usuario final podría ajustar (secuencias de seguimiento, alertas). Esta combinación es el **workflow agéntico** que diferencia la tesis.
+3. **BullMQ retirado del proyecto (decisión revisada):** Se instaló inicialmente para jobs asíncronos (emails, generación de IA), pero nunca llegó a tener un `processor`/worker real — la generación de contenido IA siempre fue síncrona (`POST /ia/generate-post` espera la respuesta de Gemini directamente) y los envíos a n8n son simples llamadas `fetch` fire-and-forget desde `AutomationsService`, sin necesidad de cola. Se eliminó la dependencia (`bullmq`, `@nestjs/bullmq`) como código muerto en vez de mantener infraestructura sin usar.
 
 4. **Meta Graph API — Publicación directa:** Integrar el botón "Publicar en FB/IG" directamente desde el sistema es el diferenciador más visible de la tesis. Convierte un sistema de gestión operativa en una plataforma de marketing integrada. El flujo completo (foto del trabajo → Gemini genera caption → se publica en redes) es demostrable en 30 segundos ante el jurado.
 
@@ -453,5 +492,42 @@ FRONTEND_URL="http://localhost:3000"
 
 ---
 
-*Última actualización: Mayo 2026 — Gerardo Perez & Santiago Salas*
-*Versión del documento: 2.0*
+## ⚠️ Notas técnicas importantes (descubiertas revisando el código real)
+
+1. **Formato de respuesta API (corregido):** Éxito → `{ exito: true, datos: T, timestamp }`
+   (`ResponseInterceptor`). Error → `{ statusCode, error, mensaje, timestamp, path }`
+   (`HttpExceptionFilter`) — **sin campo `exito`**, y el texto del error va en `mensaje`, no en
+   `error` (`error` es el nombre de la excepción, ej. `"BadRequestException"`). Una versión
+   anterior de esta nota decía que los errores también llevaban `exito: false`; no es así.
+
+2. **Prefix global:** Todos los endpoints tienen el prefijo `/api/v1/` (configurado en `main.ts`).
+
+3. **Seed (reescrito):** `packages/database/prisma/seed.ts` crea las 3 cuentas canónicas
+   (`admin@hidrofluid.com`, `gerente@hidrofluid.com`, `tecnico@hidrofluid.com`) y, si la base está
+   vacía, datos de ejemplo realistas (4 clientes, 4 cotizaciones en distintos estados, 2 OTs, 1
+   contenido de marketing). Es idempotente — correrlo de nuevo no duplica datos ni borra los reales,
+   y reactiva las 3 cuentas si alguien las desactivó probando el panel de Personal.
+
+4. **Tipos de dominio:** No existe `packages/types/` (se eliminó, estaba vacío). Los tipos viven en
+   `apps/web/src/types/domain.ts` (frontend) y se generan desde `@prisma/client` (backend).
+
+5. **Cloudinary implementado:** `CloudinaryService` valida tipo MIME y tamaño máximo (10MB
+   imágenes, 100MB video) antes de subir. Usado desde Órdenes (fotos de evidencia) y Marketing
+   (media de contenido).
+
+6. **Módulo Equipos ausente:** El modelo `Equipo` existe en Prisma pero no hay
+   `equipos.controller.ts` ni `equipos.service.ts` — gap de alcance conocido, no código muerto
+   accidental.
+
+7. **Sin paginación:** Los endpoints de clientes, órdenes y cotizaciones devuelven todos los
+   registros. Implementar cuando el volumen de datos crezca.
+
+8. **Suite de pruebas real:** 103 casos E2E (Jest + Supertest contra una base `hidrofluid_test`
+   aislada, reseteada antes de cada corrida limpia) + 30 unitarias (`jest-mock-extended` mockeando
+   Prisma). Cubren auth, RBAC por rol, transiciones de estado, condiciones de carrera, e IDOR.
+
+---
+
+*Última actualización: 28 de junio de 2026*
+*Versión del documento: 4.0 (sincronizado contra el código real tras auditoría de seguridad,
+limpieza de código muerto y corrección de bugs de lógica)*

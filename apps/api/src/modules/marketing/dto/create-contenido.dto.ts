@@ -22,6 +22,7 @@ export class CreateContenidoDto {
   @IsUrl({ require_protocol: true })
   imagenUrl?: string;
 
-  @IsEnum(Plataforma)
-  plataforma!: Plataforma;
+  @IsArray()
+  @IsEnum(Plataforma, { each: true })
+  plataforma!: Plataforma[];
 }
