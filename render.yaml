@@ -9,7 +9,7 @@ services:
     name: hidrofluid-api
     runtime: node
     region: oregon
-    plan: starter         # $7/mes — sin cold start. Cambiar a "free" si solo es demo.
+    plan: free            # gratis — duerme tras 15 min sin uso (cold start ~60s)
 
     rootDir: .
     buildCommand: >
