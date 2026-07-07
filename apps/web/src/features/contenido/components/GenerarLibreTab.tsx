@@ -141,7 +141,7 @@ export default function GenerarLibreTab({ bankImages, onGuardado }: GenerarLibre
                 Plataformas
               </span>
               <div className="flex gap-2">
-                {(['INSTAGRAM', 'FACEBOOK', 'THREADS'] as Plataforma[]).map((p) => {
+                {(['INSTAGRAM', 'FACEBOOK'] as Plataforma[]).map((p) => {
                   const activo = plataformas.includes(p);
                   return (
                     <button

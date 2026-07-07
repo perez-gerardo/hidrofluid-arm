@@ -1,5 +1,4 @@
-import { IsArray, IsEnum, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
-import { Plataforma } from '@prisma/client';
+import { IsIn, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class GenerateImageDto {
   @IsString()
@@ -9,11 +8,6 @@ export class GenerateImageDto {
   @IsOptional()
   @IsString()
   ordenId?: string;
-
-  @IsArray()
-  @IsEnum(Plataforma, { each: true })
-  @IsOptional()
-  plataforma?: Plataforma[];
 
   /** 'rapida' (FLUX.1-schnell, gratis) por defecto. 'alta' (FLUX.1-dev) consume créditos pagos de Hugging Face. */
   @IsOptional()

@@ -52,4 +52,13 @@ export class RedisCacheService implements OnModuleDestroy {
       /* sin caché esta vez, no es crítico */
     }
   }
+
+  async eliminar(...claves: string[]): Promise<void> {
+    if (claves.length === 0) return;
+    try {
+      await this.client.del(...claves);
+    } catch {
+      /* sin caché esta vez, no es crítico */
+    }
+  }
 }

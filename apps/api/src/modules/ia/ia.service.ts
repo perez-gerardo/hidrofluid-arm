@@ -22,7 +22,7 @@ export interface ContenidoGenerado {
 export interface ImagenGenerada {
   url: string;
   publicId: string;
-  origen: 'huggingface' | 'gemini' | 'cloudinary' | 'ot' | 'ollama';
+  origen: 'pollinations' | 'huggingface' | 'gemini' | 'cloudinary' | 'ot' | 'ollama';
 }
 
 type OrdenContexto = {
@@ -167,7 +167,8 @@ export class IaService {
   private async enriquecerPromptParaImagen(tema: string, apiKey: string, modo: 'publicidad' | 'trabajo'): Promise<string> {
     try {
       const genAI = this.agentes.crearClienteGemini(apiKey);
-      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+      const modelId = await this.agentes.obtenerModeloGemini().catch(() => 'gemini-1.5-flash');
+      const model = genAI.getGenerativeModel({ model: modelId });
       const instruccionModo = modo === 'publicidad'
         ? 'Style: COMMERCIAL ADVERTISING PHOTO — clean, polished, bright lighting, modern equipment as props, no grime, premium stock photo aesthetic. Emphasize equipment type and professional presentation.'
         : 'Style: REALISTIC DOCUMENTARY PHOTO — hands-on action in progress, specific part names with wear marks, authentic workshop environment, natural realism.';
@@ -379,7 +380,7 @@ Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome
     if (imagenPollinations) {
       const bufferFinal = formato === 'flyer' ? await this.generarFlyer(imagenPollinations, sugerencia) : imagenPollinations;
       const subida = await this.cloudinary.subirBufferGenerado(bufferFinal, 'hidrofluid/ia-generadas');
-      return { ...subida, origen: 'huggingface' };
+      return { ...subida, origen: 'pollinations' };
     }
 
     // ── 3. HuggingFace FLUX (fallback) ────────────────────────────────────────

@@ -1,4 +1,4 @@
-import { IsArray, IsEnum, IsOptional, IsString, IsUrl, MinLength } from 'class-validator';
+import { IsArray, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
 import { Plataforma } from '@prisma/client';
 
 export class CreateContenidoDto {
@@ -19,7 +19,7 @@ export class CreateContenidoDto {
   hashtags!: string[];
 
   @IsOptional()
-  @IsUrl({ require_protocol: true })
+  @IsString()
   imagenUrl?: string;
 
   @IsArray()

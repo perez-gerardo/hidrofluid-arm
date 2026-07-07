@@ -5,6 +5,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CloudinaryService } from '@/modules/cloudinary/cloudinary.service';
 import { MetaPublicacionService } from '@/modules/meta/meta-publicacion.service';
+import { RedisCacheService } from '@/modules/cache/redis-cache.service';
 import { MarketingService } from './marketing.service';
 
 describe('MarketingService — validación y normalización de contenido', () => {
@@ -12,14 +13,18 @@ describe('MarketingService — validación y normalización de contenido', () =>
   let prisma: DeepMockProxy<PrismaClient>;
   let metaPublicacion: { publicarContenido: jest.Mock };
 
+  const cacheStub = { obtener: jest.fn().mockResolvedValue(null), guardar: jest.fn(), eliminar: jest.fn() };
+
   beforeEach(async () => {
     metaPublicacion = { publicarContenido: jest.fn() };
+    cacheStub.obtener.mockResolvedValue(null);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MarketingService,
         { provide: PrismaService, useValue: mockDeep<PrismaClient>() },
         { provide: CloudinaryService, useValue: { subirMedia: jest.fn() } },
         { provide: MetaPublicacionService, useValue: metaPublicacion },
+        { provide: RedisCacheService, useValue: cacheStub },
       ],
     }).compile();
 
@@ -64,8 +69,8 @@ describe('MarketingService — validación y normalización de contenido', () =>
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('rechaza si hay más de 12 hashtags', async () => {
-      const hashtags = Array.from({ length: 13 }, (_, i) => `#Tag${i}`);
+    it('rechaza si hay más de 25 hashtags', async () => {
+      const hashtags = Array.from({ length: 26 }, (_, i) => `#Tag${i}`);
       await expect(
         service.crearManual({
           titulo: 'Promo',
@@ -78,7 +83,7 @@ describe('MarketingService — validación y normalización de contenido', () =>
   });
 
   describe('normalización de hashtags', () => {
-    it('agrega "#" a los hashtags que no lo traen, elimina duplicados y recorta a 12', async () => {
+    it('agrega "#" a los hashtags que no lo traen, elimina duplicados y recorta a 25', async () => {
       (prisma.contenidoMarketing.create as jest.Mock).mockImplementation(({ data }: any) => Promise.resolve(data));
 
       const resultado = await service.crearManual({

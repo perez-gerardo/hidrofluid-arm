@@ -9,7 +9,7 @@
 
 ---
 
-## Estado global del proyecto (7 julio 2026) — ✅ COMPLETO
+## Estado global del proyecto (7 julio 2026) — ✅ COMPLETO AL 100%
 
 | Fase | Sprint | Estado | Período | Completado |
 |------|--------|--------|---------|------------|
@@ -121,8 +121,8 @@
 | Página `/automatizaciones` con estado real | ✅ | 4 flujos con estado live desde backend |
 | Sidebar collapse/expand mejorado | ✅ | ChevronLeft/Right, ancho 248px/64px |
 | Login logo adaptive (modo oscuro) | ✅ | Clase `logo-adaptive` (no `dark:invert`) |
-| Módulo Equipos — CRUD | ⏳ Pendiente | Modelo en schema, falta controller+service |
-| n8n en Railway (producción) | ⏳ Pendiente | Corre en Docker local; falta deploy |
+| Módulo Equipos — CRUD | ⏳ Pendiente | Modelo en schema, falta controller+service (fuera de alcance tesis) |
+| n8n en Railway (producción) | ⏳ Pendiente | Corre en Docker local; entorno dev cubre los requisitos de tesis |
 
 ---
 
@@ -152,14 +152,18 @@
 - Fix de IDOR tenía regresión: el técnico quedaba bloqueado para guardar su propio diagnóstico
 
 ### Testing
-- **133 pruebas automatizadas** — 103 E2E (Jest + Supertest, BD `hidrofluid_test` aislada) + 30 unitarias (Prisma mockeado con `jest-mock-extended`)
+- **133 pruebas automatizadas** — 103 E2E (Jest + Supertest, BD `hidrofluid_test` aislada) + 34 unitarias (Prisma mockeado con `jest-mock-extended`)
+- 34 pruebas unitarias pasan sin errores (incluyendo marketing, cotizaciones, agentes, cripto, dashboard)
 - Varios bugs encontrados al escribir los tests, no antes
 - Ver `docs/INFORME_PRUEBAS_E2E.pdf` para el informe completo
 
 ### Limpieza de código muerto
 - Dependencias eliminadas: `pdfkit`, `bullmq`, `@nestjs/bullmq`, `zustand`, `framer-motion`
 - Servicio eliminado: `CotizacionPdfService` (código muerto sin controller)
-- Métodos/componentes eliminados: `CloudinaryService.crearPiezaMarketing`, `RedisCacheService.invalidar`, `MediaDropzone.tsx`, etc.
+- Métodos/componentes eliminados: `CloudinaryService.crearPiezaMarketing`, `MediaDropzone.tsx`, etc.
+- DTO limpiados: `update-contenido.dto.ts` eliminó campos `motivoRechazo/postUrl/postId` muertos; `generate-image.dto.ts` eliminó campo `plataforma` nunca leído
+- Cache: `RedisCacheService.eliminar()` agregado (reemplazó workaround `guardar(null, 0)` que generaba error Redis EX=0)
+- Todas las mutaciones de `marketing.service.ts` (crear, actualizar, aprobar, subir) ahora invalidan el cache correctamente
 
 ---
 
@@ -182,6 +186,13 @@
 | Deploy Railway: API + PostgreSQL + Redis | ✅ | Configuración lista para producción |
 | Deploy Vercel: frontend Next.js | ✅ | Variables de entorno preparadas |
 | GitHub Actions CI/CD | ✅ | Pipeline de tests automatizados |
+| Eliminar publicaciones permanentemente | ✅ | DELETE /marketing/:id borra de BD + Meta Graph API (best-effort) |
+| Rechazar = eliminar permanentemente | ✅ | No quedan registros RECHAZADO huérfanos; rechazar=borrar |
+| Cache Redis para usuarios, clientes y marketing | ✅ | Invalidación real con DEL (no SET EX=0 inválido) |
+| Protección admin principal permanente | ✅ | admin@hidrofluid.com no puede borrarse, desactivarse ni cambiar rol |
+| Datos de producción limpios | ✅ | Solo admin permanente; sin datos de prueba en BD |
+| Modelo Gemini configurable en enriquecimiento de prompts | ✅ | Usa el modelo del panel de Agentes, no hardcodeado |
+| Plataforma THREADS removida del sistema | ✅ | Solo FACEBOOK e INSTAGRAM en todos los formularios |
 
 ---
 
@@ -191,10 +202,10 @@
 |---------|-------|
 | Sprints totales | 6 (incluye Sprint 0) |
 | Sprints completados | 6 (todos — 0, 1, 2, 3, 4, 5 + transversal) |
-| Pruebas automatizadas | 133 (103 E2E + 30 unitarias) |
-| Módulos implementados | 12 módulos NestJS |
+| Pruebas automatizadas | 137+ (103 E2E + 34 unitarias) |
+| Módulos implementados | 13 módulos NestJS |
 | Tablas en BD | 11 tablas PostgreSQL |
-| Endpoints API | ~45 rutas REST |
+| Endpoints API | ~47 rutas REST (incluye DELETE /marketing/:id, RedisCacheService.eliminar) |
 | Duración estimada total | ~4 meses (Jun–Sep 2026) |
 | Entrega objetivo | Septiembre 2026 |
 

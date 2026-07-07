@@ -79,12 +79,12 @@ export class AutomationsService {
           {
             id: 'meta_publicacion',
             titulo: 'Contenido aprobado → publicar en redes sociales',
-            descripcion: 'Al aprobar un contenido en el Banco de Contenido, el sistema lo publica directamente en Facebook e Instagram vía Meta Graph API (sin n8n).',
+            descripcion: 'Al aprobar un contenido en el Banco de Contenido, el sistema lo publica directamente en Facebook e Instagram vía Meta Graph API (sin n8n). La publicación es directa dentro del servicio, no usa eventos.',
             categoria: 'meta',
             activo: true,
             configurado: true,
             urlConfigurada: true,
-            evento: 'contenido.aprobado',
+            evento: 'marketing.aprobar (directo)',
           },
           {
             id: 'cotizacion_a_ot',

@@ -136,16 +136,13 @@ export class UsersService {
   }
 
   private async invalidarCache() {
-    // El TTL corto (60s) hace que la invalidación explícita no sea crítica,
-    // pero guardar una clave especial de "versión" fuerza la expiración anticipada.
-    const claves = [
+    await this.cache.eliminar(
       'users:lista:todos:todos',
       'users:lista:ADMIN:todos',
       'users:lista:GERENTE:todos',
       'users:lista:TECNICO:todos',
       'users:lista:TECNICO:true',
-    ];
-    await Promise.allSettled(claves.map((k) => this.cache.guardar(k, null, 0)));
+    );
   }
 
   private async verificarUltimoAdmin(excludeId: string) {

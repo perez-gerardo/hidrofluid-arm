@@ -167,9 +167,6 @@ export class ClientesService {
   }
 
   private async invalidarCache() {
-    await Promise.allSettled([
-      this.cache.guardar('clientes:lista:true:20', null, 0),
-      this.cache.guardar('clientes:lista:false:20', null, 0),
-    ]);
+    await this.cache.eliminar('clientes:lista:true:20', 'clientes:lista:false:20');
   }
 }

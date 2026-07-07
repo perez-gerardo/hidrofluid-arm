@@ -72,7 +72,7 @@ export class MarketingService {
     await this.validarOrdenSiExiste(dto.ordenId);
     this.validarContenidoBase(dto.texto, dto.hashtags);
 
-    return this.prisma.contenidoMarketing.create({
+    const nuevo = await this.prisma.contenidoMarketing.create({
       data: {
         ordenId: dto.ordenId,
         titulo: dto.titulo.trim(),
@@ -84,6 +84,8 @@ export class MarketingService {
       },
       include: CONTENIDO_INCLUDE,
     });
+    await this.invalidarCache();
+    return nuevo;
   }
 
   async prepararDesdeOrden(ordenId: string) {
@@ -147,7 +149,7 @@ export class MarketingService {
       this.validarContenidoBase(dto.texto ?? actual.texto, dto.hashtags ?? actual.hashtags);
     }
 
-    return this.prisma.contenidoMarketing.update({
+    const actualizado = await this.prisma.contenidoMarketing.update({
       where: { id },
       data: {
         titulo: dto.titulo?.trim(),
@@ -158,6 +160,8 @@ export class MarketingService {
       },
       include: CONTENIDO_INCLUDE,
     });
+    await this.invalidarCache();
+    return actualizado;
   }
 
   /** Botón manual "Publicar en redes" — sirve para reintentar cuando el intento automático
@@ -239,7 +243,7 @@ export class MarketingService {
       ? 'Material audiovisual cargado por el equipo comercial de HIDROFLUID SERVICE S.A.C. Listo para revisión y publicación en redes sociales.'
       : 'Material visual cargado por el equipo comercial de HIDROFLUID SERVICE S.A.C. Listo para revisión y publicación en redes sociales.';
 
-    return this.prisma.contenidoMarketing.create({
+    const nuevo = await this.prisma.contenidoMarketing.create({
       data: {
         titulo: tituloFinal,
         texto: textoBase,
@@ -250,6 +254,8 @@ export class MarketingService {
       },
       include: CONTENIDO_INCLUDE,
     });
+    await this.invalidarCache();
+    return nuevo;
   }
 
   /** Aprobar y publicar son un solo paso: en cuanto se aprueba, se intenta publicar de
@@ -271,7 +277,7 @@ export class MarketingService {
     });
 
     await this.intentarPublicarEnMeta(contenido);
-
+    await this.invalidarCache();
     return this.buscarPorId(id);
   }
 
@@ -295,11 +301,8 @@ export class MarketingService {
   }
 
   private async invalidarCache() {
-    const estados = Object.values(EstadoContenido);
-    await Promise.allSettled([
-      this.cache.guardar('marketing:lista:todos', null, 0),
-      ...estados.map((e) => this.cache.guardar(`marketing:lista:${e}`, null, 0)),
-    ]);
+    const claves = ['marketing:lista:todos', ...Object.values(EstadoContenido).map((e) => `marketing:lista:${e}`)];
+    await this.cache.eliminar(...claves);
   }
 
   @OnEvent('ot.completada')
