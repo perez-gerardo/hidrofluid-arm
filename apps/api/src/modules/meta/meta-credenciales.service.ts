@@ -128,9 +128,11 @@ export class MetaCredencialesService {
   }
 
   private async buscarOCrear() {
-    const existente = await this.prisma.configuracionMeta.findUnique({ where: { id: ID_SINGLETON } });
-    if (existente) return existente;
-    return this.prisma.configuracionMeta.create({ data: { id: ID_SINGLETON } });
+    return this.prisma.configuracionMeta.upsert({
+      where: { id: ID_SINGLETON },
+      update: {},
+      create: { id: ID_SINGLETON },
+    });
   }
 
   private aResumen(config: {

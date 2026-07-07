@@ -685,7 +685,9 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-          {(['PENDIENTE', 'EN_PROCESO', 'COMPLETADA', 'CANCELADA'] as EstadoOT[]).map((status) => {
+          {(['PENDIENTE', 'EN_PROCESO', 'COMPLETADA', 'CANCELADA'] as EstadoOT[]).filter(
+            (status) => status !== 'CANCELADA' || estadoFiltro !== 'TODAS'
+          ).map((status) => {
             const cfg = estadoConfig[status];
             const filtered = ordenesFiltradas.filter((o) => o.estado === status);
             return (

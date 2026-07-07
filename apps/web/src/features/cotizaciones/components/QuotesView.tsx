@@ -12,8 +12,10 @@ import {
   FileText,
   Loader2,
   Printer,
+  RefreshCw,
   Send,
   ThumbsDown,
+  Trash2,
   X,
   XCircle,
 } from 'lucide-react';
@@ -202,6 +204,8 @@ function CotizacionCard({
   onEnviar,
   onAprobar,
   onRechazar,
+  onReabrir,
+  onEliminar,
   onDescargar,
 }: {
   cotizacion: Cotizacion;
@@ -209,6 +213,8 @@ function CotizacionCard({
   onEnviar: (id: string) => void;
   onAprobar: (cotizacion: Cotizacion) => void;
   onRechazar: (id: string) => void;
+  onReabrir: (id: string) => void;
+  onEliminar: (id: string) => void;
   onDescargar: (cotizacion: Cotizacion, tipo: 'pdf' | 'docx') => void;
 }) {
   const badge = ESTADO_BADGE[cotizacion.estado];
@@ -284,13 +290,22 @@ function CotizacionCard({
           </button>
         )}
 
+        {/* ENVIADA: reenviar email + rechazar + aprobar */}
         {cotizacion.estado === 'ENVIADA' && (
           <>
             <button
+              onClick={() => onReabrir(cotizacion.id)}
+              disabled={ocupado}
+              title="Reenviar cotización por email"
+              className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs text-text-secondary hover:bg-white/5 disabled:opacity-50"
+            >
+              {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              Volver a enviar
+            </button>
+            <button
               onClick={() => onRechazar(cotizacion.id)}
               disabled={ocupado}
-              title="El cliente rechazó la cotización"
-              className="flex items-center gap-1.5 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50"
             >
               <ThumbsDown className="h-3.5 w-3.5" />
               Rechazar
@@ -298,7 +313,6 @@ function CotizacionCard({
             <button
               onClick={() => onAprobar(cotizacion)}
               disabled={ocupado}
-              title="El cliente aprobó — se creará la OT automáticamente"
               className="flex items-center gap-1.5 rounded-lg bg-brand-verdigris px-3 py-1.5 text-xs font-bold text-bg-main hover:opacity-90 disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" />
@@ -307,15 +321,53 @@ function CotizacionCard({
           </>
         )}
 
-        {/* Aprobada pero sin OT (caso borde: la creación de OT falló a medio camino) */}
-        {cotizacion.estado === 'APROBADA' && !cotizacion.orden && (
+        {/* APROBADA: reenviar email + crear OT si no tiene */}
+        {cotizacion.estado === 'APROBADA' && (
+          <>
+            <button
+              onClick={() => onReabrir(cotizacion.id)}
+              disabled={ocupado}
+              title="Reenviar cotización por email"
+              className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs text-text-secondary hover:bg-white/5 disabled:opacity-50"
+            >
+              {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              Volver a enviar
+            </button>
+            {!cotizacion.orden && (
+              <button
+                onClick={() => onAprobar(cotizacion)}
+                disabled={ocupado}
+                className="flex items-center gap-1.5 rounded-lg bg-brand-verdigris px-3 py-1.5 text-xs font-bold text-bg-main hover:opacity-90 disabled:opacity-50"
+              >
+                <Check className="h-3.5 w-3.5" />
+                Crear OT
+              </button>
+            )}
+          </>
+        )}
+
+        {/* CONVERTIDA_OT: solo reenviar email */}
+        {cotizacion.estado === 'CONVERTIDA_OT' && (
           <button
-            onClick={() => onAprobar(cotizacion)}
+            onClick={() => onReabrir(cotizacion.id)}
             disabled={ocupado}
-            className="flex items-center gap-1.5 rounded-lg bg-brand-verdigris px-3 py-1.5 text-xs font-bold text-bg-main hover:opacity-90 disabled:opacity-50"
+            title="Reenviar cotización por email"
+            className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs text-text-secondary hover:bg-white/5 disabled:opacity-50"
           >
-            <Check className="h-3.5 w-3.5" />
-            Crear OT
+            {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            Volver a enviar
+          </button>
+        )}
+
+        {/* RECHAZADA: solo eliminar */}
+        {cotizacion.estado === 'RECHAZADA' && (
+          <button
+            onClick={() => onEliminar(cotizacion.id)}
+            disabled={ocupado}
+            className="flex items-center gap-1.5 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+          >
+            {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            Eliminar
           </button>
         )}
       </div>
@@ -332,6 +384,7 @@ const FILTROS: { label: string; value: EstadoCotizacion | 'TODAS' }[] = [
   { label: 'Aprobadas', value: 'APROBADA' },
   { label: 'Convertidas a OT', value: 'CONVERTIDA_OT' },
   { label: 'Rechazadas', value: 'RECHAZADA' },
+  { label: 'Vencidas', value: 'VENCIDA' },
 ];
 
 export default function QuotesView() {
@@ -348,12 +401,16 @@ export default function QuotesView() {
     setCargando(true);
     setError('');
     try {
-      const [cotRes, tecRes] = await Promise.all([
+      const [cotResult, tecResult] = await Promise.allSettled([
         cachedGet<Cotizacion[]>('/api/v1/cotizaciones', { ttlMs: 30_000 }),
         cachedGet<User[]>('/api/v1/users/tecnicos', { ttlMs: 30_000 }),
       ]);
-      setCotizaciones(cotRes.data);
-      setTecnicos(tecRes.data);
+      if (cotResult.status === 'rejected') {
+        setError('No se pudieron cargar las cotizaciones. Verifica que la API esté corriendo.');
+        return;
+      }
+      setCotizaciones(cotResult.value.data);
+      setTecnicos(tecResult.status === 'fulfilled' ? tecResult.value.data : []);
     } catch {
       setError('No se pudieron cargar las cotizaciones. Verifica que la API esté corriendo.');
     } finally {
@@ -366,6 +423,7 @@ export default function QuotesView() {
   const contadores = useMemo(() => ({
     BORRADOR: cotizaciones.filter((c) => c.estado === 'BORRADOR').length,
     ENVIADA: cotizaciones.filter((c) => c.estado === 'ENVIADA').length,
+    APROBADA: cotizaciones.filter((c) => c.estado === 'APROBADA').length,
     CONVERTIDA_OT: cotizaciones.filter((c) => c.estado === 'CONVERTIDA_OT').length,
     RECHAZADA: cotizaciones.filter((c) => c.estado === 'RECHAZADA').length,
   }), [cotizaciones]);
@@ -381,9 +439,57 @@ export default function QuotesView() {
     try {
       const { data } = await api.patch<Cotizacion>(`/api/v1/cotizaciones/${id}/${endpoint}`);
       setCotizaciones((prev) => prev.map((c) => (c.id === id ? { ...c, estado: data.estado } : c)));
-      setMensaje(texto);
+
+      // Al marcar como ENVIADA también enviar email al cliente automáticamente
+      if (endpoint === 'enviar') {
+        try {
+          const emailRes = await api.post<{ enviado: boolean; emailDestino: string }>(
+            `/api/v1/cotizaciones/${id}/enviar-email`,
+          );
+          setMensaje(`${texto} Email enviado a ${emailRes.data.emailDestino}.`);
+        } catch (emailErr: unknown) {
+          const msg =
+            (emailErr as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+            'el cliente no tiene email registrado';
+          setMensaje(`${texto} (Email no enviado: ${msg})`);
+        }
+      } else {
+        setMensaje(texto);
+      }
     } catch {
       setMensaje('No se pudo actualizar el estado de la cotización.');
+    } finally {
+      setProcesando(null);
+    }
+  };
+
+  const reenviarEmail = async (id: string) => {
+    setProcesando(id);
+    setMensaje('');
+    try {
+      const res = await api.post<{ enviado: boolean; emailDestino: string }>(
+        `/api/v1/cotizaciones/${id}/enviar-email`,
+      );
+      setMensaje(`Email reenviado a ${res.data.emailDestino}.`);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'el cliente no tiene email registrado';
+      setMensaje(`No se pudo reenviar: ${msg}`);
+    } finally {
+      setProcesando(null);
+    }
+  };
+
+  const eliminarCotizacion = async (id: string) => {
+    if (!confirm('¿Eliminar esta cotización rechazada? Esta acción no se puede deshacer.')) return;
+    setProcesando(id);
+    try {
+      await api.delete(`/api/v1/cotizaciones/${id}`);
+      setCotizaciones((prev) => prev.filter((c) => c.id !== id));
+      setMensaje('Cotización eliminada.');
+    } catch {
+      setMensaje('No se pudo eliminar la cotización.');
     } finally {
       setProcesando(null);
     }
@@ -416,6 +522,7 @@ export default function QuotesView() {
   const statCards = [
     { label: 'Borradores', value: contadores.BORRADOR, icon: FileText, color: 'text-text-secondary' },
     { label: 'Enviadas (por aprobar)', value: contadores.ENVIADA, icon: Clock, color: 'text-brand-copper' },
+    { label: 'Aprobadas', value: contadores.APROBADA, icon: CheckCircle2, color: 'text-blue-400' },
     { label: 'Convertidas a OT', value: contadores.CONVERTIDA_OT, icon: CheckCircle2, color: 'text-green-400' },
     { label: 'Rechazadas', value: contadores.RECHAZADA, icon: XCircle, color: 'text-red-400' },
   ];
@@ -440,7 +547,7 @@ export default function QuotesView() {
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {statCards.map((stat) => (
           <div key={stat.label} className="glass-card flex items-center gap-4 p-5">
             <div className={cn('rounded-xl bg-white/5 p-2.5', stat.color)}>
@@ -508,6 +615,8 @@ export default function QuotesView() {
               onEnviar={(id) => void accionEstado(id, 'enviar', 'Cotización marcada como ENVIADA al cliente.')}
               onAprobar={(c) => setAprobarCotizacion(c)}
               onRechazar={(id) => void accionEstado(id, 'rechazar', 'Cotización marcada como RECHAZADA.')}
+              onReabrir={(id) => void reenviarEmail(id)}
+              onEliminar={(id) => void eliminarCotizacion(id)}
               onDescargar={(c, tipo) => void descargar(c, tipo)}
             />
           ))}

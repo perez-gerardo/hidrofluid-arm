@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import {
   Check,
+  ChevronRight,
   Copy,
   Image as ImageIcon,
   Loader2,
@@ -23,6 +24,12 @@ interface GeneratedContent {
   imagenUrl?: string;
 }
 
+interface ImagenGenerada {
+  url: string;
+  publicId: string;
+  origen: string;
+}
+
 interface GenerarLibreTabProps {
   bankImages: { id: string; url: string; titulo: string }[];
   onGuardado: () => void;
@@ -33,8 +40,11 @@ export default function GenerarLibreTab({ bankImages, onGuardado }: GenerarLibre
   const [details, setDetails] = useState('');
   const [plataformas, setPlataformas] = useState<Plataforma[]>(['INSTAGRAM']);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingImagenes, setLoadingImagenes] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [result, setResult] = useState<GeneratedContent | null>(null);
+  const [variantes, setVariantes] = useState<ImagenGenerada[]>([]);
+  const [imagenSeleccionada, setImagenSeleccionada] = useState<string>('');
   const [copied, setCopied] = useState(false);
   const [status, setStatus] = useState('Genera texto e imagen con Gemini y guárdalo en el banco de contenido.');
   const [selectedImagenUrl, setSelectedImagenUrl] = useState<string>('');
@@ -52,22 +62,75 @@ export default function GenerarLibreTab({ bankImages, onGuardado }: GenerarLibre
       return;
     }
     setIsLoading(true);
-    setStatus('Generando caption e imagen...');
+    setVariantes([]);
+    setImagenSeleccionada('');
+    setStatus('Generando caption e imágenes...');
     try {
-      const res = await api.post<GeneratedContent>('/api/v1/ia/generate-content', {
-        tipoServicio: serviceType.trim(),
-        detalles: details.trim() || undefined,
-        plataforma: plataformas,
-        imagenReferenciaUrl: selectedImagenUrl || undefined,
-      });
-      setResult(res.data);
-      setStatus('Contenido generado. Puedes guardarlo en el banco o copiarlo.');
+      const [contentRes, imagenesRes] = await Promise.allSettled([
+        api.post<GeneratedContent>('/api/v1/ia/generate-content', {
+          tipoServicio: serviceType.trim(),
+          detalles: details.trim() || undefined,
+          plataforma: plataformas,
+          imagenReferenciaUrl: selectedImagenUrl || undefined,
+        }),
+        api.post<ImagenGenerada[]>('/api/v1/ia/generate-images', {
+          prompt: `${serviceType.trim()}. ${details.trim()}`.trim(),
+          cantidad: 3,
+          modo: 'publicidad',
+        }),
+      ]);
+
+      const errores: string[] = [];
+
+      if (contentRes.status === 'fulfilled') {
+        setResult(contentRes.value.data);
+      } else {
+        errores.push('No se pudo generar el caption');
+      }
+
+      if (imagenesRes.status === 'fulfilled') {
+        const imgs = imagenesRes.value.data;
+        setVariantes(imgs);
+        if (imgs.length > 0) setImagenSeleccionada(imgs[0].url);
+      } else {
+        errores.push('No se pudieron generar las imágenes');
+      }
+
+      if (errores.length === 0) {
+        setStatus('Caption e imágenes generadas. Elige la imagen que más te guste y guarda.');
+      } else if (errores.length === 2) {
+        setStatus('Error al generar caption e imágenes. Verifica que el agente IA esté configurado.');
+      } else {
+        setStatus(`Generación parcial — ${errores.join(' y ')}. Puedes intentar regenerar.`);
+      }
     } catch {
       setStatus('Error al conectar con la API. Verifica que el backend esté corriendo.');
     } finally {
       setIsLoading(false);
     }
   };
+
+  const regenerarImagenes = async () => {
+    if (!serviceType.trim()) return;
+    setLoadingImagenes(true);
+    setStatus('Generando nuevas variantes de imagen...');
+    try {
+      const res = await api.post<ImagenGenerada[]>('/api/v1/ia/generate-images', {
+        prompt: `${serviceType.trim()}. ${details.trim()}`.trim(),
+        cantidad: 3,
+        modo: 'publicidad',
+      });
+      setVariantes(res.data);
+      if (res.data.length > 0) setImagenSeleccionada(res.data[0].url);
+      setStatus('Nuevas variantes generadas. Elige la que más te guste.');
+    } catch {
+      setStatus('No se pudieron regenerar las imágenes.');
+    } finally {
+      setLoadingImagenes(false);
+    }
+  };
+
+  const imagenFinal = imagenSeleccionada || result?.imagenUrl || '';
 
   const guardarEnBanco = async () => {
     if (!result) return;
@@ -77,7 +140,7 @@ export default function GenerarLibreTab({ bankImages, onGuardado }: GenerarLibre
         titulo: result.titulo,
         texto: result.caption,
         hashtags: result.hashtags,
-        imagenUrl: result.imagenUrl,
+        imagenUrl: imagenFinal || undefined,
         plataforma: plataformas,
       });
       setStatus('Guardado en el banco de contenido.');
@@ -102,6 +165,8 @@ export default function GenerarLibreTab({ bankImages, onGuardado }: GenerarLibre
     setServiceType('');
     setDetails('');
     setResult(null);
+    setVariantes([]);
+    setImagenSeleccionada('');
     setStatus('Genera texto e imagen con Gemini y guárdalo en el banco de contenido.');
   };
 
@@ -216,7 +281,7 @@ export default function GenerarLibreTab({ bankImages, onGuardado }: GenerarLibre
               ) : (
                 <>
                   <Sparkles className="h-5 w-5" />
-                  Generar
+                  Generar (3 imágenes)
                 </>
               )}
             </button>
@@ -241,11 +306,11 @@ export default function GenerarLibreTab({ bankImages, onGuardado }: GenerarLibre
                 )}
               </div>
               <p className="text-sm text-text-secondary">
-                {isLoading ? 'Generando imagen y caption...' : 'El borrador generado aparecerá aquí.'}
+                {isLoading ? 'Generando imágenes y caption...' : 'El borrador generado aparecerá aquí.'}
               </p>
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-text-primary">Vista Previa del Post</h3>
                 <div className="flex gap-2">
@@ -266,16 +331,58 @@ export default function GenerarLibreTab({ bankImages, onGuardado }: GenerarLibre
                 </div>
               </div>
 
-              {result.imagenUrl && (
+              {/* Grid de variantes de imagen */}
+              {variantes.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">
+                      Elige la imagen ({variantes.length} variantes)
+                    </p>
+                    <button
+                      onClick={() => void regenerarImagenes()}
+                      disabled={loadingImagenes}
+                      className="flex items-center gap-1 text-xs text-brand-copper hover:opacity-80 disabled:opacity-40"
+                    >
+                      {loadingImagenes ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                      Nuevas variantes
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {variantes.map((img, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setImagenSeleccionada(img.url)}
+                        className={cn(
+                          'relative overflow-hidden rounded-xl border-2 aspect-square transition-all',
+                          imagenSeleccionada === img.url
+                            ? 'border-brand-copper ring-2 ring-brand-copper/40'
+                            : 'border-border-subtle hover:border-brand-copper/40',
+                        )}
+                      >
+                        <img src={img.url} alt={`Variante ${idx + 1}`} className="h-full w-full object-cover" />
+                        {imagenSeleccionada === img.url && (
+                          <div className="absolute inset-0 bg-brand-copper/20 flex items-center justify-center">
+                            <Check className="h-6 w-6 text-white drop-shadow" />
+                          </div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Preview de imagen seleccionada */}
+              {imagenFinal && (
                 <img
-                  src={result.imagenUrl}
-                  alt="Imagen generada"
-                  className="h-48 w-full rounded-xl object-cover border border-border-subtle"
+                  src={imagenFinal}
+                  alt="Imagen seleccionada"
+                  className="h-40 w-full rounded-xl object-cover border border-border-subtle"
                 />
               )}
 
-              <div className="space-y-4 rounded-xl border border-border-subtle bg-bg-main p-6">
-                <h4 className="text-xl font-bold leading-tight text-text-primary">{result.titulo}</h4>
+              <div className="space-y-3 rounded-xl border border-border-subtle bg-bg-main p-5">
+                <h4 className="text-lg font-bold leading-tight text-text-primary">{result.titulo}</h4>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-text-secondary">{result.caption}</p>
                 <div className="flex flex-wrap gap-2">
                   {result.hashtags.map((tag) => (
@@ -285,6 +392,15 @@ export default function GenerarLibreTab({ bankImages, onGuardado }: GenerarLibre
                   ))}
                 </div>
               </div>
+
+              <button
+                onClick={() => void handleGenerate()}
+                disabled={isLoading}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-border-subtle py-2 text-xs font-semibold text-text-secondary hover:bg-white/5 disabled:opacity-40"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+                Regenerar todo
+              </button>
             </div>
           )}
         </div>

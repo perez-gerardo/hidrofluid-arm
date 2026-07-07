@@ -6,6 +6,7 @@ import { Roles } from '@/common/decorators/roles.decorator';
 import { GeneratePostDto } from './dto/generate-post.dto';
 import { GenerateContentDto } from './dto/generate-content.dto';
 import { GenerateImageDto } from './dto/generate-image.dto';
+import { GenerateMultipleImagesDto } from './dto/generate-multiple-images.dto';
 import { IaService } from './ia.service';
 
 @Controller('ia')
@@ -27,5 +28,10 @@ export class IaController {
   @Post('generate-image')
   generarImagen(@Body() dto: GenerateImageDto) {
     return this.iaService.generarImagen(dto);
+  }
+
+  @Post('generate-images')
+  generarMultiplesImagenes(@Body() dto: GenerateMultipleImagesDto) {
+    return this.iaService.generarMultiplesImagenes(dto);
   }
 }

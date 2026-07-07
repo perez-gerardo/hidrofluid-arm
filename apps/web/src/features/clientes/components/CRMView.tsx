@@ -158,6 +158,20 @@ function ModalNuevoCliente({
   );
 }
 
+const TC_PEN_USD = 3.75; // tipo de cambio referencial
+
+const METODOS_PAGO_PEN = [
+  { value: 'tarjeta', label: 'Tarjeta (+ IGV 18%)' },
+  { value: 'efectivo', label: 'Efectivo (sin IGV)' },
+  { value: 'yape', label: 'Yape (sin IGV)' },
+  { value: 'plin', label: 'Plin (sin IGV)' },
+];
+
+const METODOS_PAGO_USD = [
+  { value: 'tarjeta', label: 'Tarjeta (+ IGV 18%)' },
+  { value: 'transferencia', label: 'Transferencia (sin IGV)' },
+];
+
 function CotizacionRapida({
   cliente,
   onClose,
@@ -168,6 +182,7 @@ function CotizacionRapida({
   const [descripcion, setDescripcion] = useState('');
   const [items, setItems] = useState([{ concepto: '', cantidad: 1, precioUnit: 0 }]);
   const [moneda, setMoneda] = useState<'PEN' | 'USD'>('PEN');
+  const [metodoPago, setMetodoPago] = useState('efectivo');
   const [notas, setNotas] = useState('');
   const [cotizacionCreada, setCotizacionCreada] = useState<Cotizacion | null>(null);
   const [error, setError] = useState('');
@@ -175,8 +190,10 @@ function CotizacionRapida({
   const [descargando, setDescargando] = useState<'pdf' | 'docx' | null>(null);
 
   const subtotal = items.reduce((acc, item) => acc + Number(item.cantidad || 0) * Number(item.precioUnit || 0), 0);
-  const igv = Math.round(subtotal * 0.18 * 100) / 100;
+  const aplicaIgv = metodoPago === 'tarjeta';
+  const igv = aplicaIgv ? Math.round(subtotal * 0.18 * 100) / 100 : 0;
   const total = Math.round((subtotal + igv) * 100) / 100;
+  const simbolo = moneda === 'USD' ? 'US$' : 'S/';
 
   const actualizarItem = (index: number, field: 'concepto' | 'cantidad' | 'precioUnit', value: string | number) => {
     setItems((actuales) => actuales.map((item, i) => i === index ? { ...item, [field]: value } : item));
@@ -188,6 +205,24 @@ function CotizacionRapida({
 
   const quitarItem = (index: number) => {
     setItems((actuales) => actuales.length === 1 ? actuales : actuales.filter((_, i) => i !== index));
+  };
+
+  const cambiarMoneda = (nuevaMoneda: 'PEN' | 'USD') => {
+    if (nuevaMoneda === moneda) return;
+    // Convertir precios existentes al cambiar de moneda
+    setItems((actuales) => actuales.map((item) => ({
+      ...item,
+      precioUnit: nuevaMoneda === 'USD'
+        ? Math.round((item.precioUnit / TC_PEN_USD) * 100) / 100
+        : Math.round(item.precioUnit * TC_PEN_USD * 100) / 100,
+    })));
+    // Al cambiar moneda, resetear método de pago a opción válida para la nueva moneda
+    if (nuevaMoneda === 'USD' && (metodoPago === 'yape' || metodoPago === 'plin')) {
+      setMetodoPago('efectivo');
+    } else if (nuevaMoneda === 'PEN' && metodoPago === 'transferencia') {
+      setMetodoPago('efectivo');
+    }
+    setMoneda(nuevaMoneda);
   };
 
   const guardar = async () => {
@@ -208,6 +243,7 @@ function CotizacionRapida({
         clienteId: cliente.id,
         descripcion,
         moneda,
+        metodoPago,
         validaHasta: validaHasta.toISOString(),
         notas,
         items: itemsValidos,
@@ -298,13 +334,32 @@ function CotizacionRapida({
         </button>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <select value={moneda} onChange={(e) => setMoneda(e.target.value as 'PEN' | 'USD')} className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary">
-          <option value="PEN">Soles (PEN)</option>
-          <option value="USD">Dolares (USD)</option>
-        </select>
-        <div className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-secondary">
-          Total: <span className="font-bold text-text-primary">{moneda === 'USD' ? 'US$' : 'S/'} {total.toFixed(2)}</span>
+        <div className="space-y-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Moneda</p>
+          <select value={moneda} onChange={(e) => cambiarMoneda(e.target.value as 'PEN' | 'USD')} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary">
+            <option value="PEN">Soles (PEN)</option>
+            <option value="USD">Dolares (USD)</option>
+          </select>
+          {moneda === 'USD' && (
+            <p className="text-xs text-text-secondary">TC referencial: S/ {TC_PEN_USD} por US$</p>
+          )}
         </div>
+        <div className="space-y-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Forma de pago</p>
+          <select value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary">
+            {(moneda === 'USD' ? METODOS_PAGO_USD : METODOS_PAGO_PEN).map((m) => (
+              <option key={m.value} value={m.value}>{m.label}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-sm text-text-secondary space-y-1">
+        <div className="flex justify-between"><span>Subtotal</span><span className="font-medium text-text-primary">{simbolo} {subtotal.toFixed(2)}</span></div>
+        {aplicaIgv
+          ? <div className="flex justify-between"><span>IGV 18%</span><span className="text-text-primary">{simbolo} {igv.toFixed(2)}</span></div>
+          : <div className="flex justify-between"><span>IGV</span><span className="text-green-400 font-medium">Sin IGV</span></div>
+        }
+        <div className="flex justify-between border-t border-border-subtle pt-1 mt-1"><span className="font-bold text-text-primary">TOTAL</span><span className="font-bold text-lg text-text-primary">{simbolo} {total.toFixed(2)}</span></div>
       </div>
       <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} placeholder="Notas o condiciones comerciales" className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
       {error && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
@@ -515,9 +570,10 @@ export default function CRMView() {
             )}
             {accion === 'opciones' && (
               <div className="space-y-3 p-6">
+                {mensaje && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">{mensaje}</p>}
                 <button onClick={() => setAccion('detalle')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><Eye className="h-4 w-4 text-brand-copper" />Ver datos completos</button>
                 <button onClick={() => setAccion('cotizacion')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><FileText className="h-4 w-4 text-brand-verdigris" />Crear cotizacion</button>
-                <button onClick={() => desactivar(clienteAccion)} className="w-full flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-left text-sm text-red-300 hover:bg-red-500/20"><Trash2 className="h-4 w-4" />Desactivar cliente</button>
+                <button onClick={() => void desactivar(clienteAccion)} className="w-full flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-left text-sm text-red-300 hover:bg-red-500/20"><Trash2 className="h-4 w-4" />Desactivar cliente</button>
               </div>
             )}
             {accion === 'cotizacion' && <CotizacionRapida cliente={clienteAccion} onClose={(msg) => { if (msg) setMensaje(msg); setAccion(msg ? 'detalle' : null); }} />}

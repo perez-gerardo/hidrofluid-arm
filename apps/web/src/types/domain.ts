@@ -46,6 +46,7 @@ export interface Cotizacion {
   igv: number;
   total: number;
   moneda: Moneda;
+  metodoPago?: string | null;
   estado: EstadoCotizacion;
   validaHasta: string;
   notas?: string;

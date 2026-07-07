@@ -1,6 +1,7 @@
 ## Infraestructura de Render — Hidrofluid Service AI
 ## Este archivo describe todos los servicios en un solo lugar.
 ## Render lo detecta automáticamente al conectar el repositorio.
+## Documentación: https://render.com/docs/blueprint-spec
 
 services:
   # ─── API NestJS ──────────────────────────────────────────────────────────────
@@ -8,7 +9,7 @@ services:
     name: hidrofluid-api
     runtime: node
     region: oregon
-    plan: free
+    plan: starter         # $7/mes — sin cold start. Cambiar a "free" si solo es demo.
 
     rootDir: .
     buildCommand: >
@@ -42,13 +43,31 @@ services:
       - key: AGENTS_ENCRYPTION_KEY
         generateValue: true
       - key: FRONTEND_URL
-        value: https://hidrofluid.vercel.app  # cambiar por la URL real de Vercel
-      # Las siguientes se ponen manualmente en el dashboard de Render:
-      # GEMINI_API_KEY
-      # CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET
-      # META_APP_ID / META_APP_SECRET / META_PAGE_ACCESS_TOKEN / META_PAGE_ID / META_IG_USER_ID
-      # BREVO_API_KEY / BREVO_FROM_EMAIL / BREVO_FROM_NAME
-      # AUTOMATION_WEBHOOK_SECRET / N8N_WEBHOOK_CLIENTE_CREADO / N8N_WEBHOOK_OT_COMPLETADA
+        value: https://hidrofluid.vercel.app  # CAMBIAR por tu URL real de Vercel
+      # ── Agregar estas manualmente en el dashboard de Render ──────────────────
+      # GEMINI_API_KEY                    (aistudio.google.com)
+      # CLOUDINARY_CLOUD_NAME
+      # CLOUDINARY_API_KEY
+      # CLOUDINARY_API_SECRET
+      # BREVO_API_KEY
+      # BREVO_FROM_EMAIL                  (ej: noreply@hidrofluid.com)
+      # BREVO_FROM_NAME                   (ej: Hidrofluid Service S.A.C.)
+      # META_APP_ID                       (opcional — para publicar en FB/IG)
+      # META_APP_SECRET
+      # META_PAGE_ACCESS_TOKEN
+      # META_PAGE_ID
+      # META_IG_USER_ID
+      # AUTOMATION_WEBHOOK_SECRET         (opcional — para n8n)
+      # N8N_WEBHOOK_CLIENTE_CREADO
+      # N8N_WEBHOOK_OT_COMPLETADA
+
+  # ─── Redis ────────────────────────────────────────────────────────────────────
+  - type: redis
+    name: hidrofluid-redis
+    region: oregon
+    plan: free            # 25 MB — más que suficiente para caché de KPIs
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []       # solo accesible desde servicios de Render (seguro)
 
 # ─── Base de datos PostgreSQL ──────────────────────────────────────────────────
 databases:
@@ -56,8 +75,4 @@ databases:
     databaseName: hidrofluid_prod
     user: hidrofluid
     region: oregon
-    plan: free  # gratis 90 días, luego $7/mes
-
-# ─── Redis ─────────────────────────────────────────────────────────────────────
-# Redis se crea manualmente en el dashboard (tipo: Redis, plan: free = 25 MB)
-# El plan free de Render Redis solo está disponible en el dashboard, no en YAML.
+    plan: free            # 90 días gratis, luego $7/mes (1 GB storage)

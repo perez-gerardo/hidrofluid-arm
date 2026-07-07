@@ -320,7 +320,9 @@ function ModalGenerarIA({
       onGenerado();
       onClose();
     } catch (err: unknown) {
-      const mensaje = err instanceof Error ? err.message : 'Error al generar contenido';
+      const mensaje =
+        (err as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensaje ??
+        (err instanceof Error ? err.message : 'Error al generar contenido');
       setError(mensaje);
     } finally {
       setGenerando(false);

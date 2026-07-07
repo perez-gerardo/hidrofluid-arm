@@ -476,8 +476,9 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
       const { data } = await api.patch<User>(`/api/v1/users/${worker.id}/reactivar`);
       setWorkers((ws) => ws.map((w) => (w.id === worker.id ? data : w)));
       notify(`${worker.nombre} reactivado.`);
-    } catch {
-      notify('No se pudo reactivar.', 'err');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensaje;
+      notify(msg ?? 'No se pudo reactivar.', 'err');
     }
   };
 

@@ -20,6 +20,7 @@ interface DatosCotizacionDocx {
   igv: number;
   total: number;
   moneda: string;
+  metodoPago?: string | null;
   validaHasta: Date;
   notas?: string | null;
   cliente: {
@@ -86,6 +87,7 @@ export class CotizacionDocxService {
     // impreso mostraba un total distinto al que quedó realmente guardado en la base de datos.
     result = this.reemplazarFilasItems(result, c.items, c.moneda);
     result = this.reemplazarBloqueTotales(result, c, c.moneda);
+
     return result;
   }
 
@@ -110,17 +112,34 @@ export class CotizacionDocxService {
 
   private reemplazarBloqueTotales(
     xml: string,
-    totales: { subtotal: number; igv: number; total: number },
+    c: DatosCotizacionDocx,
     moneda: string,
   ) {
     const marker = /(<\/w:tbl>)[\s\S]*?(<w:p\s[^>]*w14:paraId="0000002C")/;
-    const bloque = [
-      this.parrafoTotal('Subtotal', this.moneda(totales.subtotal, moneda), false),
-      this.parrafoTotal('IGV 18%', this.moneda(totales.igv, moneda), false),
-      this.parrafoTotal('TOTAL', this.moneda(totales.total, moneda), true),
-    ].join('');
+    const igvLabel = c.igv > 0 ? 'IGV 18%' : 'Sin IGV';
+    const igvValor = c.igv > 0 ? this.moneda(c.igv, moneda) : 'No aplica';
+    const pagoLabel = c.metodoPago
+      ? `Forma de pago: ${this.nombrePago(c.metodoPago)}`
+      : '';
+    const bloqueArr = [
+      this.parrafoTotal('Subtotal', this.moneda(c.subtotal, moneda), false),
+      this.parrafoTotal(igvLabel, igvValor, false),
+      this.parrafoTotal('TOTAL', this.moneda(c.total, moneda), true),
+      ...(pagoLabel ? [this.parrafoTotal(pagoLabel, '', false)] : []),
+    ];
 
-    return xml.replace(marker, `$1${bloque}$2`);
+    return xml.replace(marker, `$1${bloqueArr.join('')}$2`);
+  }
+
+  private nombrePago(metodo: string): string {
+    const nombres: Record<string, string> = {
+      tarjeta: 'Tarjeta (incluye IGV 18%)',
+      efectivo: 'Efectivo',
+      yape: 'Yape',
+      plin: 'Plin',
+      transferencia: 'Transferencia bancaria',
+    };
+    return nombres[metodo] ?? metodo;
   }
 
   private parrafoTotal(label: string, value: string, strong: boolean) {

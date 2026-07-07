@@ -1,742 +1,880 @@
-# GUÍA COMPLETA DEL PROGRAMA — HIDROFLUID SERVICE AI
-> Manual de usuario paso a paso para todos los roles del sistema  
-> Sistema de Gestión Empresarial con IA para HIDROFLUID SERVICE S.A.C.  
-> Versión: Julio 2026
+# GUÍA DEL PROGRAMA — HIDROFLUID SERVICE AI
+> Manual de Usuario y Técnico — Versión 2.0  
+> Sistema de Gestión Empresarial con Inteligencia Artificial  
+> TECSUP Lima 2026 — Proyecto de Tesis
 
 ---
 
-## INTRODUCCIÓN
+## TABLA DE CONTENIDOS
 
-Este documento es la guía oficial de uso del sistema **Hidrofluid Service AI**. Explica paso a paso qué puede hacer cada usuario según su rol, cómo acceder a cada función y qué esperar del sistema en cada situación.
-
-El sistema tiene **3 roles de usuario:**
-
-| Rol | Quién lo usa | Acceso |
-|-----|-------------|--------|
-| **ADMIN** | Administrador del sistema (cuenta principal: `admin@hidrofluid.com`) | Acceso total a TODO |
-| **GERENTE** | Jefe de operaciones / responsable de marketing | Todo excepto gestión de cuentas de usuario |
-| **TECNICO** | Técnico de campo | Solo sus propias Órdenes de Trabajo |
-
----
-
-## PARTE 1: ACCESO AL SISTEMA
-
-### 1.1 Cómo iniciar sesión
-
-1. Abrir el navegador web (Chrome, Edge o Firefox — recomendado Chrome)
-2. Ingresar la URL del sistema: `http://localhost:3000` (local) o la URL de producción si ya fue desplegado
-3. Aparecerá la pantalla de login con el logo de Hidrofluid
-4. Ingresar **Email** y **Contraseña**
-5. Hacer clic en **"Iniciar sesión"**
-
-**Cuentas de acceso inicial (cambiar contraseñas al primer uso):**
-
-| Email | Contraseña inicial | Rol |
-|-------|--------------------|-----|
-| `admin@hidrofluid.com` | La configurada al hacer seed | ADMIN |
-| `gerente@hidrofluid.com` | La configurada al hacer seed | GERENTE |
-| `tecnico@hidrofluid.com` | La configurada al hacer seed | TECNICO |
-
-> **Importante:** La cuenta `admin@hidrofluid.com` es PERMANENTE y no puede eliminarse, desactivarse ni cambiarle el rol. Es la única garantía de acceso al sistema.
-
-### 1.2 Pantalla de inicio (Dashboard)
-
-Después de iniciar sesión, todos los roles llegan al **Dashboard** (excepto los técnicos que van directo a sus OTs). El Dashboard muestra:
-- Total de clientes activos
-- Total de órdenes de trabajo (por estado)
-- Ingresos del período seleccionado
-- Gráficos de actividad
-- Órdenes recientes
-
-### 1.3 Navegación por el menú lateral (Sidebar)
-
-El menú lateral izquierdo tiene los siguientes módulos (según el rol):
-
-| Módulo | ADMIN | GERENTE | TECNICO |
-|--------|-------|---------|---------|
-| Dashboard | ✅ | ✅ | ❌ |
-| Clientes (CRM) | ✅ | ✅ | ❌ |
-| Cotizaciones | ✅ | ✅ | ❌ |
-| Órdenes de Trabajo | ✅ | ✅ | ✅ (solo las suyas) |
-| Banco de Contenido | ✅ | ✅ | ❌ |
-| Reportes | ✅ | ✅ | ❌ |
-| Personal / Staff | ✅ | ❌ | ❌ |
-| Automatizaciones | ✅ | ✅ | ❌ |
-| Agentes IA | ✅ | ✅ | ❌ |
+1. [Acceso al Sistema](#1-acceso-al-sistema)
+2. [Panel Principal (Dashboard)](#2-panel-principal-dashboard)
+3. [Gestión de Clientes (CRM)](#3-gestión-de-clientes-crm)
+4. [Cotizaciones](#4-cotizaciones)
+5. [Órdenes de Trabajo](#5-órdenes-de-trabajo)
+6. [Banco de Contenido de Marketing](#6-banco-de-contenido-de-marketing)
+7. [Generador IA Libre](#7-generador-ia-libre)
+8. [Publicación en Redes Sociales (Meta)](#8-publicación-en-redes-sociales-meta)
+9. [Reportes y Exportación Excel](#9-reportes-y-exportación-excel)
+10. [Gestión de Personal (Staff)](#10-gestión-de-personal-staff)
+11. [Automatizaciones (n8n)](#11-automatizaciones-n8n)
+12. [Configuración de Agentes IA](#12-configuración-de-agentes-ia)
+13. [Flujo Completo de Negocio (paso a paso)](#13-flujo-completo-de-negocio-paso-a-paso)
+14. [Roles y Permisos](#14-roles-y-permisos)
+15. [Preguntas Frecuentes](#15-preguntas-frecuentes)
 
 ---
 
-## PARTE 2: GUÍA DEL ADMINISTRADOR (ADMIN)
+## 1. ACCESO AL SISTEMA
 
-El ADMIN tiene acceso total al sistema. Es el único rol que puede gestionar las cuentas de usuario.
+### 1.1 Requisitos para el usuario
 
-### 2.1 Gestión de Personal (Staff)
+No se necesita instalar ningún programa. Solo necesitas:
+- Un navegador web moderno (Chrome, Firefox, Edge, Safari)
+- Conexión a internet (o conexión a la red local si el servidor está en la empresa)
+- Credenciales (email + contraseña) entregadas por el administrador
 
-Módulo ubicado en: **Menú lateral → Personal**
+### 1.2 Pantalla de login
 
-#### Crear un usuario nuevo
-1. Ir a **Personal** en el menú lateral
-2. Hacer clic en el botón **"+ Nuevo usuario"** (esquina superior derecha)
-3. Completar el formulario:
-   - **Nombre** y **Apellido** (obligatorios)
-   - **Email** (obligatorio, debe ser único — ya no puede repetirse)
-   - **Contraseña** inicial (mínimo 8 caracteres, debe contener mayúsculas, minúsculas y números)
-   - **Rol:** ADMIN, GERENTE o TECNICO
-   - **Teléfono** (opcional)
-4. Hacer clic en **"Crear usuario"**
-5. El nuevo usuario puede iniciar sesión inmediatamente
+**URL de acceso:** `http://localhost:3000` (desarrollo) o `https://hidrofluid.vercel.app` (producción)
 
-> **Nota:** Si se crea otro usuario ADMIN, ese será un "administrador secundario". Solo `admin@hidrofluid.com` es el administrador principal permanente.
+**Pasos para ingresar:**
+1. Abrir el navegador e ir a la URL del sistema
+2. En el campo **Correo electrónico**, escribir el email de trabajo asignado (ej: `gerente@hidrofluid.com`)
+3. En el campo **Contraseña**, escribir la contraseña segura
+4. Hacer clic en el botón **Ingresar al sistema**
+5. Si los datos son correctos, el sistema redirige automáticamente al Dashboard
+6. Si hay error, aparece un mensaje en rojo indicando el problema
 
-#### Ver la lista de usuarios
-- La pantalla de Personal muestra una tabla con todos los usuarios
-- Se puede filtrar por **nombre** o **estado** (activos/inactivos)
-- Cada fila muestra: nombre, email, rol, estado (activo/inactivo), fecha de creación
+**Notas de seguridad:**
+- Después de 5 intentos fallidos consecutivos, el sistema bloquea el acceso por 60 segundos
+- La sesión dura 7 días — no necesitas iniciar sesión todos los días
+- Para salir, hacer clic en el ícono de usuario (arriba a la derecha) → **Cerrar sesión**
 
-#### Editar un usuario
-1. Hacer clic en el usuario a editar en la tabla
-2. Se abre un panel lateral con los campos editables
-3. Modificar los campos deseados
-4. Hacer clic en **"Guardar cambios"**
+### 1.3 Cambiar contraseña
 
-> **Restricción:** No se puede cambiar el email ni el rol de `admin@hidrofluid.com`
-
-#### Desactivar un usuario
-1. En la tabla de Personal, hacer clic en el usuario
-2. Cambiar el interruptor **"Activo"** a OFF
-3. El usuario ya no podrá iniciar sesión (no se elimina, solo se desactiva)
-4. Sus datos históricos (OTs, cotizaciones) se conservan intactos
-
-#### Reactivar un usuario desactivado
-1. En la tabla de Personal, activar el filtro **"Mostrar inactivos"**
-2. Encontrar al usuario desactivado
-3. Hacer clic en el botón **"Reactivar"**
-
-#### Cambiar contraseña de un usuario
-1. Hacer clic en el usuario en la tabla de Personal
-2. Desplazarse hasta la sección **"Cambiar contraseña"**
-3. Ingresar la nueva contraseña (mínimo 8 caracteres)
-4. Hacer clic en **"Actualizar contraseña"**
-
-> El usuario afectado deberá iniciar sesión con la nueva contraseña en su próximo acceso.
+1. Hacer clic en el ícono de usuario (Header, arriba a la derecha)
+2. Ir a **Mi Perfil**
+3. En la sección **Cambiar contraseña**, ingresar:
+   - Contraseña actual
+   - Nueva contraseña (mínimo 6 caracteres)
+   - Confirmar nueva contraseña
+4. Hacer clic en **Guardar cambios**
 
 ---
 
-### 2.2 Configuración de Agentes IA (Credenciales)
+## 2. PANEL PRINCIPAL (DASHBOARD)
 
-Módulo ubicado en: **Menú lateral → Agentes IA**
+### 2.1 Qué muestra el Dashboard
 
-Este módulo permite configurar las credenciales de los servicios externos de IA. **Las API keys se guardan cifradas (AES-256-GCM) — nunca se muestran completas en pantalla.**
+El Dashboard es la primera pantalla que ves al ingresar. Muestra un resumen en tiempo real del estado del negocio.
 
-#### Configurar Google Gemini AI
-1. Ir a **Agentes IA**
-2. Buscar la tarjeta **"Google Gemini"**
-3. Hacer clic en **"Configurar"**
-4. Ingresar:
-   - **API Key de Gemini** (obtenida en `aistudio.google.com` → "Get API Key")
-   - **Modelo** (recomendado: `gemini-2.0-flash`)
-5. Hacer clic en **"Guardar"**
-6. Hacer clic en **"Probar conexión"** — debe aparecer "✅ Conectado"
+**KPIs principales (4 tarjetas superiores):**
+| Indicador | Qué mide |
+|-----------|----------|
+| **Órdenes del día** | Cuántas OTs están activas hoy (PENDIENTE + EN_PROCESO) |
+| **Ingresos mensuales** | Total en soles de OTs COMPLETADAS este mes |
+| **Clientes activos** | Total de clientes activos en el sistema |
+| **Servicios pendientes** | OTs en estado PENDIENTE esperando ser iniciadas |
 
-#### Configurar Cloudinary (almacenamiento de imágenes)
-1. En **Agentes IA**, buscar la tarjeta **"Cloudinary"**
-2. Hacer clic en **"Configurar"**
-3. Ingresar los 3 datos de tu cuenta Cloudinary (en `cloudinary.com/console`):
-   - **Cloud Name** (ej: `dxyz12345`)
-   - **API Key** (número largo)
-   - **API Secret**
-4. Hacer clic en **"Guardar"** → **"Probar conexión"**
+**KPIs financieros (3 tarjetas secundarias):**
+| Indicador | Qué mide |
+|-----------|----------|
+| **Margen de ganancia (mes)** | Total cotizado − inversión en trabajos completados |
+| **Inversión en trabajos (mes)** | Suma de costos ejecutados en OTs completadas este mes |
+| **Días promedio de cierre** | Promedio de días entre `fechaInicio` y `fechaFin` de OTs completadas |
 
-#### Configurar Meta (Facebook + Instagram)
+**Gráficos:**
+- **Rendimiento de Ingresos** — Gráfico de área mostrando ingresos por día en los últimos 7 o 30 días
+- **Servicios por Día** — Gráfico de barras con cantidad de servicios ejecutados por día
 
-> **Prerrequisito:** Se necesita una App en Meta for Developers y vincular la Página de Facebook + cuenta de Instagram Business.
+### 2.2 Cambiar rango temporal
 
-1. En **Agentes IA**, desplazarse a la sección **"Redes Sociales"**
-2. Buscar la tarjeta **"Meta (Facebook + Instagram)"**
-3. Hacer clic en **"Configurar"**
-4. Completar los 5 campos (todos obtenidos en `developers.facebook.com`):
-   - **App ID** — ID de tu aplicación Meta
-   - **App Secret** — Secreto de tu aplicación Meta
-   - **Page Access Token** — Token de acceso de larga duración (~60 días) de tu Página de Facebook
-   - **Page ID** — ID numérico de tu Página de Facebook
-   - **Instagram Business Account ID** — ID de tu cuenta de Instagram Business vinculada a la Página
-5. Hacer clic en **"Guardar"**
-6. Hacer clic en **"Probar conexión"** — debe mostrar el nombre de tu Página y tu usuario de Instagram
+En el gráfico de Ingresos, el menú desplegable (arriba a la derecha del gráfico) permite elegir:
+- **Últimos 7 días** — vista semanal de rendimiento
+- **Último mes** — vista mensual de tendencia
 
-> **Importante:** El Page Access Token expira cada ~60 días. El sistema muestra la fecha de expiración. Hay que renovarlo antes de que venza.
+### 2.3 Frecuencia de actualización
+
+- Los KPIs del dashboard se almacenan en **caché Redis por 20 segundos**
+- Refrescar la página dentro de esos 20 segundos devuelve datos cacheados (respuesta instantánea)
+- Pasados 20 segundos, los datos se recalculan consultando la base de datos
 
 ---
 
-### 2.3 Módulo de Automatizaciones
+## 3. GESTIÓN DE CLIENTES (CRM)
 
-Módulo ubicado en: **Menú lateral → Automatizaciones**
+### 3.1 Ver lista de clientes
 
-Muestra el estado de los 4 flujos automáticos del sistema:
+1. En el menú lateral, hacer clic en **Clientes**
+2. Se muestra la lista de todos los clientes activos
+3. Controles disponibles:
+   - **Buscador** — filtrar por nombre, RUC o empresa en tiempo real
+   - **Activos / Todos** — cambiar entre ver solo activos o incluir inactivos
+4. Cada fila muestra: nombre, tipo, RUC (si aplica), teléfono, email, estado
 
-| Flujo | Cuándo se dispara | Estado esperado |
-|-------|-------------------|----------------|
-| Email bienvenida cliente | Al crear un cliente nuevo en CRM | ✅ Activo (si n8n está configurado) |
-| Notificación OT completada | Cuando una OT cambia a COMPLETADA | ✅ Activo (si n8n está configurado) |
-| Contenido automático desde OT | Cuando una OT se completa | ✅ Activo (siempre) |
-| Publicación en redes | Manual — al hacer clic en "Publicar" | ✅ Activo (si Meta está configurado) |
+### 3.2 Agregar un nuevo cliente
 
----
+1. Hacer clic en el botón **+ Nuevo Cliente** (azul, arriba a la derecha)
+2. Aparece el panel de registro con los campos:
+   - **Tipo de cliente** ← Seleccionar: Empresa o Persona Natural
+   - **Nombre / Razón social** ← Nombre completo o razón social de la empresa
+   - **RUC** ← Solo para EMPRESA — 11 dígitos (opcional pero recomendado)
+   - **Persona de contacto** ← Nombre del representante o encargado
+   - **Teléfono** ← Obligatorio — número de contacto principal
+   - **Email** ← Para recibir cotizaciones (opcional)
+   - **Dirección** ← Dirección completa (opcional)
+   - **Notas internas** ← Comentarios que solo ve el equipo interno (no el cliente)
+3. Hacer clic en **Guardar cliente**
+4. El sistema guarda y envía automáticamente un **email de bienvenida** (si n8n está configurado)
+5. El cliente aparece inmediatamente en la lista
 
-### 2.4 Reportes
+**¿Qué pasa si el RUC ya existe?** El sistema muestra un error indicando que ya existe un cliente con ese RUC. Se debe verificar si no fue registrado antes con otro nombre.
 
-Módulo ubicado en: **Menú lateral → Reportes**
+### 3.3 Ver detalle de un cliente
 
-El ADMIN y GERENTE pueden ver todos los reportes del sistema.
+1. Hacer clic en el nombre del cliente en la lista
+2. Se abre el panel de detalle con:
+   - **Información general** — todos los datos registrados
+   - **Equipos** — listado de maquinaria o equipos del cliente en el sistema
+   - **Historial de cotizaciones** — todas las cotizaciones con sus estados
+   - **Historial de OTs** — todas las órdenes de trabajo del cliente
 
-#### Ver reporte de ingresos
-1. Ir a **Reportes**
-2. Seleccionar el **período** (última semana, mes, trimestre o rango personalizado)
-3. El sistema muestra:
-   - Total de ingresos del período (cotizaciones aprobadas)
-   - Total de margen bruto
-   - Gráfico de ingresos por mes
-   - Top 5 clientes por facturación
+### 3.4 Editar datos de un cliente
 
-#### Ver reporte de Órdenes de Trabajo
-1. En la misma pantalla de Reportes
-2. Ver la sección **"Órdenes de Trabajo"**:
-   - OTs totales, completadas, en proceso, canceladas
-   - Tiempo promedio de resolución
-   - OTs por técnico
+1. En el panel de detalle, hacer clic en el ícono de edición (lápiz)
+2. Modificar los campos que necesitas cambiar
+3. Hacer clic en **Guardar cambios**
 
-#### Exportar a Excel
-1. En cualquier sección de Reportes
-2. Hacer clic en el botón **"Exportar Excel"** (esquina superior derecha)
-3. Se descarga automáticamente un archivo `.xlsx` con los datos del período seleccionado
-4. El archivo contiene varias hojas: Resumen, Ingresos, OTs, Clientes
+### 3.5 Desactivar un cliente
 
----
+Los clientes no se borran — se desactivan para preservar el historial.
 
-## PARTE 3: GUÍA DEL GERENTE (GERENTE)
+1. En la lista de clientes, hacer clic en los tres puntos (**⋮**) de la fila del cliente
+2. Seleccionar **Desactivar**
+3. Confirmar la acción
+4. El cliente desaparece de la vista de activos pero sigue existiendo en "Todos"
+5. Para reactivarlo: cambiar el filtro a "Todos", buscar el cliente, y usar **Reactivar**
 
-El GERENTE tiene acceso a todo excepto la gestión de cuentas de usuario (no puede ver ni crear personal).
+### 3.6 Crear cotización directamente desde el cliente
 
-### 3.1 Módulo CRM — Gestión de Clientes
-
-Módulo ubicado en: **Menú lateral → Clientes**
-
-#### Ver todos los clientes
-1. Ir a **Clientes** en el menú
-2. Se muestra una tabla con todos los clientes activos
-3. Se puede buscar por **nombre, RUC o email** usando el campo de búsqueda
-4. Se puede filtrar por tipo: **Empresa** o **Persona Natural**
-
-#### Registrar un cliente nuevo
-1. Hacer clic en **"+ Nuevo cliente"**
-2. Completar el formulario:
-
-**Para EMPRESA:**
-- Tipo de cliente: Empresa
-- Razón social (obligatorio)
-- RUC (obligatorio, 11 dígitos, único en el sistema)
-- Contacto principal (nombre del representante)
-- Teléfono (obligatorio)
-- Email (opcional — si se ingresa, recibirá emails automáticos)
-- Dirección (opcional)
-- Notas internas (opcional)
-
-**Para PERSONA NATURAL:**
-- Tipo de cliente: Persona Natural
-- Nombre completo (obligatorio)
-- Teléfono (obligatorio)
-- Email (opcional)
-- Dirección (opcional)
-
-3. Hacer clic en **"Guardar cliente"**
-4. Si se configuró n8n, el cliente recibirá automáticamente un email de bienvenida
-
-#### Editar datos de un cliente
-1. Hacer clic en el nombre del cliente en la tabla
-2. Se abre el panel de detalle del cliente
-3. Hacer clic en **"Editar"**
-4. Modificar los campos necesarios
-5. Hacer clic en **"Guardar cambios"**
-
-#### Ver historial de un cliente
-Al hacer clic en un cliente, el panel muestra:
-- Datos del cliente
-- Lista de sus cotizaciones (con estados)
-- Lista de sus Órdenes de Trabajo
-- Lista de sus equipos registrados
-
-#### Desactivar un cliente
-> Se usa cuando un cliente ya no opera. Sus datos históricos se conservan.
-1. Abrir el detalle del cliente
-2. Hacer clic en **"Desactivar cliente"**
-3. El cliente desaparece del listado principal (puede recuperarse con el filtro "Inactivos")
+En el panel de detalle del cliente, hacer clic en **+ Nueva cotización** — esto abre el formulario de cotización con el cliente ya seleccionado.
 
 ---
 
-### 3.2 Módulo de Cotizaciones
+## 4. COTIZACIONES
 
-Módulo ubicado en: **Menú lateral → Cotizaciones**
-
-#### Crear una cotización nueva
-1. Ir a **Cotizaciones**
-2. Hacer clic en **"+ Nueva cotización"**
-3. Completar el formulario:
-   - **Cliente:** Buscar y seleccionar el cliente (debe estar registrado en CRM)
-   - **Descripción:** Resumen del trabajo a cotizar
-   - **Moneda:** PEN (Soles) o USD (Dólares)
-   - **Válida hasta:** Fecha de vencimiento de la oferta
-   - **Ítems:** Agregar líneas de detalle:
-     - Concepto (descripción del servicio/producto)
-     - Cantidad
-     - Precio unitario
-     - El sistema calcula subtotal automáticamente
-   - **Notas:** Observaciones para el cliente (aparecen en el DOCX)
-4. El sistema calcula automáticamente:
-   - Subtotal (suma de ítems)
-   - IGV (18% del subtotal)
-   - Total (subtotal + IGV)
-5. Hacer clic en **"Crear cotización"**
-6. Se genera automáticamente el número `COT-2026-001` (correlativo único)
-
-#### Transiciones de estado de una cotización
+### 4.1 Estados de una cotización
 
 ```
 BORRADOR → ENVIADA → APROBADA → CONVERTIDA_OT
-                  ↘ RECHAZADA
-         ↓
-       VENCIDA (automático si pasa la fecha sin respuesta)
+                   ↘ RECHAZADA
+         ↘ VENCIDA (si supera la fecha validaHasta sin respuesta)
 ```
 
-Para avanzar el estado:
-1. Abrir la cotización desde la tabla
-2. Usar los botones de acción según el estado actual:
-   - En BORRADOR: **"Enviar cotización"** → cambia a ENVIADA
-   - En ENVIADA: **"Marcar como aprobada"** o **"Rechazar"**
-   - En APROBADA: **"Convertir en Orden de Trabajo"** → crea automáticamente la OT
+| Estado | Color | Significado |
+|--------|-------|-------------|
+| **BORRADOR** | Gris | En preparación — el cliente no la ha visto |
+| **ENVIADA** | Amarillo | Enviada al cliente — esperando respuesta |
+| **APROBADA** | Verde | Cliente aceptó — lista para convertir en OT |
+| **CONVERTIDA_OT** | Azul | Ya se creó la Orden de Trabajo |
+| **RECHAZADA** | Rojo | Cliente rechazó — puede eliminarse |
+| **VENCIDA** | Naranja | Pasó la fecha de validez sin respuesta |
 
-> **Restricción:** No se puede saltar estados. Una cotización no puede pasar de BORRADOR a APROBADA sin pasar por ENVIADA.
+### 4.2 Crear una cotización
 
-#### Descargar cotización en Word (DOCX)
-1. Abrir cualquier cotización (en cualquier estado)
-2. Hacer clic en **"Descargar DOCX"**
-3. Se descarga un archivo Word editable con el formato oficial de HIDROFLUID
-4. El DOCX contiene: logo, datos de la empresa, datos del cliente, tabla de ítems, totales, notas
+1. Ir a **Cotizaciones** → **+ Nueva Cotización**
+2. Seleccionar el **cliente** del desplegable (buscar por nombre o empresa)
+3. Completar los datos:
+   - **Descripción** — breve descripción del trabajo a cotizar
+   - **Válida hasta** — fecha límite de validez (ej: 30 días después de hoy)
+   - **Moneda** — PEN (Soles) o USD (Dólares)
+   - **Método de pago** — tarjeta, efectivo, Yape, Plin o transferencia
+   - **Notas** — comentarios especiales para el cliente (aparecen en el documento)
+4. **Agregar ítems:** Hacer clic en **+ Ítem** para cada línea de servicio:
+   - Concepto (ej: "Diagnóstico de motor eléctrico")
+   - Cantidad (ej: 1)
+   - Precio unitario en la moneda seleccionada
+   - El subtotal se calcula automáticamente
+5. **IGV:** Se aplica automáticamente el 18% **solo si el método de pago es tarjeta**
+6. El **total final** se calcula en tiempo real al ingresar los ítems
+7. Hacer clic en **Guardar cotización**
+8. Se genera el número correlativo: `COT-2026-001`
 
-#### Enviar cotización al cliente por email
+### 4.3 Enviar cotización al cliente por email
+
+1. En la lista de cotizaciones, hacer clic en la cotización (estado BORRADOR)
+2. Hacer clic en el botón **Enviar al cliente**
+3. El sistema:
+   - Cambia el estado a **ENVIADA**
+   - Genera el documento Word (.docx) con todos los datos y ítems
+   - Convierte a PDF en memoria
+   - Envía el email vía Brevo con el PDF adjunto al email del cliente
+4. El cliente recibe un email profesional con el asunto: `Cotización COT-2026-001 — Hidrofluid Service S.A.C.`
+
+### 4.4 Ver y descargar el PDF de una cotización
+
 1. Abrir la cotización
-2. Hacer clic en **"Enviar por email"**
-3. Se envía automáticamente al email del cliente (si tiene email registrado)
-4. El email incluye la cotización en PDF adjunto
+2. Hacer clic en el botón **Descargar PDF** o **Ver documento**
+3. El documento incluye:
+   - Logo y datos de Hidrofluid
+   - Número de cotización y fecha
+   - Datos del cliente
+   - Tabla de ítems con subtotales
+   - IGV (si aplica)
+   - Total final en la moneda seleccionada
+   - Notas especiales
+   - Fecha de validez
 
-> **Nota:** El botón de email aparece en color gris (deshabilitado) si el cliente no tiene email registrado. Ir a Clientes → editar el cliente → agregar email.
+### 4.5 Aprobar una cotización y crear la OT
 
-#### Ver/filtrar cotizaciones
-- Filtrar por estado: BORRADOR, ENVIADA, APROBADA, RECHAZADA, VENCIDA, CONVERTIDA_OT
-- Filtrar por cliente
-- Filtrar por fecha
-- Buscar por número de cotización (ej: COT-2026-001)
+1. Hacer clic en la cotización (estado ENVIADA o BORRADOR)
+2. Hacer clic en **Aprobar**
+3. Completar el modal de aprobación:
+   - Seleccionar el **técnico responsable** de la OT
+   - Definir la **fecha de inicio** del servicio
+   - Seleccionar el **equipo del cliente** (opcional, si está registrado en el sistema)
+   - Indicar la **prioridad** (BAJA, MEDIA, ALTA, URGENTE)
+   - Completar el **problema reportado** por el cliente
+4. Hacer clic en **Confirmar y crear Orden de Trabajo**
+5. El sistema:
+   - Cambia la cotización a **CONVERTIDA_OT**
+   - Crea la Orden de Trabajo `OT-2026-001`
+   - El técnico seleccionado ya puede verla en su panel
+
+### 4.6 Rechazar una cotización
+
+1. Hacer clic en la cotización
+2. Hacer clic en **Rechazar**
+3. Confirmar la acción
+4. Estado cambia a **RECHAZADA** — puede eliminarse permanentemente si ya no se necesita
+
+### 4.7 Filtros y búsqueda de cotizaciones
+
+En la lista de cotizaciones, los controles de filtro permiten:
+- **Por estado**: Todas / BORRADOR / ENVIADA / APROBADA / CONVERTIDA_OT / RECHAZADA / VENCIDAS
+- **Por texto**: Buscar por número, nombre de cliente o descripción
+- **KPIs visibles**: Contador de cotizaciones por estado (tarjetas de color al tope)
 
 ---
 
-### 3.3 Banco de Contenido Marketing
+## 5. ÓRDENES DE TRABAJO
 
-Módulo ubicado en: **Menú lateral → Banco de Contenido**
+### 5.1 Estados de una OT
 
-Este es el módulo de marketing del sistema. Permite gestionar el contenido generado automáticamente por la IA a partir de las Órdenes de Trabajo completadas, y publicarlo en Facebook e Instagram.
+```
+PENDIENTE → EN_PROCESO → COMPLETADA (estado terminal)
+          ↘ CANCELADA (estado terminal — solo ADMIN/GERENTE)
+```
 
-#### 3.3.1 Pestañas del Banco de Contenido
+| Estado | Color | Significado |
+|--------|-------|-------------|
+| **PENDIENTE** | Gris/Azul | OT creada — el técnico aún no ha iniciado |
+| **EN_PROCESO** | Amarillo | El técnico está trabajando activamente |
+| **COMPLETADA** | Verde | Trabajo finalizado — genera contenido de marketing |
+| **CANCELADA** | Rojo | Trabajo cancelado — no puede reabrirse |
 
-El módulo tiene 3 pestañas:
-1. **PUBLICACIONES** — Contenido en flujo (BORRADOR, APROBADO, PUBLICADO)
-2. **IMÁGENES** — Banco de imágenes generadas o subidas
-3. **GENERAR** — Crear contenido manualmente (sin necesidad de OT)
+### 5.2 Vistas disponibles
 
-#### 3.3.2 Pestaña PUBLICACIONES
+La pantalla de OTs tiene dos vistas con el mismo contenido:
+- **Vista Kanban** — columnas por estado, como un tablero Agile
+- **Vista Lista** — filas con detalles completos
 
-Muestra el contenido en distintas columnas o con filtros por estado:
+Cambiar entre ellas con los botones de vista (arriba a la derecha).
 
-**Ver publicaciones por estado:**
-- **BORRADOR:** Contenido creado automáticamente por la IA al completarse una OT, o creado manualmente. Aún no revisado.
-- **APROBADO:** El gerente revisó y aprobó el contenido. Listo para publicar.
-- **PUBLICADO:** Ya fue publicado en Facebook y/o Instagram.
+### 5.3 El técnico trabaja en la OT
 
-**Ver detalle de una publicación:**
-1. Hacer clic en cualquier tarjeta de contenido
-2. Se abre el modal de detalle con:
-   - Imagen generada por la IA
-   - Caption (texto para redes)
-   - Hashtags sugeridos
-   - Plataformas seleccionadas (Facebook, Instagram)
-   - Estado actual
-   - Si está PUBLICADO: link al post real en la red social
+**Solo el técnico asignado puede modificar la OT (seguridad RBAC).**
 
-**Aprobar una publicación:**
-1. Abrir el detalle de un BORRADOR
-2. Revisar el contenido (imagen + caption + hashtags)
-3. Si todo está bien: hacer clic en **"Aprobar"**
-4. El contenido pasa a estado APROBADO y queda listo para publicar
+**PASO 1 — Iniciar la OT:**
+1. El técnico va a **Órdenes de Trabajo**
+2. Ve solo las OTs asignadas a él (filtro automático)
+3. Hace clic en la OT PENDIENTE
+4. Clic en **Iniciar trabajo** → estado cambia a **EN_PROCESO**
 
-**Rechazar una publicación:**
-1. Abrir el detalle de un BORRADOR
-2. Si el contenido no sirve: hacer clic en **"Rechazar"**
-3. **El contenido se elimina permanentemente** del sistema (no queda en estado "rechazado")
-4. También se elimina de Facebook/Instagram si ya estaba publicado
+**PASO 2 — Subir fotos de evidencia:**
+1. Dentro de la OT, sección **Imágenes**
+2. Clic en **+ Subir foto** (desde el celular o computadora)
+3. Seleccionar el tipo de foto:
+   - **ANTES** — estado inicial del equipo (antes de tocarlo)
+   - **DURANTE** — proceso de reparación en ejecución
+   - **DESPUÉS** — equipo reparado y listo ← **Foto más importante para marketing**
+   - **EVIDENCIA GENERAL** — cualquier otra foto relevante
+4. Las fotos se suben directamente a **Cloudinary** (CDN global)
+5. Máximo 10 MB por foto, formatos: JPG, PNG, WEBP
 
-> **Atención:** Rechazar es una acción irreversible. El contenido desaparece completamente.
+**PASO 3 — Completar el diagnóstico:**
+1. Llenar el campo **Diagnóstico** — qué encontró el técnico al revisar
+2. Llenar **Trabajo realizado** — descripción detallada de lo que se hizo
+3. Llenar **Costo ejecutado** — costo real de materiales y labor
+4. Agregar **Observaciones** y **Técnicos de apoyo** (si hubo colaboradores)
 
-**Publicar en redes sociales:**
-1. Abrir el detalle de un contenido APROBADO
-2. Hacer clic en **"Publicar en redes"**
-3. El sistema publica automáticamente en las plataformas seleccionadas (Facebook y/o Instagram)
-4. **Este proceso puede tardar 20-30 segundos** (especialmente Instagram que tiene un proceso de 2 pasos)
-5. Si todo sale bien: el estado cambia a PUBLICADO y aparecen los links al post real
-6. Si una plataforma falla pero la otra no: el post se marca como exitoso en la que funcionó
-7. Si todas las plataformas fallan: el contenido queda en APROBADO (se puede intentar de nuevo)
+**PASO 4 — Completar la OT:**
+1. Clic en **Completar orden de trabajo**
+2. El sistema automáticamente:
+   - Fija `fechaFin` (el técnico no puede modificarla)
+   - Cambia el estado a **COMPLETADA**
+   - Emite el evento `ot.completada` → n8n envía email al cliente
+   - **Gemini AI analiza el trabajo y genera contenido de marketing automáticamente**
 
-**Eliminar una publicación permanentemente:**
-1. Abrir el detalle de cualquier publicación (en cualquier estado)
-2. Hacer clic en el botón **"Eliminar"** (ícono de papelera)
-3. El sistema pide confirmación: "¿Estás seguro? Esta acción no se puede deshacer."
-4. Si el contenido ya estaba publicado en Meta: se elimina también el post de Facebook/Instagram
-5. El registro se borra permanentemente de la base de datos
+### 5.4 Cancelar una OT (solo ADMIN / GERENTE)
 
-**Editar el caption antes de aprobar:**
-1. Abrir el detalle de un BORRADOR
-2. Hacer clic en **"Editar"**
-3. Modificar el texto del caption o los hashtags
-4. Hacer clic en **"Guardar"**
-5. Luego hacer clic en **"Aprobar"**
+1. Abrir la OT
+2. Clic en **Cancelar orden**
+3. Confirmar la acción
+4. Estado cambia a **CANCELADA** — es un estado terminal, no puede revertirse
 
-#### 3.3.3 Generar contenido manualmente (pestaña GENERAR)
+### 5.5 Filtros en OTs
 
-Si se quiere crear contenido de marketing sin que provenga de una OT:
+- **Por estado**: TODAS / PENDIENTE / EN_PROCESO / COMPLETADA / CANCELADA
+- **Por técnico**: filtrar OTs de un técnico específico (solo GERENTE/ADMIN)
+- **Vista Kanban**: la columna CANCELADA se oculta cuando el filtro es "TODAS" para reducir ruido visual
 
-1. Ir a la pestaña **"GENERAR"**
+---
+
+## 6. BANCO DE CONTENIDO DE MARKETING
+
+### 6.1 Qué es el Banco de Contenido
+
+El **Banco de Contenido** almacena todo el material generado por la IA listo para publicar en redes sociales. El contenido se origina de dos formas:
+1. **Automático** — Gemini analiza la foto y datos de una OT completada
+2. **Manual** — El gerente o admin genera contenido libre desde el Generador IA
+
+### 6.2 Ver el banco de contenido
+
+1. Ir a **Contenido** en el menú lateral
+2. Se muestra la lista con filtros:
+   - **Por estado**: Todos / BORRADOR / APROBADO / PUBLICADO
+   - Cada tarjeta muestra: título, preview de texto, imagen, plataformas destino, estado
+
+### 6.3 Flujo de aprobación
+
+```
+BORRADOR → (Gerente revisa) → APROBADO → (Gerente publica) → PUBLICADO
+                           ↘ Rechazado → (eliminado de BD)
+```
+
+### 6.4 Revisar y editar un borrador
+
+1. Hacer clic en la tarjeta de contenido (estado BORRADOR)
+2. Se abre el panel de detalle:
+   - **Título** — editable
+   - **Caption** — texto del post, editable
+   - **Hashtags** — lista de hasta 25 hashtags
+   - **Imagen** — imagen generada por IA o foto de la OT
+3. Si la imagen no es adecuada, hacer clic en **Regenerar imagen**
+4. Si el texto necesita cambios, editar directamente
+5. Seleccionar las **plataformas destino**: Facebook, Instagram, o ambas
+6. Dos opciones:
+   - **Aprobar** → pasa a estado APROBADO (listo para publicar cuando el gerente decida)
+   - **Rechazar** → el contenido se elimina permanentemente de la base de datos
+
+### 6.5 Eliminar contenido publicado
+
+Si un post ya fue publicado en Meta y se quiere eliminar:
+1. Abrir el contenido (estado PUBLICADO)
+2. Clic en **Eliminar post**
+3. El sistema llama a Meta Graph API para borrar el post en Facebook e Instagram
+4. El registro se elimina del banco de contenido
+
+---
+
+## 7. GENERADOR IA LIBRE
+
+### 7.1 Para qué sirve
+
+El **Generador IA Libre** permite crear contenido de marketing para cualquier tema sin necesidad de tener una OT. Útil para:
+- Publicar sobre servicios que no están en el sistema
+- Crear contenido de temporada (Navidad, Día del padre, etc.)
+- Publicitar promociones especiales
+- Contenido educativo sobre los servicios de Hidrofluid
+
+### 7.2 Crear contenido libre
+
+1. Ir a **IA** en el menú lateral → **Generador Libre**
 2. Completar el formulario:
-   - **Tipo de servicio** (ej: "Mantenimiento de hidrolavadora Karcher", "Reparación de motor eléctrico")
-   - **Detalles adicionales** (opcional): detalles específicos que quieres que aparezcan
-   - **Plataformas**: seleccionar FACEBOOK y/o INSTAGRAM
-   - **Tono**: Profesional, Cercano, Técnico (afecta el estilo del texto)
-   - **Modo de imagen**:
-     - **Trabajo** (predeterminado): foto documental y realista del servicio
-     - **Publicidad**: imagen comercial limpia y profesional para anuncios
-   - **Formato**:
-     - **Simple** (predeterminado): solo la imagen IA
-     - **Flyer**: imagen IA combinada con plantilla con el logo y colores de la empresa
-3. Hacer clic en **"Generar con IA"**
-4. El sistema genera en ~10-30 segundos:
-   - Un caption profesional con la información del servicio
-   - Hashtags relevantes (hasta 25)
-   - Una imagen generada por IA (Pollinations.ai → Gemini → Unsplash → SVG si todo falla)
-5. Revisar el resultado, editar si es necesario
-6. Hacer clic en **"Guardar como borrador"**
-7. El contenido aparece en la pestaña PUBLICACIONES en estado BORRADOR
+   - **Descripción del contenido** — Describir qué se quiere publicar (ej: "Servicio de mantenimiento preventivo de motores eléctricos trifásicos en industrias de Lima")
+   - **Plataformas** — Seleccionar Facebook y/o Instagram
+3. Hacer clic en **Generar**
+4. El sistema ejecuta en paralelo:
+   - Gemini genera el caption y hashtags
+   - La cascada de imágenes genera 3 variantes visuales
+5. Resultado:
+   - Caption profesional listo para copiar
+   - 3 variantes de imagen para elegir
+   - El usuario selecciona la imagen preferida
+6. Hacer clic en **Guardar en banco** → el contenido queda en BORRADOR en el Banco de Contenido
 
-#### 3.3.4 Generar contenido desde una OT existente (modal rápido)
+### 7.3 Regenerar si el resultado no es satisfactorio
 
-1. Ir a **Órdenes de Trabajo**
-2. Buscar la OT completada
-3. Hacer clic en el botón **"Generar IA"** dentro del detalle de la OT
-4. El sistema genera automáticamente:
-   - Caption usando la foto real de la OT (DESPUÉS del trabajo) + datos del servicio
-   - Hashtags relevantes al tipo de servicio
-5. Se crea un BORRADOR en el Banco de Contenido listo para revisar
+- Si el texto no convence: clic en **Regenerar caption**
+- Si la imagen no convence: clic en **Regenerar imágenes**
+- Cada regeneración llama a la IA nuevamente con el mismo prompt
 
 ---
 
-## PARTE 4: GUÍA DEL TÉCNICO (TECNICO)
+## 8. PUBLICACIÓN EN REDES SOCIALES (META)
 
-El técnico solo tiene acceso a las Órdenes de Trabajo. Solo puede ver y trabajar en las OTs que le están asignadas.
+### 8.1 Configurar credenciales de Meta (primera vez)
 
-### 4.1 Ver mis Órdenes de Trabajo
+**Solo ADMIN puede hacer esto.**
 
-1. Al iniciar sesión, el técnico ve directamente sus órdenes de trabajo asignadas
-2. También puede ir a **Menú lateral → Órdenes de Trabajo**
-3. La vista muestra SOLO las OTs asignadas a ese técnico (el sistema filtra automáticamente)
-4. Se puede filtrar por estado: PENDIENTE, EN PROCESO, COMPLETADA, CANCELADA
+Antes de publicar, el administrador debe configurar la conexión con Facebook e Instagram:
 
-### 4.2 Ver el detalle de una OT
+1. Ir a **Configuración → Redes Sociales** (en el menú, sección de administración)
+2. Completar los campos:
+   - **App ID** — ID de la app en Meta for Developers
+   - **App Secret** — Secreto de la app
+   - **Page Access Token** — Token de acceso de la Página (expira ~60 días)
+   - **Page ID** — ID numérico de la Página de Facebook
+   - **Instagram Business Account ID** — ID de la cuenta Instagram Business
+3. Hacer clic en **Probar conexión**
+4. Si la conexión es exitosa, el estado cambia a **CONECTADO** ✅
+5. Si falla, aparece el error real de Meta (ej: "token inválido" o "permiso insuficiente")
 
-1. Hacer clic en cualquier OT de la lista
-2. Se abre el panel de detalle con:
-   - Número de OT (ej: OT-2026-001)
-   - Datos del cliente y equipo
-   - Problema reportado (descripción de lo que necesita el cliente)
-   - Estado actual
-   - Fecha de inicio
-   - Técnicos de apoyo (si los hay)
-   - Fotos de evidencia ya subidas
-   - Diagnóstico y trabajo realizado (si ya se completaron)
+**¿Dónde obtener el Page Access Token?**
+1. Ir a developers.facebook.com
+2. Crear o seleccionar la app de Hidrofluid
+3. Ir a Graph API Explorer
+4. Seleccionar la app y la página de Hidrofluid
+5. Generar el token con permisos: `pages_manage_posts`, `pages_read_engagement`, `instagram_basic`, `instagram_content_publish`
+6. Extender a token de larga duración (~60 días)
 
-### 4.3 Iniciar trabajo en una OT (cambiar a EN PROCESO)
+### 8.2 Publicar un contenido aprobado
 
-1. Abrir el detalle de una OT en estado PENDIENTE
-2. Hacer clic en **"Iniciar trabajo"** o **"Cambiar a En Proceso"**
-3. El estado cambia a **EN PROCESO**
-4. La fecha de inicio queda registrada automáticamente
+1. Ir al **Banco de Contenido**
+2. Abrir cualquier contenido en estado **APROBADO**
+3. Verificar que el texto, imagen y plataformas destino sean correctos
+4. Hacer clic en **Publicar ahora**
+5. El sistema procesa en paralelo:
+   - **Facebook** → sube la imagen → POST a Meta Graph API → obtiene postId
+   - **Instagram** → crea container → poll hasta FINISHED → publica → obtiene permalink
+   - Si uno falla y el otro tiene éxito, se registra el resultado de cada uno por separado
+6. Resultado mostrado:
+   - ✅ **Publicado en Facebook** — con enlace directo al post
+   - ✅ **Publicado en Instagram** — con enlace directo al post
+   - ❌ Si alguno falló, se muestra el error real de Meta
 
-### 4.4 Subir fotos de evidencia
+### 8.3 Estado de publicaciones
 
-Esta es una de las funciones más importantes — las fotos que sube el técnico son las que usa la IA para generar el contenido de marketing.
-
-1. Abrir el detalle de la OT
-2. En la sección de fotos, hacer clic en **"Subir foto"**
-3. Seleccionar el **tipo de foto**:
-   - **ANTES**: Estado del equipo antes de la intervención
-   - **DURANTE**: El técnico trabajando / proceso de reparación
-   - **DESPUÉS**: Estado del equipo una vez reparado (la más importante para marketing)
-   - **EVIDENCIA GENERAL**: Otras fotos relevantes del servicio
-4. Seleccionar la foto desde el dispositivo (se acepta JPG, PNG, WEBP — máximo 10 MB)
-5. Hacer clic en **"Subir"**
-6. La foto se guarda en Cloudinary y aparece en la galería de la OT
-
-> **Buena práctica:** Siempre subir al menos una foto DESPUÉS con buena iluminación — el sistema la usará para generar el contenido de marketing automáticamente.
-
-### 4.5 Completar el diagnóstico y trabajo realizado
-
-1. Abrir el detalle de la OT en estado EN PROCESO
-2. Completar los campos de texto:
-   - **Diagnóstico:** Descripción técnica del problema encontrado
-   - **Trabajo realizado:** Descripción detallada de lo que se hizo
-   - **Observaciones:** Notas adicionales o recomendaciones para el cliente
-3. Hacer clic en **"Guardar"** (se puede guardar múltiples veces sin cerrar la OT)
-
-### 4.6 Completar una OT (marcar como terminada)
-
-Una vez que el trabajo está finalizado y se han subido las fotos:
-
-1. Abrir el detalle de la OT
-2. Verificar que estén completados:
-   - Diagnóstico
-   - Trabajo realizado
-   - Al menos una foto DESPUÉS
-3. Hacer clic en **"Completar OT"** o **"Marcar como completada"**
-4. El sistema cambia el estado a **COMPLETADA** y registra la fecha/hora automáticamente
-5. **Lo que ocurre automáticamente al completar:**
-   - Se envía un email de notificación al cliente (si n8n está configurado)
-   - Se crea automáticamente un borrador de contenido de marketing en el Banco de Contenido
-   - El Gerente/Admin podrá revisar y publicar ese contenido en redes
-
-> **Atención:** Una OT completada es un estado TERMINAL. No se puede volver a EN PROCESO ni PENDIENTE. Si hay un error, el ADMIN o GERENTE debe intervenir.
-
-### 4.7 Lo que el técnico NO puede hacer
-
-Las siguientes acciones están bloqueadas para el rol TECNICO:
-
-| Acción bloqueada | Quién puede hacerlo |
-|-----------------|-------------------|
-| Cancelar una OT | ADMIN o GERENTE |
-| Reasignar una OT a otro técnico | ADMIN o GERENTE |
-| Fijar el costo ejecutado de la OT | ADMIN o GERENTE |
-| Ver OTs de otros técnicos | Solo el técnico dueño de la OT |
-| Acceder a Clientes, Cotizaciones, Reportes | ADMIN o GERENTE |
-| Gestionar usuarios o credenciales | Solo ADMIN |
+Cada contenido publicado registra en la BD:
+- `postId` — ID del post en la red social
+- `postUrl` — URL pública para ver el post
+- `publicadoAt` — fecha y hora exacta de publicación
+- `intentos` — cuántas veces se intentó publicar
 
 ---
 
-## PARTE 5: MÓDULO DE ÓRDENES DE TRABAJO (ADMIN Y GERENTE)
+## 9. REPORTES Y EXPORTACIÓN EXCEL
 
-El ADMIN y GERENTE tienen acceso completo a TODAS las Órdenes de Trabajo, no solo las propias.
+### 9.1 Panel de Reportes
 
-### 5.1 Ver todas las OTs
+Ir a **Reportes** en el menú lateral. El panel tiene tres secciones:
 
-1. Ir a **Órdenes de Trabajo** en el menú
-2. La vista muestra TODAS las OTs del sistema
-3. Se puede ver en dos modos:
-   - **Vista lista:** Tabla con filtros
-   - **Vista kanban:** Columnas por estado (útil para seguimiento visual)
+#### Sección 1 — Resumen del período
+- **Ingresos del período** — Total de OTs completadas en el rango de fechas seleccionado
+- **Servicios completados** — Cantidad de OTs finalizadas
+- **Clientes atendidos** — Clientes únicos con OTs completadas
+- **Gráfico de ingresos reales** — Basado en `fechaFin` de OTs completadas (no en cotizaciones creadas)
 
-### 5.2 Crear una OT directamente (sin cotización)
+#### Sección 2 — Cotizaciones
+- Tabla con todos los estados: BORRADOR, ENVIADA, APROBADA, RECHAZADA, VENCIDA, CONVERTIDA_OT
+- **Tasa de conversión** — Porcentaje de cotizaciones que se convirtieron en OT
 
-> Normalmente las OTs se crean desde una cotización aprobada. Pero ADMIN/GERENTE pueden crearlas directamente en casos de urgencia.
+#### Sección 3 — Rendimiento por técnico
+- Ranking de técnicos por OTs completadas
+- Ingresos generados por cada técnico
 
-1. Hacer clic en **"+ Nueva OT"**
+### 9.2 Filtrar por período
+
+En la parte superior, el selector de fechas permite elegir:
+- **Desde** — fecha de inicio del período
+- **Hasta** — fecha de fin del período
+- Los gráficos y tablas se actualizan automáticamente
+
+### 9.3 Exportar a Excel
+
+1. Hacer clic en el botón **Exportar a Excel** (verde, con ícono de descarga)
+2. El botón muestra un spinner mientras se procesa
+3. Se descarga un archivo `.xlsx` con:
+   - **Hoja 1 — Ingresos:** por día del período seleccionado
+   - **Hoja 2 — Cotizaciones:** listado completo con estados, totales y clientes
+   - **Hoja 3 — OTs:** listado con técnico, equipo, fechas, costo ejecutado y total cotizado
+   - **Hoja 4 — Técnicos:** ranking de rendimiento
+
+El archivo usa la librería **SheetJS (xlsx)** y se genera directamente en el navegador sin necesidad de conexión al servidor.
+
+---
+
+## 10. GESTIÓN DE PERSONAL (STAFF)
+
+### 10.1 Ver el equipo
+
+Ir a **Staff** en el menú lateral. Se muestra la lista de todos los usuarios del sistema.
+
+Solo **ADMIN** puede acceder a esta sección completa.
+
+### 10.2 Agregar un nuevo miembro del equipo
+
+1. Clic en **+ Nuevo miembro**
 2. Completar:
-   - **Cliente:** Buscar y seleccionar (obligatorio)
-   - **Técnico asignado:** Seleccionar el técnico responsable
-   - **Técnicos de apoyo:** Opcional — nombres de técnicos adicionales (campo de texto libre)
-   - **Prioridad:** BAJA, MEDIA, ALTA, URGENTE
-   - **Problema reportado:** Descripción del problema del cliente
-   - **Equipo:** Seleccionar el equipo del cliente (si está registrado)
-   - **Dirección del servicio:** Dónde se realizará el trabajo (campo de texto)
-3. Hacer clic en **"Crear OT"**
-4. Se genera automáticamente el número `OT-2026-001`
+   - **Email** — será el username de acceso
+   - **Nombre y apellido**
+   - **Teléfono** (opcional)
+   - **Contraseña temporal** — el usuario debe cambiarla al ingresar
+   - **Rol** — TECNICO, GERENTE o ADMIN secundario
+3. Clic en **Crear usuario**
+4. El nuevo usuario puede ingresar de inmediato
 
-### 5.3 Cambiar estado de una OT
+### 10.3 Roles del sistema
 
-ADMIN/GERENTE pueden manejar todos los estados:
-- PENDIENTE → EN PROCESO → COMPLETADA
-- Cualquier estado → CANCELADA (acción irreversible, requiere confirmación)
+| Rol | Descripción | Acceso |
+|-----|-------------|--------|
+| **ADMIN** | Administrador del sistema | Acceso total — configuración, staff, todo |
+| **GERENTE** | Gerente operativo | Dashboard, Clientes, Cotizaciones, OTs, Reportes, Contenido, Publicación |
+| **TECNICO** | Técnico de campo | Solo sus propias OTs — puede subir fotos y actualizar estado |
 
-Para cancelar:
-1. Abrir el detalle de la OT
-2. Hacer clic en **"Cancelar OT"**
-3. Confirmar la acción (se pide confirmación porque no se puede deshacer)
+### 10.4 Cambiar el rol de un usuario
 
-### 5.4 Asignar costo ejecutado
+1. En la lista de staff, clic en los tres puntos (**⋮**) del usuario
+2. Seleccionar **Cambiar rol**
+3. Elegir el nuevo rol y confirmar
 
-El costo real del trabajo puede diferir del costo cotizado. Para registrarlo:
-1. Abrir el detalle de la OT (debe estar en EN PROCESO o COMPLETADA)
-2. En el campo **"Costo ejecutado"**: ingresar el monto real gastado (en la moneda de la cotización)
-3. Hacer clic en **"Guardar"**
-4. Este valor aparece en los reportes de margen y rentabilidad del Dashboard
+### 10.5 Desactivar o reactivar un usuario
 
-### 5.5 Reasignar una OT a otro técnico
+- **Desactivar** — El usuario ya no puede iniciar sesión pero su historial se conserva
+- **Reactivar** — Permite que el usuario vuelva a iniciar sesión
 
-1. Abrir el detalle de la OT
-2. En el campo **"Técnico asignado"**: seleccionar el nuevo técnico
-3. Hacer clic en **"Guardar"**
+**Nota:** El usuario `admin@hidrofluid.com` **nunca puede desactivarse ni eliminarse** — es la cuenta principal permanente del sistema.
 
 ---
 
-## PARTE 6: FLUJOS COMPLETOS DE TRABAJO
+## 11. AUTOMATIZACIONES (N8N)
 
-### Flujo 1: Cliente nuevo → Cotización → OT → Publicación en redes
+### 11.1 Qué son las automatizaciones
 
-Este es el flujo principal del sistema, de extremo a extremo:
+Las automatizaciones envían emails automáticos cuando ocurren eventos en el sistema, usando **n8n** (plataforma de workflows sin código).
 
+### 11.2 Flujos disponibles
+
+| Flujo | Evento | Acción automática |
+|-------|--------|-------------------|
+| **Bienvenida al cliente** | Se registra un nuevo cliente en el CRM | n8n envía un email de bienvenida con datos de contacto de Hidrofluid |
+| **OT completada** | Una OT pasa a estado COMPLETADA | n8n envía un email al cliente con el resumen del trabajo realizado |
+
+### 11.3 Ver estado de automatizaciones
+
+Ir a **Automatizaciones** en el menú lateral. Se muestra:
+- **Flujo activo/inactivo** — si el webhook de n8n está respondiendo
+- **Última ejecución** — fecha y resultado del último evento procesado
+
+### 11.4 Requisitos para que funcionen
+
+1. n8n debe estar corriendo (Docker local o n8n Cloud)
+2. Las variables `N8N_WEBHOOK_CLIENTE_CREADO` y `N8N_WEBHOOK_OT_COMPLETADA` deben estar configuradas en el `.env`
+3. Los workflows en n8n deben estar activados
+
+---
+
+## 12. CONFIGURACIÓN DE AGENTES IA
+
+### 12.1 Qué son los agentes IA
+
+Los **Agentes IA** son las conexiones con servicios externos de inteligencia artificial. Desde este panel, el administrador configura y gestiona las credenciales de:
+- **Google Gemini** — Para generar captions, hashtags y textos
+- **Cloudinary** — Para almacenar y servir imágenes
+
+### 12.2 Configurar Google Gemini
+
+1. Ir a **Configuración → Agentes IA**
+2. Hacer clic en la tarjeta de **Google Gemini**
+3. Completar:
+   - **API Key** — Obtenida en aistudio.google.com
+   - **Modelo** — `gemini-2.0-flash` (recomendado y preseleccionado)
+4. Clic en **Guardar configuración**
+5. Clic en **Probar conexión** — el sistema hace una llamada de prueba a Gemini
+6. Estado cambia a **CONECTADO** ✅
+
+**Dónde obtener la API Key de Gemini:**
+1. Ir a aistudio.google.com
+2. Iniciar sesión con cuenta Google
+3. Hacer clic en **Get API Key**
+4. Crear una nueva API Key o copiar la existente
+
+### 12.3 Configurar Cloudinary
+
+1. En la tarjeta de **Cloudinary**, completar:
+   - **Cloud Name** — nombre de tu cloud (ej: `my-cloud`)
+   - **API Key** — key de la cuenta Cloudinary
+   - **API Secret** — secreto de la cuenta
+2. Clic en **Guardar** → **Probar conexión**
+
+**Dónde obtener las credenciales de Cloudinary:**
+1. Ir a cloudinary.com
+2. Crear cuenta gratuita
+3. En el Dashboard, ver: Cloud Name, API Key, API Secret
+
+### 12.4 Seguridad de credenciales
+
+Todas las API Keys y secretos se almacenan **cifrados con AES-256-GCM** en la base de datos. En el panel de configuración, las credenciales guardadas se muestran enmascaradas (`•••••••••`). Nunca se muestran en texto plano después de guardarse.
+
+### 12.5 Métricas de uso de IA
+
+En la tarjeta de Gemini, se muestran contadores de uso:
+- **Tokens de entrada** — total de tokens enviados a Gemini
+- **Tokens de salida** — total de tokens recibidos de Gemini
+- **Total de solicitudes** — número de llamadas realizadas
+
+---
+
+## 13. FLUJO COMPLETO DE NEGOCIO (PASO A PASO)
+
+Este es el flujo más importante — describe cómo una solicitud de un cliente se convierte en trabajo, en ingreso y en contenido de marketing.
+
+### ESCENARIO: Cliente llama pidiendo reparar una hidrolavadora Karcher
+
+---
+
+**[PASO 1] GERENTE registra al nuevo cliente**
 ```
-GERENTE registra cliente nuevo
-    ↓
-GERENTE crea cotización → la envía al cliente → el cliente la aprueba
-    ↓
-GERENTE convierte la cotización en Orden de Trabajo
-    ↓
-TÉCNICO recibe la OT en su panel
-    ↓
-TÉCNICO cambia a EN PROCESO → trabaja → sube fotos ANTES/DURANTE/DESPUÉS
-    ↓
-TÉCNICO completa la OT
-    ↓ (automático)
-Sistema envía email de notificación al cliente
-Sistema crea BORRADOR de marketing con la foto del técnico
-    ↓
-GERENTE revisa el borrador en Banco de Contenido
-    ↓ (decide)
-Aprueba → Publica en Facebook e Instagram
-    ↑ (si rechaza)
-El borrador se elimina permanentemente
-```
-
-### Flujo 2: Marketing manual sin OT
-
-Cuando se quiere publicar contenido de marketing sin que provenga de un trabajo:
-
-```
-GERENTE va a Banco de Contenido → pestaña GENERAR
-    ↓
-Describe el servicio y configura opciones (tono, modo, formato)
-    ↓
-La IA genera caption + imagen automáticamente
-    ↓
-Guarda como BORRADOR
-    ↓
-Edita si es necesario → Aprueba → Publica
-```
-
-### Flujo 3: Cotización urgente sin OT previa
-
-```
-Cliente llama reportando emergencia
-    ↓
-GERENTE va a Órdenes de Trabajo → crea OT directamente
-    ↓
-Asigna técnico con prioridad URGENTE
-    ↓
-TÉCNICO atiende → completa el ciclo normal
+Menú: Clientes → + Nuevo Cliente
+  Tipo: EMPRESA
+  Nombre: Lavandería Industrial SAC
+  RUC: 20123456789
+  Teléfono: 987654321
+  Email: pedidos@lavanderia.com
+  → Guardar
+✅ Cliente registrado. Email de bienvenida enviado automáticamente (si n8n configurado).
 ```
 
 ---
 
-## PARTE 7: PREGUNTAS FRECUENTES
+**[PASO 2] GERENTE crea la cotización**
+```
+Menú: Cotizaciones → + Nueva Cotización
+  Cliente: Lavandería Industrial SAC
+  Descripción: Reparación de hidrolavadora Karcher K5
+  Válida hasta: 30 días
+  Moneda: PEN | Método de pago: efectivo (sin IGV)
+  
+  Ítem 1: Diagnóstico técnico — 1 und × S/ 80.00 = S/ 80.00
+  Ítem 2: Reparación de bomba — 1 und × S/ 250.00 = S/ 250.00
+  Ítem 3: Repuestos: O-rings y sellos — 1 set × S/ 45.00 = S/ 45.00
+  
+  Total: S/ 375.00 (sin IGV porque es efectivo)
+  → Guardar (número asignado: COT-2026-045)
+```
 
-### ¿Qué pasa si la imagen de IA no es buena?
+---
 
-El sistema tiene 4 niveles de fallback automáticos. Si la imagen generada no convence:
-1. Abrir el detalle del borrador en Banco de Contenido
-2. Hacer clic en **"Regenerar imagen"**
-3. El sistema genera una nueva imagen con un seed diferente (siempre diferente al anterior)
-4. Repetir hasta obtener una imagen satisfactoria
+**[PASO 3] GERENTE envía la cotización al cliente**
+```
+Cotizaciones → COT-2026-045 → "Enviar al cliente"
+✅ Estado: ENVIADA
+✅ Email enviado a: pedidos@lavanderia.com
+   Adjunto: cotizacion-COT-2026-045.pdf (generado automáticamente)
+```
 
-### ¿Puedo editar el caption que generó la IA?
+---
 
-Sí. En cualquier BORRADOR:
-1. Abrir el detalle
-2. Hacer clic en **"Editar"**
-3. Modificar el texto del caption libremente
-4. Los hashtags también son editables
-5. Guardar y luego Aprobar
+**[PASO 4] GERENTE recibe respuesta positiva y aprueba**
+```
+El cliente responde: "Listo, adelante"
 
-### ¿Qué pasa si Instagram falla pero Facebook funciona?
+Cotizaciones → COT-2026-045 → "Aprobar"
+  Técnico asignado: Juan Pérez
+  Fecha de inicio: hoy
+  Prioridad: ALTA
+  Problema reportado: "Máquina no genera presión"
+  → Confirmar y crear OT
 
-El sistema usa `Promise.allSettled` — las plataformas son independientes. Si Facebook tiene éxito, el contenido pasa a PUBLICADO con el link de Facebook. El estado de Instagram mostrará "Error" con el mensaje real de Meta. Se puede intentar publicar de nuevo (solo reintentará las plataformas fallidas).
+✅ Cotización: CONVERTIDA_OT
+✅ OT creada: OT-2026-031 (asignada a Juan Pérez)
+```
 
-### ¿Cuántas publicaciones puedo hacer por día?
+---
 
-Pollinations.ai (imágenes IA) no tiene límites documentados. Meta Graph API permite hasta 25 posts por día por página (límite de Facebook). Para uso normal de HIDROFLUID (1-3 posts/día), no hay problema.
+**[PASO 5] TÉCNICO Juan Pérez inicia la OT**
+```
+Juan abre el sistema desde su celular:
+Órdenes de Trabajo → OT-2026-031 → "Iniciar trabajo"
+✅ Estado: EN_PROCESO
+```
 
-### ¿Qué pasa si el Page Access Token de Meta vence?
+---
 
-El token vence cada ~60 días. El sistema muestra la fecha de expiración en la tarjeta de Meta en Agentes IA. Cuando venza:
-1. Ir a developers.facebook.com → generar nuevo Page Access Token de larga duración
-2. Ir a Agentes IA → Meta → Configurar → actualizar el token
-3. Hacer clic en "Probar conexión" para verificar
+**[PASO 6] TÉCNICO sube fotos del trabajo**
+```
+OT-2026-031 → "Subir foto"
+  Foto 1 — ANTES: la máquina con la bomba dañada
+  Foto 2 — DURANTE: desmontaje de la bomba
+  Foto 3 — DESPUÉS: máquina funcionando y presurizada
+✅ 3 fotos subidas a Cloudinary (CDN global)
+```
 
-### ¿Puedo eliminar un post ya publicado en Facebook/Instagram desde el sistema?
+---
 
-Sí. En el detalle del contenido PUBLICADO:
-1. Hacer clic en el ícono de papelera (Eliminar)
-2. Confirmar la acción
-3. El sistema elimina el post de Meta (Facebook e Instagram) y borra el registro del sistema
+**[PASO 7] TÉCNICO completa el diagnóstico y la OT**
+```
+  Diagnóstico: "Bomba de agua con sello mecánico roto. Filtro de entrada obstruido."
+  Trabajo realizado: "Reemplazo de sello mecánico y O-rings. Limpieza de filtro. Calibración de presión a 130 bar."
+  Costo ejecutado: S/ 45.00 (solo repuestos)
+  → "Completar orden de trabajo"
 
-### ¿Qué pasa si elimino un cliente que tiene OTs activas?
+✅ Estado: COMPLETADA
+✅ fechaFin registrada automáticamente: 2026-07-07 15:30:00
+✅ n8n → Email al cliente: "Su equipo está listo, puede pasar a recogerlo"
+✅ Gemini AI analiza el trabajo → genera contenido de marketing (BORRADOR automático)
+```
 
-El sistema usa "soft delete" — el cliente se desactiva (activo = false) pero no se borra físicamente. Sus OTs, cotizaciones e historial se conservan intactos. El cliente simplemente no aparece en los listados normales (se puede recuperar con el filtro de inactivos).
+---
 
-### ¿Cuántos usuarios puedo crear?
+**[PASO 8] GERENTE revisa el contenido generado**
+```
+Menú: Contenido → (nuevo borrador aparece automáticamente)
+  
+Título generado: "Hidrolavadora Karcher K5 restaurada al 100%"
+Caption generado: "Otro equipo industrial que vuelve a funcionar a plena potencia.
+Reemplazo de sello mecánico, limpieza de filtro y calibración a 130 bar.
+Llámanos al 946 897 942 para tu servicio."
+Hashtags: #Karcher #Hidrolavadora #MantenimientoIndustrial #Lima #Hidrofluid
+Imagen: foto DESPUÉS de la OT (seleccionada automáticamente)
 
-No hay límite técnico. Se pueden crear tantos usuarios ADMIN, GERENTE y TECNICO como se necesite. Solo hay una restricción: no se puede eliminar ni desactivar `admin@hidrofluid.com`.
+GERENTE revisa → "Aprobar"
+✅ Estado: APROBADO
+```
 
-### ¿Cómo cambio mi propia contraseña?
+---
 
-1. Hacer clic en el avatar/nombre de usuario en la esquina superior derecha
-2. Seleccionar **"Mi perfil"** o **"Cambiar contraseña"**
-3. Ingresar la contraseña actual y la nueva
-4. Hacer clic en **"Actualizar"**
+**[PASO 9] GERENTE publica en redes sociales**
+```
+Contenido → Post Karcher → "Publicar ahora"
+  Plataformas: Facebook + Instagram
+
+✅ Publicado en Facebook: https://www.facebook.com/.../posts/...
+✅ Publicado en Instagram: https://www.instagram.com/p/.../
+✅ Estado del contenido: PUBLICADO
+```
+
+---
+
+**[PASO 10] GERENTE revisa los reportes**
+```
+Menú: Reportes → Período: Julio 2026
+
+Ingresos del mes: S/ 375.00 (de OT-2026-031 completada)
+Servicios completados: 1
+Gráfico: pico el día 7 de julio (fecha de finalización)
+→ Exportar Excel → archivo .xlsx descargado
+```
+
+---
+
+## 14. ROLES Y PERMISOS
+
+### Tabla completa de permisos por sección
+
+| Sección / Acción | ADMIN | GERENTE | TECNICO |
+|-----------------|-------|---------|---------|
+| **Dashboard** — Ver KPIs | ✅ | ✅ | ✅ |
+| **Clientes** — Ver lista | ✅ | ✅ | ❌ |
+| **Clientes** — Crear / Editar | ✅ | ✅ | ❌ |
+| **Clientes** — Desactivar / Reactivar | ✅ | ✅ | ❌ |
+| **Cotizaciones** — Ver todas | ✅ | ✅ | ❌ |
+| **Cotizaciones** — Crear / Enviar / Aprobar | ✅ | ✅ | ❌ |
+| **Cotizaciones** — Rechazar / Eliminar | ✅ | ✅ | ❌ |
+| **OTs** — Ver todas las OTs | ✅ | ✅ | Solo propias |
+| **OTs** — Iniciar / Completar | ✅ | ✅ | Solo propias |
+| **OTs** — Subir fotos | ✅ | ✅ | Solo propias |
+| **OTs** — Cancelar | ✅ | ✅ | ❌ |
+| **Contenido** — Ver banco | ✅ | ✅ | ❌ |
+| **Contenido** — Aprobar / Rechazar | ✅ | ✅ | ❌ |
+| **Contenido** — Publicar en Meta | ✅ | ✅ | ❌ |
+| **IA** — Generador libre | ✅ | ✅ | ❌ |
+| **Reportes** — Ver | ✅ | ✅ | ❌ |
+| **Reportes** — Exportar Excel | ✅ | ✅ | ❌ |
+| **Staff** — Ver equipo | ✅ | ✅ | ❌ |
+| **Staff** — Crear / Editar / Desactivar | ✅ | ❌ | ❌ |
+| **Automatizaciones** — Ver estado | ✅ | ✅ | ❌ |
+| **Agentes IA** — Configurar | ✅ | ❌ | ❌ |
+| **Meta Credenciales** — Configurar | ✅ | ❌ | ❌ |
+
+---
+
+## 15. PREGUNTAS FRECUENTES
+
+### ¿Qué hago si el email de la cotización no llega al cliente?
+
+1. Verificar que el email del cliente esté correctamente registrado en el CRM
+2. Pedir al cliente que revise la carpeta de **SPAM / Correo no deseado**
+3. Ir a **Configuración → Agentes** y verificar que Brevo tenga estado **CONECTADO**
+4. Si el error persiste, contactar al administrador para revisar la configuración de Brevo
+
+### ¿Por qué la imagen generada por IA no es la foto del trabajo?
+
+La cascada de imágenes prioriza las fotos reales de la OT. Si la OT tiene una foto tipo DESPUÉS o EVIDENCIA_GENERAL, se usa automáticamente. Si la OT no tiene fotos subidas, la IA genera una imagen con Pollinations.ai. La solución es que el técnico siempre suba al menos una foto tipo DESPUÉS.
+
+### ¿Se puede cambiar el estado de una OT completada?
+
+No. COMPLETADA y CANCELADA son estados terminales — no se pueden revertir. Esto garantiza la integridad del historial y las fechas de facturación. Si se completó por error, la única solución es crear una nueva OT.
+
+### ¿Qué pasa si publico en Meta y la red social falla?
+
+El sistema registra el éxito e indica el fallo de cada plataforma por separado. Si Facebook falla pero Instagram tiene éxito, el sistema guarda el éxito de Instagram y muestra el error de Facebook. El contenido queda en estado APROBADO y puede reintentarse manualmente.
+
+### ¿Cuántos usuarios puede tener el sistema?
+
+No hay un límite técnico definido. El rendimiento depende del plan de hosting. Con el plan de Render Individual (~$7/mes), soporta aproximadamente 20 usuarios concurrentes sin problemas.
+
+### ¿El número de cotización o de OT puede tener duplicados?
+
+No. El sistema usa un mecanismo de bloqueo de base de datos (`pg_advisory_xact_lock`) que garantiza numeración única incluso si dos usuarios crean OTs o cotizaciones al mismo tiempo.
+
+### ¿Las fotos de las OTs ocupan espacio en el servidor?
+
+No. Las fotos se suben directamente a **Cloudinary** (servicio externo). El servidor de Hidrofluid solo guarda la URL de la imagen.
+
+### ¿Qué pasa si la API de Gemini no responde?
+
+El sistema muestra un mensaje de error específico por componente ("No se pudo generar el caption" o "No se pudieron generar las imágenes"). No falla silenciosamente — el usuario siempre sabe qué parte no funcionó y puede intentar regenerar.
 
 ### ¿Puedo usar el sistema desde el celular?
 
-Sí, el diseño es responsive. Sin embargo, para subir fotos de OT se recomienda usar el celular del técnico directamente — se puede abrir el sistema en el navegador del celular, ir a la OT y subir las fotos recién tomadas.
+Sí. El frontend es responsivo y funciona en dispositivos móviles. Los técnicos suben fotos directamente desde el celular.
 
-### ¿Dónde se guardan las fotos?
+### ¿Cada cuánto tiempo vence el Page Access Token de Meta?
 
-Todas las fotos se guardan en **Cloudinary**, un servicio de almacenamiento en la nube. Las fotos son accesibles desde cualquier dispositivo mientras haya conexión a internet. Las URLs de Cloudinary son permanentes.
-
----
-
-## PARTE 8: ACCESOS RÁPIDOS POR TAREA
-
-| Tarea | Menú | Rol |
-|-------|------|-----|
-| Crear cliente nuevo | Clientes → + Nuevo cliente | ADMIN, GERENTE |
-| Ver cliente y su historial | Clientes → clic en cliente | ADMIN, GERENTE |
-| Crear cotización | Cotizaciones → + Nueva cotización | ADMIN, GERENTE |
-| Descargar cotización DOCX | Cotizaciones → abrir → Descargar DOCX | ADMIN, GERENTE |
-| Convertir cotización en OT | Cotizaciones → aprobar → Convertir en OT | ADMIN, GERENTE |
-| Ver todas las OTs | Órdenes de Trabajo → lista o kanban | ADMIN, GERENTE |
-| Ver MIS OTs | Órdenes de Trabajo (automático para TECNICO) | TECNICO |
-| Subir foto a una OT | OT → detalle → Subir foto | Todos (solo su propia OT) |
-| Completar una OT | OT → detalle → Completar | Todos (solo su propia OT) |
-| Revisar borradores de marketing | Banco de Contenido → PUBLICACIONES | ADMIN, GERENTE |
-| Aprobar contenido | Banco → BORRADOR → Aprobar | ADMIN, GERENTE |
-| Publicar en Facebook/Instagram | Banco → APROBADO → Publicar | ADMIN, GERENTE |
-| Crear contenido de marketing | Banco de Contenido → GENERAR | ADMIN, GERENTE |
-| Ver KPIs y métricas | Dashboard | ADMIN, GERENTE |
-| Exportar reporte Excel | Reportes → Exportar Excel | ADMIN, GERENTE |
-| Crear usuario nuevo | Personal → + Nuevo usuario | Solo ADMIN |
-| Configurar credenciales IA | Agentes IA → Configurar | ADMIN, GERENTE |
-| Cambiar mi contraseña | Avatar superior derecho → Cambiar contraseña | Todos |
+Aproximadamente cada 60 días. El administrador debe renovarlo en Meta for Developers y actualizar el campo en **Configuración → Redes Sociales**.
 
 ---
 
-*Hidrofluid Service AI — Guía del Programa v1.0 — Julio 2026*  
-*Para soporte técnico: Santiago Agustín Salas Perez / Gerardo David Perez Antonio*
+## GLOSARIO
+
+| Término | Significado |
+|---------|-------------|
+| **CRM** | Customer Relationship Management — gestión de clientes |
+| **OT** | Orden de Trabajo |
+| **COT** | Cotización (prefijo del número correlativo) |
+| **BORRADOR** | Documento en preparación, no enviado |
+| **IGV** | Impuesto General a las Ventas — 18% en Perú |
+| **Cloudinary** | Servicio en la nube para almacenar y servir imágenes (CDN) |
+| **Gemini** | Modelo de IA de Google para generar texto e imágenes |
+| **Brevo** | Servicio de email transaccional (antes Sendinblue) |
+| **n8n** | Plataforma de automatización de workflows sin código |
+| **Meta Graph API** | API oficial de Meta para publicar en Facebook e Instagram |
+| **RBAC** | Role-Based Access Control — control de acceso por rol |
+| **KPI** | Key Performance Indicator — indicador clave de rendimiento |
+| **JWT** | JSON Web Token — token de autenticación stateless |
+| **Redis** | Base de datos en memoria para caché de alta velocidad |
+| **AES-256-GCM** | Algoritmo de cifrado simétrico para proteger API keys |
+| **Soft delete** | Desactivar un registro en lugar de borrarlo (preserva historial) |
+| **Monorepo** | Un solo repositorio que contiene múltiples proyectos |
+| **Pollinations.ai** | Servicio gratuito de generación de imágenes con IA |
+| **Cascada de imágenes** | Sistema de 5 niveles que garantiza siempre una imagen disponible |
+| **Bearer token** | Formato del JWT en el header HTTP: `Authorization: Bearer <token>` |
+
+---
+
+*Gerardo David Perez Antonio & Santiago Agustín Salas Perez — TECSUP Lima 2026*  
+*Proyecto de Tesis: Sistema de Gestión Empresarial con IA para HIDROFLUID SERVICE S.A.C.*  
+*Guía del Programa v2.0 — Julio 2026*

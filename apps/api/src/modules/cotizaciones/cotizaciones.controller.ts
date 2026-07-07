@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -80,6 +81,20 @@ export class CotizacionesController {
   @HttpCode(HttpStatus.OK)
   enviarPorEmail(@Param('id') id: string) {
     return this.cotizacionesService.enviarPorEmail(id);
+  }
+
+  // PATCH /api/v1/cotizaciones/:id/reabrir — RECHAZADA → BORRADOR
+  @Patch(':id/reabrir')
+  @HttpCode(HttpStatus.OK)
+  reabrir(@Param('id') id: string) {
+    return this.cotizacionesService.reabrir(id);
+  }
+
+  // DELETE /api/v1/cotizaciones/:id — solo RECHAZADA
+  @Delete(':id')
+  @HttpCode(HttpStatus.OK)
+  eliminar(@Param('id') id: string) {
+    return this.cotizacionesService.eliminar(id);
   }
 
   // GET /api/v1/cotizaciones/:id/docx

@@ -56,6 +56,7 @@ export default function ReportsView({
   const [anio, setAnio] = useState(hoy.getFullYear());
   const [mensaje, setMensaje] = useState('');
   const [loading, setLoading] = useState(!(initialOrdenes && initialClientes && initialCotizaciones));
+  const [exportando, setExportando] = useState(false);
   const [ordenes, setOrdenes] = useState<OrdenTrabajo[]>(initialOrdenes ?? []);
   const [clientes, setClientes] = useState<Cliente[]>(initialClientes ?? []);
   const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>(initialCotizaciones ?? []);
@@ -126,11 +127,11 @@ export default function ReportsView({
     const eficiencia = totalOp > 0 ? Math.round((completadas.length / totalOp) * 100) : 0;
 
     const porDia = new Map<string, number>();
-    cotizacionesPeriodo
-      .filter((c) => c.estado !== 'RECHAZADA')
-      .forEach((c) => {
-        const k = etiquetaDia(c.createdAt);
-        porDia.set(k, (porDia.get(k) ?? 0) + Number(c.total ?? 0));
+    completadas
+      .filter((o) => o.fechaFin)
+      .forEach((o) => {
+        const k = etiquetaDia(o.fechaFin as string);
+        porDia.set(k, (porDia.get(k) ?? 0) + Number(o.cotizacion?.total ?? 0));
       });
 
     const ingresosChart: IngresosChartItem[] = Array.from(porDia.entries())
@@ -154,6 +155,7 @@ export default function ReportsView({
   }, [clientes, cotizaciones, ordenes, mes, anio]);
 
   const exportarExcel = async () => {
+    setExportando(true);
     // xlsx pesa ~600KB minificado: se carga solo al exportar, no en el bundle inicial de /reportes
     const XLSX = await import('xlsx');
     const etiquetaPeriodo = `${MESES[mes]} ${anio}`;
@@ -250,6 +252,7 @@ export default function ReportsView({
 
     XLSX.writeFile(wb, `reporte-hidrofluid-${MESES[mes].toLowerCase()}-${anio}.xlsx`);
     setMensaje(`Reporte Excel exportado: ${etiquetaPeriodo}`);
+    setExportando(false);
   };
 
   const aniosDisponibles = Array.from({ length: 4 }, (_, i) => hoy.getFullYear() - i);
@@ -293,10 +296,11 @@ export default function ReportsView({
           </select>
           <button
             onClick={exportarExcel}
-            className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main transition-colors hover:bg-brand-copper-hover"
+            disabled={exportando}
+            className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main transition-colors hover:bg-brand-copper-hover disabled:opacity-60"
           >
-            <Download className="h-4 w-4" />
-            Exportar Excel
+            {exportando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            {exportando ? 'Exportando...' : 'Exportar Excel'}
           </button>
         </div>
       </div>

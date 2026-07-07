@@ -197,12 +197,29 @@ export class AgentesService implements OnModuleInit {
     api_key: string;
     api_secret: string;
   } | null> {
-    // FORZADO: Leer siempre de variables de entorno para evitar problemas de base de datos
-    return {
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME || this.config.get<string>('CLOUDINARY_CLOUD_NAME') || '',
-      api_key: process.env.CLOUDINARY_API_KEY || this.config.get<string>('CLOUDINARY_API_KEY') || '',
-      api_secret: process.env.CLOUDINARY_API_SECRET || this.config.get<string>('CLOUDINARY_API_SECRET') || '',
-    };
+    const agente = await this.prisma.configuracionAgente.findUnique({
+      where: { tipo: TipoProveedorIa.CLOUDINARY },
+    });
+
+    if (agente?.activo && agente.apiKeyCifrada && agente.apiSecretCifrada && agente.cloudName) {
+      try {
+        return {
+          cloud_name: agente.cloudName,
+          api_key: this.crypto.descifrar(agente.apiKeyCifrada),
+          api_secret: this.crypto.descifrar(agente.apiSecretCifrada),
+        };
+      } catch {
+        /* fallback a env vars si las credenciales de BD están corruptas */
+      }
+    }
+
+    const cloud_name = this.config.get<string>('CLOUDINARY_CLOUD_NAME') ?? '';
+    const api_key = this.config.get<string>('CLOUDINARY_API_KEY') ?? '';
+    const api_secret = this.config.get<string>('CLOUDINARY_API_SECRET') ?? '';
+
+    if (!cloud_name || !api_key || !api_secret) return null;
+
+    return { cloud_name, api_key, api_secret };
   }
 
   async obtenerOllamaBaseUrl(): Promise<string | null> {

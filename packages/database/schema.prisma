@@ -155,11 +155,13 @@ model Cotizacion {
   /// JSON array: [{ concepto, cantidad, precioUnit, subtotal }]
   items       Json
   subtotal    Decimal          @db.Decimal(10, 2)
-  igv         Decimal          @db.Decimal(10, 2) // 18% del subtotal
+  igv         Decimal          @db.Decimal(10, 2) // 18% solo si metodoPago='tarjeta'
   total       Decimal          @db.Decimal(10, 2)
   estado      EstadoCotizacion @default(BORRADOR)
   /// Moneda de la cotización: "PEN" (Soles) o "USD" (Dólares)
   moneda      String           @default("PEN")
+  /// Forma de pago: tarjeta (cobra IGV 18%), efectivo, yape, plin, transferencia (sin IGV)
+  metodoPago  String?          @map("metodo_pago")
   validaHasta DateTime
   notas       String?
   createdAt   DateTime         @default(now())

@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowRight, Briefcase, ClipboardList, Clock, Loader2, PiggyBank, Plus, Timer, TrendingUp, Users } from 'lucide-react';
+import { Activity, Briefcase, ClipboardList, Clock, Loader2, PiggyBank, Plus, Timer, TrendingUp, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { cachedGet } from '@/lib/api';
 import type { IngresosDashboardItem, ServiciosDashboardItem } from './DashboardCharts';
@@ -42,17 +42,9 @@ function moneda(valor: number) {
   }).format(valor);
 }
 
-const actividad = [
-  'Registrar cliente desde CRM',
-  'Crear cotizacion para un servicio solicitado',
-  'Aprobar cotizacion antes de convertirla en OT',
-  'Cerrar OT y registrar resultado del servicio',
-];
-
 export default function DashboardView({ initialKpis = null }: DashboardViewProps) {
   const router = useRouter();
   const [rango, setRango] = useState<'7d' | '30d'>('7d');
-  const [mostrarActividad, setMostrarActividad] = useState(false);
   const [loading, setLoading] = useState(!initialKpis);
   const [mensaje, setMensaje] = useState('');
   const [kpis, setKpis] = useState<DashboardKpisResponse | null>(initialKpis);
@@ -196,50 +188,6 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="glass-card p-6">
-          <div className="mb-6 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-text-primary">Actividad Reciente</h3>
-            <button
-              onClick={() => setMostrarActividad((actual) => !actual)}
-              className="text-sm text-brand-copper hover:underline"
-            >
-              {mostrarActividad ? 'Ocultar' : 'Ver todo'}
-            </button>
-          </div>
-          {mostrarActividad ? (
-            <div className="space-y-3">
-              {actividad.map((item) => (
-                <button
-                  key={item}
-                  onClick={() =>
-                    router.push(
-                      item.includes('cliente') ? '/clientes' : item.includes('OT') ? '/ordenes' : '/dashboard',
-                    )
-                  }
-                  className="flex w-full items-center justify-between rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left transition-colors hover:bg-white/10"
-                >
-                  <span className="text-sm text-text-secondary">{item}</span>
-                  <ArrowRight className="h-4 w-4 text-brand-copper" />
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-12 text-text-secondary">
-              <ClipboardList className="mb-3 h-10 w-10 opacity-30" />
-              <p className="text-sm">Sin actividad reciente</p>
-            </div>
-          )}
-        </div>
-
-        <div className="glass-card p-6">
-          <h3 className="mb-6 text-lg font-semibold text-text-primary">Alertas</h3>
-          <div className="flex flex-col items-center justify-center py-12 text-text-secondary">
-            <Clock className="mb-3 h-10 w-10 opacity-30" />
-            <p className="text-sm">Sin alertas pendientes</p>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

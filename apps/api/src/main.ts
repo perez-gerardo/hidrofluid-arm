@@ -22,7 +22,7 @@ async function bootstrap(): Promise<void> {
   // CORS — permite solicitudes desde el frontend (prod) y previews de Vercel
   const frontendUrl = config.get<string>('FRONTEND_URL', 'http://localhost:3000');
   app.enableCors({
-    origin: (origin, callback) => {
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
       if (!origin) return callback(null, true); // peticiones server-side (sin origin)
       if (
         origin === frontendUrl ||

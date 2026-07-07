@@ -46,6 +46,15 @@ export class CreateCotizacionDto {
   @IsIn(['PEN', 'USD'], { message: 'La moneda debe ser PEN o USD' })
   moneda?: string;
 
+  /**
+   * PEN: tarjeta | efectivo | yape | plin
+   * USD: tarjeta | transferencia
+   * Si es 'tarjeta' se aplica IGV 18%; resto sin IGV.
+   */
+  @IsOptional()
+  @IsIn(['tarjeta', 'efectivo', 'yape', 'plin', 'transferencia'])
+  metodoPago?: string;
+
   @IsOptional()
   @IsString()
   notas?: string;

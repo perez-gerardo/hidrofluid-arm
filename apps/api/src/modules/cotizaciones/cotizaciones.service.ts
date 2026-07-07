@@ -22,15 +22,15 @@ interface TotalesCalculados {
   total: number;
 }
 
-// Calcula subtotal, IGV y total a partir de los ítems
-function calcularTotales(items: ItemCotizacionDto[]): TotalesCalculados {
+// IGV solo aplica cuando el método de pago es 'tarjeta'
+function calcularTotales(items: ItemCotizacionDto[], metodoPago?: string): TotalesCalculados {
   const itemsCalculados = items.map((item) => ({
     ...item,
     subtotal: item.cantidad * item.precioUnit,
   }));
 
   const subtotal = itemsCalculados.reduce((acc, i) => acc + i.subtotal, 0);
-  const igv = Math.round(subtotal * IGV * 100) / 100;
+  const igv = metodoPago === 'tarjeta' ? Math.round(subtotal * IGV * 100) / 100 : 0;
   const total = Math.round((subtotal + igv) * 100) / 100;
 
   return { items: itemsCalculados, subtotal, igv, total };
@@ -51,7 +51,7 @@ export class CotizacionesService {
       const cliente = await tx.cliente.findUnique({ where: { id: dto.clienteId } });
       if (!cliente) throw new NotFoundException(`Cliente con id ${dto.clienteId} no encontrado`);
 
-      const { items, subtotal, igv, total } = calcularTotales(dto.items);
+      const { items, subtotal, igv, total } = calcularTotales(dto.items, dto.metodoPago);
 
       // Generar número dentro de la transacción NO basta: en READ COMMITTED (default de Postgres),
       // dos transacciones concurrentes pueden leer el mismo count() antes de que ninguna haga commit
@@ -72,6 +72,7 @@ export class CotizacionesService {
           igv,
           total,
           moneda: dto.moneda ?? 'PEN',
+          metodoPago: dto.metodoPago,
           validaHasta: new Date(dto.validaHasta),
           notas: dto.notas,
         },
@@ -133,9 +134,9 @@ export class CotizacionesService {
 
     const datosActualizacion: Prisma.CotizacionUpdateInput = { ...restoDto };
 
-    // Si se actualizan los ítems, recalcular montos
+    // Si se actualizan los ítems, recalcular montos (el metodoPago puede venir en el PATCH)
     if (itemsDto && itemsDto.length > 0) {
-      const { items, subtotal, igv, total } = calcularTotales(itemsDto);
+      const { items, subtotal, igv, total } = calcularTotales(itemsDto, restoDto.metodoPago as string | undefined);
       datosActualizacion.items = items as unknown as Prisma.InputJsonValue;
       datosActualizacion.subtotal = subtotal;
       datosActualizacion.igv = igv;
@@ -185,6 +186,28 @@ export class CotizacionesService {
       where: { id },
       data: { estado: EstadoCotizacion.RECHAZADA },
     });
+  }
+
+  // Transición de estado: RECHAZADA → BORRADOR (para reenviar con ajustes)
+  async reabrir(id: string) {
+    const cotizacion = await this.buscarPorId(id);
+    if (cotizacion.estado !== EstadoCotizacion.RECHAZADA) {
+      throw new BadRequestException('Solo se pueden reabrir cotizaciones en estado RECHAZADA');
+    }
+    return this.prisma.cotizacion.update({
+      where: { id },
+      data: { estado: EstadoCotizacion.BORRADOR },
+    });
+  }
+
+  // Eliminar definitivamente — solo RECHAZADA
+  async eliminar(id: string) {
+    const cotizacion = await this.buscarPorId(id);
+    if (cotizacion.estado !== EstadoCotizacion.RECHAZADA) {
+      throw new BadRequestException('Solo se pueden eliminar cotizaciones en estado RECHAZADA');
+    }
+    await this.prisma.cotizacion.delete({ where: { id } });
+    return { eliminado: true };
   }
 
   async enviarPorEmail(id: string): Promise<{ enviado: boolean; emailDestino: string }> {
@@ -254,8 +277,8 @@ export class CotizacionesService {
           <td style="padding:13px 20px;color:#37474f;font-size:14px;border-bottom:1px solid #f0f4f8;">${datos.moneda} ${datos.subtotal.toFixed(2)}</td>
         </tr>
         <tr>
-          <td style="padding:13px 20px;color:#546e7a;font-size:14px;border-bottom:1px solid #f0f4f8;">IGV (18%)</td>
-          <td style="padding:13px 20px;color:#37474f;font-size:14px;border-bottom:1px solid #f0f4f8;">${datos.moneda} ${datos.igv.toFixed(2)}</td>
+          <td style="padding:13px 20px;color:#546e7a;font-size:14px;border-bottom:1px solid #f0f4f8;">${datos.igv > 0 ? 'IGV (18%)' : 'IGV'}</td>
+          <td style="padding:13px 20px;color:#37474f;font-size:14px;border-bottom:1px solid #f0f4f8;">${datos.igv > 0 ? `${datos.moneda} ${datos.igv.toFixed(2)}` : 'Sin IGV'}</td>
         </tr>
         <tr style="background:#e3f2fd;">
           <td style="padding:16px 20px;color:#0d47a1;font-size:16px;font-weight:700;border-bottom:1px solid #bbdefb;">TOTAL A PAGAR</td>
@@ -294,20 +317,27 @@ export class CotizacionesService {
 </body>
 </html>`;
 
-    const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: { 'api-key': brevoApiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sender: { name: fromName, email: fromEmail },
-        to: [{ email: emailCliente, name: datos.cliente.nombre }],
-        subject: `Cotización ${cotizacion.numero} — Hidrofluid Service S.A.C.`,
-        htmlContent,
-        attachment: [{
-          content: pdfBuffer.toString('base64'),
-          name: `cotizacion-${cotizacion.numero}.pdf`,
-        }],
-      }),
-    });
+    let resp: Response;
+    try {
+      resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': brevoApiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sender: { name: fromName, email: fromEmail },
+          to: [{ email: emailCliente, name: datos.cliente.nombre }],
+          subject: `Cotización ${cotizacion.numero} — Hidrofluid Service S.A.C.`,
+          htmlContent,
+          attachment: [{
+            content: pdfBuffer.toString('base64'),
+            name: `cotizacion-${cotizacion.numero}.pdf`,
+          }],
+        }),
+      });
+    } catch (networkErr) {
+      throw new BadRequestException(
+        `Error de conexión con Brevo: ${networkErr instanceof Error ? networkErr.message : 'sin respuesta del servidor'}`,
+      );
+    }
 
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({})) as Record<string, unknown>;
@@ -333,6 +363,7 @@ export class CotizacionesService {
       igv: cotizacion.igv.toNumber(),
       total: cotizacion.total.toNumber(),
       moneda: cotizacion.moneda ?? 'PEN',
+      metodoPago: cotizacion.metodoPago ?? null,
       validaHasta: cotizacion.validaHasta,
       notas: cotizacion.notas,
       cliente: {

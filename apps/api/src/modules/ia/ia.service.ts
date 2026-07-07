@@ -7,6 +7,7 @@ import { AgentesService } from '@/modules/agentes/agentes.service';
 import { GeneratePostDto } from './dto/generate-post.dto';
 import { GenerateContentDto } from './dto/generate-content.dto';
 import { GenerateImageDto } from './dto/generate-image.dto';
+import { GenerateMultipleImagesDto } from './dto/generate-multiple-images.dto';
 
 type Formato = 'simple' | 'flyer';
 
@@ -90,6 +91,24 @@ export class IaService {
       fotoOrigen = orden.imagenes[0]?.url;
     }
     return this.generarImagenInterna(dto.prompt, fotoOrigen, dto.formato, dto.modo ?? 'publicidad');
+  }
+
+  async generarMultiplesImagenes(dto: GenerateMultipleImagesDto): Promise<ImagenGenerada[]> {
+    const n = Math.min(Math.max(dto.cantidad ?? 3, 2), 4);
+    let fotoOrigen: string | undefined;
+    if (dto.ordenId) {
+      const orden = await this.obtenerOrden(dto.ordenId);
+      fotoOrigen = orden.imagenes[0]?.url;
+    }
+    // Generar N imágenes en paralelo — cada llamada usa seed y perspectiva distintos
+    const resultados = await Promise.allSettled(
+      Array.from({ length: n }, () =>
+        this.generarImagenInterna(dto.prompt, fotoOrigen, dto.formato, dto.modo ?? 'publicidad'),
+      ),
+    );
+    return resultados
+      .filter((r): r is PromiseFulfilledResult<ImagenGenerada> => r.status === 'fulfilled')
+      .map((r) => r.value);
   }
 
   // ─── variación visual ────────────────────────────────────────────────────────
@@ -541,10 +560,38 @@ Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome
     return orden;
   }
 
-  private async llamarGeminiLibre(dto: GenerateContentDto, apiKey: string): Promise<ContenidoGenerado> {
+  private async llamarGeminiBase(
+    prompt: string,
+    apiKey: string,
+    fallback: ContenidoGenerado,
+    errorTag: string,
+  ): Promise<ContenidoGenerado> {
     const modelo = await this.agentes.obtenerModeloGemini();
     const genAI = this.agentes.crearClienteGemini(apiKey);
     const model = genAI.getGenerativeModel({ model: modelo });
+
+    const resultado = await model.generateContent(prompt);
+    await this.registrarTokensGemini(resultado.response);
+
+    const texto = resultado.response.text();
+    const match = texto.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error('Sin JSON');
+
+    try {
+      const parsed = JSON.parse(match[0]) as ContenidoGenerado;
+      return {
+        titulo: parsed.titulo ?? fallback.titulo,
+        caption: parsed.caption ?? fallback.caption,
+        hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : fallback.hashtags,
+        sugerenciaImagen: parsed.sugerenciaImagen ?? fallback.sugerenciaImagen,
+      };
+    } catch {
+      this.logger.error(`Error al parsear JSON de Gemini — ${errorTag}`);
+      throw new Error(`Respuesta de IA Gemini inválida o malformada (${errorTag})`);
+    }
+  }
+
+  private async llamarGeminiLibre(dto: GenerateContentDto, apiKey: string): Promise<ContenidoGenerado> {
     const maxCaracteres = dto.plataforma.includes(Plataforma.INSTAGRAM) ? 2200 : 63206;
 
     const prompt = `
@@ -587,25 +634,12 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin blo
 {"titulo":"","caption":"","hashtags":[],"sugerenciaImagen":""}
 `.trim();
 
-    const resultado = await model.generateContent(prompt);
-    await this.registrarTokensGemini(resultado.response);
-
-    const texto = resultado.response.text();
-    const match = texto.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error('Sin JSON');
-
-    try {
-      const parsed = JSON.parse(match[0]) as ContenidoGenerado;
-      return {
-        titulo: parsed.titulo ?? `${dto.tipoServicio} — HIDROFLUID`,
-        caption: parsed.caption ?? '',
-        hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : [],
-        sugerenciaImagen: parsed.sugerenciaImagen ?? dto.tipoServicio,
-      };
-    } catch (error) {
-      this.logger.error('Error al parsear JSON de Gemini Libre');
-      throw new Error('Respuesta de IA Gemini libre inválida o malformada');
-    }
+    return this.llamarGeminiBase(
+      prompt,
+      apiKey,
+      { titulo: `${dto.tipoServicio} — HIDROFLUID`, caption: '', hashtags: [], sugerenciaImagen: dto.tipoServicio },
+      'libre',
+    );
   }
 
   private borradorLibreLocal(dto: GenerateContentDto): ContenidoGenerado {
@@ -628,9 +662,6 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin blo
     tono: string,
     apiKey: string,
   ): Promise<ContenidoGenerado> {
-    const modelo = await this.agentes.obtenerModeloGemini();
-    const genAI = this.agentes.crearClienteGemini(apiKey);
-    const model = genAI.getGenerativeModel({ model: modelo });
     const maxCaracteres = plataforma.includes(Plataforma.INSTAGRAM) ? 2200 : 63206;
     const nombreCliente = orden.cliente?.nombre ?? 'cliente';
 
@@ -677,25 +708,17 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin blo
 {"titulo":"","caption":"","hashtags":[],"sugerenciaImagen":""}
 `.trim();
 
-    const resultado = await model.generateContent(prompt);
-    await this.registrarTokensGemini(resultado.response);
-
-    const texto = resultado.response.text();
-    const match = texto.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error('Sin JSON');
-
-    try {
-      const parsed = JSON.parse(match[0]) as ContenidoGenerado;
-      return {
-        titulo: parsed.titulo ?? `Servicio técnico — ${orden.numero}`,
-        caption: parsed.caption ?? '',
-        hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : [],
-        sugerenciaImagen: parsed.sugerenciaImagen ?? `${orden.problemaReportado} repaired, industrial workshop`,
-      };
-    } catch (error) {
-      this.logger.error('Error al parsear JSON de Gemini');
-      throw new Error('Respuesta de IA Gemini (OT) inválida o malformada');
-    }
+    return this.llamarGeminiBase(
+      prompt,
+      apiKey,
+      {
+        titulo: `Servicio técnico — ${orden.numero}`,
+        caption: '',
+        hashtags: [],
+        sugerenciaImagen: `${orden.problemaReportado} repaired, industrial workshop`,
+      },
+      'ot',
+    );
   }
 
   private async registrarTokensGemini(response: { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } }) {
