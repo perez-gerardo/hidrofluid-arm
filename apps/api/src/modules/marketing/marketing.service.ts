@@ -8,8 +8,11 @@ import { EstadoContenido, EstadoOT, Plataforma, Prisma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CloudinaryService } from '@/modules/cloudinary/cloudinary.service';
 import { MetaPublicacionService } from '@/modules/meta/meta-publicacion.service';
+import { RedisCacheService } from '@/modules/cache/redis-cache.service';
 import { CreateContenidoDto } from './dto/create-contenido.dto';
 import { UpdateContenidoDto } from './dto/update-contenido.dto';
+
+const MARKETING_CACHE_TTL = 25; // segundos
 
 const CONTENIDO_INCLUDE = {
   orden: {
@@ -34,14 +37,22 @@ export class MarketingService {
     private readonly prisma: PrismaService,
     private readonly cloudinary: CloudinaryService,
     private readonly metaPublicacion: MetaPublicacionService,
+    private readonly cache: RedisCacheService,
   ) {}
 
   async listar(estado?: EstadoContenido) {
-    return this.prisma.contenidoMarketing.findMany({
+    const clave = `marketing:lista:${estado ?? 'todos'}`;
+    const cacheado = await this.cache.obtener<Awaited<ReturnType<typeof this.prisma.contenidoMarketing.findMany>>>(clave);
+    if (cacheado) return cacheado;
+
+    const datos = await this.prisma.contenidoMarketing.findMany({
       where: estado ? { estado } : {},
       include: CONTENIDO_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
+
+    await this.cache.guardar(clave, datos, MARKETING_CACHE_TTL);
+    return datos;
   }
 
   async buscarPorId(id: string) {
@@ -118,7 +129,7 @@ export class MarketingService {
           texto: this.crearCaptionOperativo(orden),
           hashtags: ['#Hidrofluid', '#ServicioTecnico', '#MantenimientoIndustrial', '#Peru'],
           imagenUrl: orden.imagenes[0]?.url,
-          plataforma: ['FACEBOOK', 'INSTAGRAM', 'THREADS'],
+          plataforma: ['FACEBOOK', 'INSTAGRAM'],
           estado: EstadoContenido.BORRADOR,
         },
         include: CONTENIDO_INCLUDE,
@@ -209,7 +220,7 @@ export class MarketingService {
   async subirArchivo(
     file: Express.Multer.File,
     titulo?: string,
-    plataforma: Plataforma[] = ['FACEBOOK', 'INSTAGRAM', 'THREADS'],
+    plataforma: Plataforma[] = ['FACEBOOK', 'INSTAGRAM'],
   ) {
     if (!file) {
       throw new BadRequestException('Archivo requerido');
@@ -302,8 +313,8 @@ export class MarketingService {
     if (texto.trim().length < 20) {
       throw new BadRequestException('El texto comercial debe tener al menos 20 caracteres');
     }
-    if (hashtags.length === 0 || hashtags.length > 12) {
-      throw new BadRequestException('Debe tener entre 1 y 12 hashtags');
+    if (hashtags.length === 0 || hashtags.length > 25) {
+      throw new BadRequestException('Debe tener entre 1 y 25 hashtags');
     }
   }
 
@@ -312,7 +323,7 @@ export class MarketingService {
       .map((tag) => tag.trim())
       .filter(Boolean)
       .map((tag) => tag.startsWith('#') ? tag : `#${tag}`))]
-      .slice(0, 12);
+      .slice(0, 25);
   }
 
   private crearCaptionOperativo(orden: {

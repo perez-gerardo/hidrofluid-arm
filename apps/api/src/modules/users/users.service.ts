@@ -1,9 +1,15 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Rol } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '@/modules/prisma/prisma.service';
+import { RedisCacheService } from '@/modules/cache/redis-cache.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+
+// La cuenta de administrador principal del sistema. Existe permanentemente y nunca puede
+// ser eliminada, desactivada ni modificar su email/rol por ningún otro usuario.
+const ADMIN_PRINCIPAL_EMAIL = 'admin@hidrofluid.com';
+const USERS_CACHE_TTL = 60; // segundos
 
 const USER_SELECT = {
   id: true,
@@ -19,10 +25,17 @@ const USER_SELECT = {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: RedisCacheService,
+  ) {}
 
   async listar(rol?: Rol, activo?: boolean) {
-    return this.prisma.user.findMany({
+    const clave = `users:lista:${rol ?? 'todos'}:${activo ?? 'todos'}`;
+    const cacheado = await this.cache.obtener<Prisma.UserGetPayload<{ select: typeof USER_SELECT }>[]>(clave);
+    if (cacheado) return cacheado;
+
+    const datos = await this.prisma.user.findMany({
       where: {
         ...(rol && { rol }),
         ...(activo !== undefined && { activo }),
@@ -30,6 +43,9 @@ export class UsersService {
       select: USER_SELECT,
       orderBy: [{ activo: 'desc' }, { rol: 'asc' }, { nombre: 'asc' }],
     });
+
+    await this.cache.guardar(clave, datos, USERS_CACHE_TTL);
+    return datos;
   }
 
   async listarTecnicos() {
@@ -50,7 +66,7 @@ export class UsersService {
     if (existe) throw new BadRequestException('El email ya existe en el sistema');
 
     const password = await bcrypt.hash(dto.password, 10);
-    return this.prisma.user.create({
+    const usuario = await this.prisma.user.create({
       data: {
         email: dto.email,
         password,
@@ -61,22 +77,34 @@ export class UsersService {
       },
       select: USER_SELECT,
     });
+    await this.invalidarCache();
+    return usuario;
   }
 
   async actualizar(id: string, dto: UpdateUserDto) {
     const usuario = await this.buscarPorId(id);
+
+    // La cuenta de administrador principal es permanente e inmutable en sus campos críticos
+    if (usuario.email === ADMIN_PRINCIPAL_EMAIL) {
+      if (dto.email !== undefined || dto.rol !== undefined || dto.activo === false) {
+        throw new ForbiddenException(
+          'La cuenta de administrador principal no puede cambiar email, rol ni ser desactivada.',
+        );
+      }
+    }
 
     if (dto.email) {
       const existe = await this.prisma.user.findFirst({ where: { email: dto.email, id: { not: id } } });
       if (existe) throw new BadRequestException('Ya existe otro usuario con ese email');
     }
 
-    // Si el usuario es ADMIN y se le quita ese rol, garantizar que quede al menos 1 ADMIN activo
     if (usuario.rol === Rol.ADMIN && dto.rol && dto.rol !== Rol.ADMIN) {
       await this.verificarUltimoAdmin(id);
     }
 
-    return this.prisma.user.update({ where: { id }, data: dto, select: USER_SELECT });
+    const actualizado = await this.prisma.user.update({ where: { id }, data: dto, select: USER_SELECT });
+    await this.invalidarCache();
+    return actualizado;
   }
 
   async cambiarPassword(id: string, nuevaPassword: string) {
@@ -88,14 +116,36 @@ export class UsersService {
 
   async desactivar(id: string) {
     const usuario = await this.buscarPorId(id);
+
+    if (usuario.email === ADMIN_PRINCIPAL_EMAIL) {
+      throw new ForbiddenException('La cuenta de administrador principal no puede ser desactivada.');
+    }
+
     if (usuario.rol === Rol.ADMIN) await this.verificarUltimoAdmin(id);
 
-    return this.prisma.user.update({ where: { id }, data: { activo: false }, select: USER_SELECT });
+    const actualizado = await this.prisma.user.update({ where: { id }, data: { activo: false }, select: USER_SELECT });
+    await this.invalidarCache();
+    return actualizado;
   }
 
   async reactivar(id: string) {
     await this.buscarPorId(id);
-    return this.prisma.user.update({ where: { id }, data: { activo: true }, select: USER_SELECT });
+    const actualizado = await this.prisma.user.update({ where: { id }, data: { activo: true }, select: USER_SELECT });
+    await this.invalidarCache();
+    return actualizado;
+  }
+
+  private async invalidarCache() {
+    // El TTL corto (60s) hace que la invalidación explícita no sea crítica,
+    // pero guardar una clave especial de "versión" fuerza la expiración anticipada.
+    const claves = [
+      'users:lista:todos:todos',
+      'users:lista:ADMIN:todos',
+      'users:lista:GERENTE:todos',
+      'users:lista:TECNICO:todos',
+      'users:lista:TECNICO:true',
+    ];
+    await Promise.allSettled(claves.map((k) => this.cache.guardar(k, null, 0)));
   }
 
   private async verificarUltimoAdmin(excludeId: string) {

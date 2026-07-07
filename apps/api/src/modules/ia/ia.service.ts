@@ -488,7 +488,7 @@ Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome
   <!-- Banner de Contacto Inferior -->
   <rect x="0" y="940" width="1080" height="140" fill="#1e293b"/>
   <text x="540" y="1000" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="bold" text-anchor="middle">SOLICITA UNA COTIZACIÓN E INSPECCIÓN TÉCNICA</text>
-  <text x="540" y="1045" fill="#f59e0b" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="bold" text-anchor="middle">📞 946 897 942  |  971 537 667   •   ventas@hidrofluid.com</text>
+  <text x="540" y="1045" fill="#f59e0b" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="bold" text-anchor="middle">📞 946 897 942 · 971 537 667  •  hidrofluid@hotmail.com</text>
 </svg>
 `.trim();
 
@@ -661,10 +661,19 @@ INSTRUCCIONES DE FORMATO PARA EL CAPTION (DEBES SEGUIRLAS ESTRICTAMENTE):
 5. Agrega dos viñetas con el emoji 🔰:
    🔰 Trabajos con Garantía de Operatividad
    🔰 Atendemos en Todo Lima y Provincias
-6. Agrega un bloque de llamada a la acción (CTA) claro con teléfonos oficiales de la empresa:
-   Cotiza tu Servicio: 📲 946 897 942 | 971 537 667 👉 https://wa.me/51946897942
-7. Limita el texto a un máximo de ${maxCaracteres} caracteres.
-8. Para el campo "sugerenciaImagen": describe en INGLÉS una escena fotográfica real y específica del equipo o servicio mencionado (sin marcas, sin texto, sin logos en la escena). Ejemplo: "technician inspecting hydraulic pump, pressure gauges visible, industrial hoses, workshop bench". Máximo 20 palabras.
+6. Agrega el siguiente bloque de datos de contacto EXACTAMENTE (no cambiar ningún dato):
+   📞 946 897 942 · 971 537 667
+   📧 hidrofluid@hotmail.com
+   📍 Santa Anita, Lima · Atendemos en todo Lima y Provincias
+   👉 WhatsApp: https://wa.me/51946897942
+7. Genera entre 18 y 22 hashtags en español e inglés — usa TODOS estos grupos:
+   Marca: #Hidrofluid #HidrofluidService #HidrofluidSAC #ServicioTecnicoLima
+   Industria: #MantenimientoIndustrial #Hidraulica #Neumatica #MotoresElectricos #BombasIndustriales
+   Ubicación: #Lima #Peru #SantaAnitaLima #LimaPeru #PeruIndustrial
+   Calidad: #GarantiaDeOperatividad #CalidadTotal #IngenieriaIndustrial #TecnicosEspecializados
+   Y agrega 3 hashtags específicos del tipo de servicio del post.
+8. Limita el texto del caption a un máximo de ${maxCaracteres} caracteres.
+9. Para el campo "sugerenciaImagen": describe en INGLÉS una escena fotográfica real y específica del equipo o servicio mencionado (sin marcas, sin texto, sin logos en la escena). Ejemplo: "technician inspecting hydraulic pump, pressure gauges visible, industrial hoses, workshop bench". Máximo 20 palabras.
 
 Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin bloques de código markdown:
 {"titulo":"","caption":"","hashtags":[],"sugerenciaImagen":""}
@@ -699,8 +708,8 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin blo
       : `industrial equipment for ${dto.tipoServicio} service, workshop setting, metallic components`;
     return {
       titulo: `${dto.tipoServicio} — HIDROFLUID SERVICE`,
-      caption: `Trabajo técnico realizado por HIDROFLUID SERVICE S.A.C.\n\n${detalle}\n\nContamos con atención especializada para mantenimiento, reparación y soporte técnico industrial.\n\n📞 946 897 942 | 971 537 667`,
-      hashtags: ['#Hidrofluid', '#ServicioTecnico', '#MantenimientoIndustrial', '#Peru', '#Hidraulica', '#Neumatica'],
+      caption: `Trabajo técnico realizado por HIDROFLUID SERVICE S.A.C.\n\n${detalle}\n\nContamos con atención especializada para mantenimiento, reparación y soporte técnico industrial.\n\n📞 946 897 942 · 971 537 667\n📧 hidrofluid@hotmail.com\n📍 Santa Anita, Lima\n👉 https://wa.me/51946897942`,
+      hashtags: ['#Hidrofluid', '#HidrofluidService', '#HidrofluidSAC', '#ServicioTecnico', '#ServicioTecnicoLima', '#MantenimientoIndustrial', '#Hidraulica', '#Neumatica', '#MotoresElectricos', '#BombasIndustriales', '#Lima', '#Peru', '#SantaAnitaLima', '#LimaPeru', '#PeruIndustrial', '#GarantiaDeOperatividad', '#CalidadTotal', '#IngenieriaIndustrial'],
       sugerenciaImagen: sugerenciaVisual,
     };
   }
@@ -742,10 +751,19 @@ INSTRUCCIONES DE FORMATO PARA EL CAPTION (DEBES SEGUIRLAS ESTRICTAMENTE):
 5. Agrega dos viñetas con el emoji 🔰:
    🔰 Trabajos con Garantía de Operatividad
    🔰 Atendemos en Todo Lima y Provincias
-6. Agrega un bloque de llamada a la acción (CTA) claro con teléfonos oficiales de la empresa:
-   Cotiza tu Servicio: 📲 946 897 942 | 971 537 667 👉 https://wa.me/51946897942
-7. Limita el texto a un máximo de ${maxCaracteres} caracteres.
-8. Para el campo "sugerenciaImagen": describe en INGLÉS una escena fotográfica real y específica del equipo o trabajo realizado (sin marcas, sin texto, sin logos). Ejemplo: "repaired hydraulic pump on workbench, pressure gauge, copper fittings, industrial hoses". Máximo 20 palabras.
+6. Agrega el siguiente bloque de datos de contacto EXACTAMENTE (no cambiar ningún dato):
+   📞 946 897 942 · 971 537 667
+   📧 hidrofluid@hotmail.com
+   📍 Santa Anita, Lima · Atendemos en todo Lima y Provincias
+   👉 WhatsApp: https://wa.me/51946897942
+7. Genera entre 18 y 22 hashtags en español e inglés — usa TODOS estos grupos:
+   Marca: #Hidrofluid #HidrofluidService #HidrofluidSAC #ServicioTecnicoLima
+   Industria: #MantenimientoIndustrial #Hidraulica #Neumatica #MotoresElectricos #BombasIndustriales
+   Ubicación: #Lima #Peru #SantaAnitaLima #LimaPeru #PeruIndustrial
+   Calidad: #GarantiaDeOperatividad #CalidadTotal #IngenieriaIndustrial #TecnicosEspecializados
+   Y agrega 3 hashtags específicos del tipo de servicio del post.
+8. Limita el texto del caption a un máximo de ${maxCaracteres} caracteres.
+9. Para el campo "sugerenciaImagen": describe en INGLÉS una escena fotográfica real y específica del equipo o trabajo realizado (sin marcas, sin texto, sin logos). Ejemplo: "repaired hydraulic pump on workbench, pressure gauge, copper fittings, industrial hoses". Máximo 20 palabras.
 
 Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin bloques de código markdown:
 {"titulo":"","caption":"","hashtags":[],"sugerenciaImagen":""}
@@ -792,8 +810,8 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin blo
 
     return {
       titulo: `Servicio técnico completado — ${orden.numero}`,
-      caption: `✅ Trabajo completado con éxito para ${nombreCliente}.\n\n${trabajo}\n\nEn HIDROFLUID SERVICE S.A.C. garantizamos calidad y precisión en cada servicio.\n\n📞 946 897 942 | 971 537 667`,
-      hashtags: ['#Hidrofluid', '#ServicioTecnico', '#MantenimientoIndustrial', '#Hidraulica', '#Peru', '#Lima'],
+      caption: `✅ Trabajo completado con éxito para ${nombreCliente}.\n\n${trabajo}\n\nEn HIDROFLUID SERVICE S.A.C. garantizamos calidad y precisión en cada servicio.\n\n📞 946 897 942 · 971 537 667\n📧 hidrofluid@hotmail.com\n📍 Santa Anita, Lima\n👉 https://wa.me/51946897942`,
+      hashtags: ['#Hidrofluid', '#HidrofluidService', '#HidrofluidSAC', '#ServicioTecnico', '#ServicioTecnicoLima', '#MantenimientoIndustrial', '#Hidraulica', '#Neumatica', '#MotoresElectricos', '#Lima', '#Peru', '#SantaAnitaLima', '#LimaPeru', '#PeruIndustrial', '#GarantiaDeOperatividad', '#CalidadTotal', '#IngenieriaIndustrial', '#TecnicosEspecializados'],
       sugerenciaImagen: sugerenciaVisual,
     };
   }

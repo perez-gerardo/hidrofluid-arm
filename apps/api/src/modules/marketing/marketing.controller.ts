@@ -33,7 +33,7 @@ export class MarketingController {
     @Body('titulo') titulo?: string,
     @Body('plataforma') plataforma?: string | Plataforma[],
   ) {
-    let platforms: Plataforma[] = ['FACEBOOK', 'INSTAGRAM', 'THREADS'];
+    let platforms: Plataforma[] = ['FACEBOOK', 'INSTAGRAM'];
     if (plataforma) {
       platforms = Array.isArray(plataforma)
         ? plataforma

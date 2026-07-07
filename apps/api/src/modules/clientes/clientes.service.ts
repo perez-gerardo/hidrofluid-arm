@@ -6,9 +6,12 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
+import { RedisCacheService } from '@/modules/cache/redis-cache.service';
 import { CreateClienteDto } from './dto/create-cliente.dto';
 import { UpdateClienteDto } from './dto/update-cliente.dto';
 import { QueryClienteDto } from './dto/query-cliente.dto';
+
+const CLIENTES_CACHE_TTL = 20; // segundos
 
 // Campos seleccionados en todas las consultas (nunca devolver campos innecesarios)
 const CLIENTE_SELECT = {
@@ -32,6 +35,7 @@ export class ClientesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly cache: RedisCacheService,
   ) {}
 
   async crear(dto: CreateClienteDto) {
@@ -51,12 +55,20 @@ export class ClientesService {
     });
 
     this.eventEmitter.emit('cliente.creado', cliente);
-
+    await this.invalidarCache();
     return cliente;
   }
 
   async listar(query: QueryClienteDto) {
     const { buscar, tipoCliente, activo = true, pagina = 1, limite = 20 } = query;
+
+    // Solo cachear la consulta por defecto (sin filtros de búsqueda) — la más frecuente
+    const esQueryBase = !buscar && !tipoCliente && pagina === 1;
+    const clave = `clientes:lista:${activo}:${limite}`;
+    if (esQueryBase) {
+      const cacheado = await this.cache.obtener<{ datos: unknown[]; meta: unknown }>(clave);
+      if (cacheado) return cacheado;
+    }
 
     const where: Prisma.ClienteWhereInput = {
       activo,
@@ -83,7 +95,7 @@ export class ClientesService {
       }),
     ]);
 
-    return {
+    const resultado = {
       datos,
       meta: {
         total,
@@ -92,6 +104,9 @@ export class ClientesService {
         totalPaginas: Math.ceil(total / limite),
       },
     };
+
+    if (esQueryBase) await this.cache.guardar(clave, resultado, CLIENTES_CACHE_TTL);
+    return resultado;
   }
 
   async buscarPorId(id: string) {
@@ -130,20 +145,31 @@ export class ClientesService {
       }
     }
 
-    return this.prisma.cliente.update({
+    const actualizado = await this.prisma.cliente.update({
       where: { id },
       data: dto,
       select: CLIENTE_SELECT,
     });
+    await this.invalidarCache();
+    return actualizado;
   }
 
   async desactivar(id: string) {
     await this.buscarPorId(id);
 
-    return this.prisma.cliente.update({
+    const actualizado = await this.prisma.cliente.update({
       where: { id },
       data: { activo: false },
       select: CLIENTE_SELECT,
     });
+    await this.invalidarCache();
+    return actualizado;
+  }
+
+  private async invalidarCache() {
+    await Promise.allSettled([
+      this.cache.guardar('clientes:lista:true:20', null, 0),
+      this.cache.guardar('clientes:lista:false:20', null, 0),
+    ]);
   }
 }
