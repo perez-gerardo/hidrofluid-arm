@@ -1,0 +1,63 @@
+## Infraestructura de Render — Hidrofluid Service AI
+## Este archivo describe todos los servicios en un solo lugar.
+## Render lo detecta automáticamente al conectar el repositorio.
+
+services:
+  # ─── API NestJS ──────────────────────────────────────────────────────────────
+  - type: web
+    name: hidrofluid-api
+    runtime: node
+    region: oregon
+    plan: free
+
+    rootDir: .
+    buildCommand: >
+      npm install &&
+      npx prisma generate --schema=packages/database/schema.prisma &&
+      npm run build -w apps/api
+    startCommand: >
+      npx prisma migrate deploy --schema=packages/database/schema.prisma &&
+      node apps/api/dist/main
+
+    healthCheckPath: /api/v1/health
+
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3001
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hidrofluid-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: hidrofluid-redis
+          type: redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: AGENTS_ENCRYPTION_KEY
+        generateValue: true
+      - key: FRONTEND_URL
+        value: https://hidrofluid.vercel.app  # cambiar por la URL real de Vercel
+      # Las siguientes se ponen manualmente en el dashboard de Render:
+      # GEMINI_API_KEY
+      # CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET
+      # META_APP_ID / META_APP_SECRET / META_PAGE_ACCESS_TOKEN / META_PAGE_ID / META_IG_USER_ID
+      # BREVO_API_KEY / BREVO_FROM_EMAIL / BREVO_FROM_NAME
+      # AUTOMATION_WEBHOOK_SECRET / N8N_WEBHOOK_CLIENTE_CREADO / N8N_WEBHOOK_OT_COMPLETADA
+
+# ─── Base de datos PostgreSQL ──────────────────────────────────────────────────
+databases:
+  - name: hidrofluid-db
+    databaseName: hidrofluid_prod
+    user: hidrofluid
+    region: oregon
+    plan: free  # gratis 90 días, luego $7/mes
+
+# ─── Redis ─────────────────────────────────────────────────────────────────────
+# Redis se crea manualmente en el dashboard (tipo: Redis, plan: free = 25 MB)
+# El plan free de Render Redis solo está disponible en el dashboard, no en YAML.

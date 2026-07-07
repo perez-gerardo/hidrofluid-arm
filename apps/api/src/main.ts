@@ -19,9 +19,20 @@ async function bootstrap(): Promise<void> {
   // Prefijo global para todos los endpoints
   app.setGlobalPrefix('api/v1');
 
-  // CORS — permite solicitudes desde el frontend
+  // CORS — permite solicitudes desde el frontend (prod) y previews de Vercel
+  const frontendUrl = config.get<string>('FRONTEND_URL', 'http://localhost:3000');
   app.enableCors({
-    origin: config.get<string>('FRONTEND_URL', 'http://localhost:3000'),
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true); // peticiones server-side (sin origin)
+      if (
+        origin === frontendUrl ||
+        origin.endsWith('.vercel.app') ||
+        origin === 'http://localhost:3000'
+      ) {
+        return callback(null, true);
+      }
+      callback(new Error('Not allowed by CORS'));
+    },
     credentials: true,
   });
 
@@ -42,6 +53,10 @@ async function bootstrap(): Promise<void> {
     new ClassSerializerInterceptor(app.get(Reflector)),
     new ResponseInterceptor(),
   );
+
+  // Health check para Render (verifica que el servicio está vivo)
+  const expressApp = app.getHttpAdapter().getInstance() as import('express').Express;
+  expressApp.get('/api/v1/health', (_req, res) => res.json({ status: 'ok' }));
 
   const puerto = config.get<number>('PORT', 3001);
   await app.listen(puerto);
