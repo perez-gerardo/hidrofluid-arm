@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -105,5 +106,12 @@ export class MarketingController {
   @Roles(Rol.ADMIN, Rol.GERENTE)
   publicar(@Param('id') id: string) {
     return this.marketingService.publicar(id);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Rol.ADMIN, Rol.GERENTE)
+  eliminar(@Param('id') id: string) {
+    return this.marketingService.eliminar(id);
   }
 }

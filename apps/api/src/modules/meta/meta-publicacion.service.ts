@@ -92,6 +92,17 @@ export class MetaPublicacionService {
     }
   }
 
+  /** Elimina en Meta todos los posts que estén CONECTADO. Best-effort: nunca lanza. */
+  async eliminarPostsPublicados(publicaciones: { plataforma: Plataforma; postId: string | null; estado: string }[]) {
+    const creds = await this.credenciales.obtenerCredencialesDescifradas().catch(() => null);
+    if (!creds) return;
+
+    const publicadas = publicaciones.filter((p) => p.estado === EstadoAgente.CONECTADO && p.postId);
+    await Promise.allSettled(
+      publicadas.map((p) => this.metaGraph.eliminarPost(p.postId!, creds.pageAccessToken)),
+    );
+  }
+
   private async publicarInstagramConValidacion(
     contenido: ContenidoAPublicar,
     creds: { pageAccessToken: string; igBusinessAccountId: string | null },

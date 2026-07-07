@@ -75,6 +75,19 @@ export class MetaGraphService {
     return { postId: mediaId, postUrl: permalink ?? `https://www.instagram.com/p/${mediaId}` };
   }
 
+  /** Elimina un post ya publicado. Nunca lanza — devuelve false si Meta rechazó. */
+  async eliminarPost(postId: string, accessToken: string): Promise<boolean> {
+    try {
+      const res = await fetch(`${GRAPH_BASE}/${postId}?access_token=${accessToken}`, {
+        method: 'DELETE',
+      });
+      const cuerpo = await res.json().catch(() => null);
+      return res.ok && cuerpo?.success === true;
+    } catch {
+      return false;
+    }
+  }
+
   async verificarPagina(pageId: string, accessToken: string): Promise<{ nombre: string }> {
     const res = await fetch(`${GRAPH_BASE}/${pageId}?fields=name&access_token=${accessToken}`);
     const cuerpo = await this.parsearOLanzarError(res);

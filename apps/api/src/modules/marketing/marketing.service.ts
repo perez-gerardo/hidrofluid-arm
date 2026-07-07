@@ -276,16 +276,30 @@ export class MarketingService {
   }
 
   async rechazar(id: string) {
+    // Rechazar = eliminar permanentemente (no queda rastro en la BD ni en redes)
+    await this.eliminar(id);
+    return { eliminado: true, mensaje: 'Publicacion rechazada y eliminada permanentemente.' };
+  }
+
+  async eliminar(id: string) {
     const contenido = await this.buscarPorId(id);
-    if (contenido.estado === EstadoContenido.PUBLICADO) {
-      throw new BadRequestException('No se puede rechazar contenido ya publicado');
+
+    // Si había posts reales en Meta, eliminarlos antes de borrar el registro
+    if (contenido.publicaciones && contenido.publicaciones.length > 0) {
+      await this.metaPublicacion.eliminarPostsPublicados(contenido.publicaciones);
     }
 
-    return this.prisma.contenidoMarketing.update({
-      where: { id },
-      data: { estado: EstadoContenido.RECHAZADO },
-      include: CONTENIDO_INCLUDE,
-    });
+    await this.prisma.contenidoMarketing.delete({ where: { id } });
+    await this.invalidarCache();
+    return { eliminado: true, mensaje: 'Publicacion eliminada permanentemente.' };
+  }
+
+  private async invalidarCache() {
+    const estados = Object.values(EstadoContenido);
+    await Promise.allSettled([
+      this.cache.guardar('marketing:lista:todos', null, 0),
+      ...estados.map((e) => this.cache.guardar(`marketing:lista:${e}`, null, 0)),
+    ]);
   }
 
   @OnEvent('ot.completada')

@@ -16,6 +16,7 @@ import {
   Sparkles,
   ThumbsDown,
   ThumbsUp,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
@@ -93,6 +94,7 @@ function ModalDetalle({
   onAprobar,
   onRechazar,
   onPublicar,
+  onEliminar,
   guardando,
   esAdminOGerente,
 }: {
@@ -101,6 +103,7 @@ function ModalDetalle({
   onAprobar: (id: string) => Promise<void>;
   onRechazar: (id: string) => Promise<void>;
   onPublicar: (id: string) => Promise<void>;
+  onEliminar: (id: string) => Promise<void>;
   guardando: string | null;
   esAdminOGerente: boolean;
 }) {
@@ -188,53 +191,71 @@ function ModalDetalle({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-border-subtle px-6 py-4">
-          {esAdminOGerente && contenido.estado === 'BORRADOR' && (
-            <>
+        <div className="flex items-center justify-between gap-3 border-t border-border-subtle px-6 py-4">
+          {esAdminOGerente && (
+            <button
+              onClick={() => onEliminar(contenido.id)}
+              disabled={guardando === contenido.id}
+              className="flex items-center gap-2 rounded-xl border border-red-500/30 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+              title="Eliminar permanentemente (también borra de redes sociales si fue publicado)"
+            >
+              <Trash2 className="h-4 w-4" />
+              Eliminar
+            </button>
+          )}
+
+          <div className="flex items-center gap-3">
+            {esAdminOGerente && contenido.estado === 'BORRADOR' && (
+              <>
+                <button
+                  onClick={() => onRechazar(contenido.id)}
+                  disabled={guardando === contenido.id}
+                  className="flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                >
+                  {guardando === contenido.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ThumbsDown className="h-4 w-4" />
+                  )}
+                  Rechazar
+                </button>
+                <button
+                  onClick={() => onAprobar(contenido.id)}
+                  disabled={guardando === contenido.id}
+                  className="flex items-center gap-2 rounded-xl bg-brand-verdigris px-4 py-2 text-sm font-semibold text-bg-main hover:opacity-90 disabled:opacity-50"
+                >
+                  {guardando === contenido.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ThumbsUp className="h-4 w-4" />
+                  )}
+                  Aprobar
+                </button>
+              </>
+            )}
+
+            {esAdminOGerente && contenido.estado === 'APROBADO' && (
               <button
-                onClick={() => onRechazar(contenido.id)}
+                onClick={() => onPublicar(contenido.id)}
                 disabled={guardando === contenido.id}
-                className="flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50"
-              >
-                <ThumbsDown className="h-4 w-4" />
-                Rechazar
-              </button>
-              <button
-                onClick={() => onAprobar(contenido.id)}
-                disabled={guardando === contenido.id}
-                className="flex items-center gap-2 rounded-xl bg-brand-verdigris px-4 py-2 text-sm font-semibold text-bg-main hover:opacity-90 disabled:opacity-50"
+                className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-semibold text-bg-main hover:opacity-90 disabled:opacity-50"
               >
                 {guardando === contenido.id ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <ThumbsUp className="h-4 w-4" />
+                  <Send className="h-4 w-4" />
                 )}
-                Aprobar
+                Publicar en redes
               </button>
-            </>
-          )}
+            )}
 
-          {esAdminOGerente && contenido.estado === 'APROBADO' && (
-            <button
-              onClick={() => onPublicar(contenido.id)}
-              disabled={guardando === contenido.id}
-              className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-semibold text-bg-main hover:opacity-90 disabled:opacity-50"
-            >
-              {guardando === contenido.id ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-              Publicar en redes
-            </button>
-          )}
-
-          {contenido.estado === 'PUBLICADO' && (
-            <span className="flex items-center gap-2 text-sm text-green-400">
-              <CheckCircle className="h-4 w-4" />
-              Publicado
-            </span>
-          )}
+            {contenido.estado === 'PUBLICADO' && (
+              <span className="flex items-center gap-2 text-sm text-green-400">
+                <CheckCircle className="h-4 w-4" />
+                Publicado
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -349,7 +370,7 @@ function ModalGenerarIA({
               Plataformas
             </label>
             <div className="flex gap-2">
-              {(['INSTAGRAM', 'FACEBOOK', 'THREADS'] as Plataforma[]).map((plataforma) => {
+              {(['INSTAGRAM', 'FACEBOOK'] as Plataforma[]).map((plataforma) => {
                 const activo = plataformas.includes(plataforma);
                 return (
                   <button
@@ -495,8 +516,47 @@ export default function ContentBankView() {
     }
   };
 
+  const eliminarDeEstado = (id: string) => {
+    setContenidos((prev) => prev.filter((item) => item.id !== id));
+    if (seleccionado?.id === id) setSeleccionado(null);
+  };
+
   const aprobar = (id: string) => accion(id, 'aprobar');
-  const rechazar = (id: string) => accion(id, 'rechazar');
+
+  const rechazar = async (id: string) => {
+    setGuardando(id);
+    try {
+      await api.patch(`/api/v1/marketing/${id}/rechazar`);
+      eliminarDeEstado(id);
+      setMensaje('Publicacion rechazada y eliminada permanentemente.');
+    } catch {
+      setMensaje('Error al rechazar la publicacion.');
+    } finally {
+      setGuardando(null);
+    }
+  };
+
+  const eliminar = async (id: string) => {
+    const contenido = contenidos.find((c) => c.id === id);
+    const esPublicado = contenido?.estado === 'PUBLICADO';
+    const confirmar = window.confirm(
+      esPublicado
+        ? 'Esta publicacion ya fue enviada a redes sociales. Se eliminara permanentemente del sistema Y se intentara borrar de Facebook/Instagram. ¿Continuar?'
+        : 'Se eliminara permanentemente esta publicacion. ¿Continuar?',
+    );
+    if (!confirmar) return;
+
+    setGuardando(id);
+    try {
+      await api.delete(`/api/v1/marketing/${id}`);
+      eliminarDeEstado(id);
+      setMensaje('Publicacion eliminada permanentemente.');
+    } catch {
+      setMensaje('Error al eliminar la publicacion.');
+    } finally {
+      setGuardando(null);
+    }
+  };
 
   const publicar = async (id: string) => {
     setGuardando(id);
@@ -884,54 +944,83 @@ export default function ContentBankView() {
                       </p>
                     )}
 
-                    {esAdminOGerente && contenido.estado === 'BORRADOR' && (
-                      <div className="flex gap-2 border-t border-border-subtle pt-3">
-                        <button
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void rechazar(contenido.id);
-                          }}
-                          disabled={guardando === contenido.id}
-                          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-500/30 py-1.5 text-xs text-red-400 hover:bg-red-500/10 disabled:opacity-50"
-                        >
-                          <ThumbsDown className="h-3.5 w-3.5" />
-                          Rechazar
-                        </button>
-                        <button
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void aprobar(contenido.id);
-                          }}
-                          disabled={guardando === contenido.id}
-                          className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand-verdigris/10 py-1.5 text-xs font-semibold text-brand-verdigris hover:bg-brand-verdigris/20 disabled:opacity-50"
-                        >
-                          {guardando === contenido.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <ThumbsUp className="h-3.5 w-3.5" />
-                          )}
-                          Aprobar
-                        </button>
-                      </div>
-                    )}
-
-                    {esAdminOGerente && contenido.estado === 'APROBADO' && (
+                    {esAdminOGerente && (
                       <div className="border-t border-border-subtle pt-3">
-                        <button
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void publicar(contenido.id);
-                          }}
-                          disabled={guardando === contenido.id}
-                          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-copper/10 py-1.5 text-xs font-semibold text-brand-copper hover:bg-brand-copper/20 disabled:opacity-50"
-                        >
-                          {guardando === contenido.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Send className="h-3.5 w-3.5" />
-                          )}
-                          Publicar en redes
-                        </button>
+                        {contenido.estado === 'BORRADOR' ? (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void rechazar(contenido.id);
+                              }}
+                              disabled={guardando === contenido.id}
+                              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-500/30 py-1.5 text-xs text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                            >
+                              <ThumbsDown className="h-3.5 w-3.5" />
+                              Rechazar
+                            </button>
+                            <button
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void aprobar(contenido.id);
+                              }}
+                              disabled={guardando === contenido.id}
+                              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand-verdigris/10 py-1.5 text-xs font-semibold text-brand-verdigris hover:bg-brand-verdigris/20 disabled:opacity-50"
+                            >
+                              {guardando === contenido.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <ThumbsUp className="h-3.5 w-3.5" />
+                              )}
+                              Aprobar
+                            </button>
+                          </div>
+                        ) : contenido.estado === 'APROBADO' ? (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void publicar(contenido.id);
+                              }}
+                              disabled={guardando === contenido.id}
+                              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand-copper/10 py-1.5 text-xs font-semibold text-brand-copper hover:bg-brand-copper/20 disabled:opacity-50"
+                            >
+                              {guardando === contenido.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Send className="h-3.5 w-3.5" />
+                              )}
+                              Publicar en redes
+                            </button>
+                            <button
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void eliminar(contenido.id);
+                              }}
+                              disabled={guardando === contenido.id}
+                              className="flex items-center justify-center rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                              title="Eliminar permanentemente"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void eliminar(contenido.id);
+                            }}
+                            disabled={guardando === contenido.id}
+                            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-500/30 py-1.5 text-xs text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                          >
+                            {guardando === contenido.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                            Eliminar
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -957,6 +1046,7 @@ export default function ContentBankView() {
           onAprobar={aprobar}
           onRechazar={rechazar}
           onPublicar={publicar}
+          onEliminar={eliminar}
           guardando={guardando}
           esAdminOGerente={esAdminOGerente}
         />
