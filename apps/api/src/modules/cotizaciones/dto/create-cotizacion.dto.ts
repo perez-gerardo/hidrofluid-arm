@@ -1,4 +1,5 @@
 import {
+  ArrayMinSize,
   IsArray,
   IsDateString,
   IsIn,
@@ -33,6 +34,7 @@ export class CreateCotizacionDto {
   descripcion!: string;
 
   @IsArray()
+  @ArrayMinSize(1, { message: 'La cotización debe tener al menos un ítem' })
   @ValidateNested({ each: true })
   @Type(() => ItemCotizacionDto)
   items!: ItemCotizacionDto[];

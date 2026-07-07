@@ -24,4 +24,9 @@ export class GenerateImageDto {
   @IsOptional()
   @IsIn(['simple', 'flyer'])
   formato?: 'simple' | 'flyer';
+
+  /** 'publicidad' = imagen comercial limpia y profesional. 'trabajo' (default) = foto documental del servicio realizado. */
+  @IsOptional()
+  @IsIn(['publicidad', 'trabajo'])
+  modo?: 'publicidad' | 'trabajo';
 }

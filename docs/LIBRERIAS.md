@@ -112,7 +112,8 @@
 | Servicio | Uso real | Estado |
 |----------|---------|--------|
 | **Google Gemini API** | Generación de texto (captions, hashtags, descripción de posts) | ✅ Implementado — `IaModule`, cascada de fallback si falla |
-| **Hugging Face (FLUX.1-schnell)** | Generación de imágenes fotorrealistas para contenido marketing | ✅ Implementado — opción `calidad: 'rapida'` (gratis). `calidad: 'alta'` usa FLUX.1-dev (créditos pago) |
+| **Pollinations.ai (flux-realism)** | Generador de imágenes primario — sin API key, gratis, `flux-realism` para modo `trabajo`, `flux` para `publicidad` | ✅ Implementado — primario en cascada (7-Jul-2026). `enhance=true` mejora el prompt automáticamente |
+| **Hugging Face (FLUX.1-schnell)** | Fallback de generación de imágenes | ✅ Implementado — fallback si Pollinations falla. `calidad: 'alta'` usa FLUX.1-dev (créditos pago) |
 | **Cloudinary** | Almacenamiento de imágenes (fotos de OT, imágenes generadas por IA) | ✅ Implementado — validación de tipo MIME y tamaño antes de subir |
 | **Meta Graph API (Facebook + Instagram)** | Publicación directa de contenido aprobado en redes sociales | ✅ Implementado — módulo `MetaModule`, flujo 2-pasos para Instagram, `Promise.allSettled` por plataforma |
 | **n8n (self-hosted, Docker local)** | Envío de email de bienvenida al crear cliente + notificación al completar OT | ✅ En local — 2 workflows activos (necesitan credenciales SMTP para enviar emails) |

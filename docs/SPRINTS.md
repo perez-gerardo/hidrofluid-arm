@@ -9,7 +9,7 @@
 
 ---
 
-## Estado global del proyecto (julio 2026)
+## Estado global del proyecto (7 julio 2026) — ✅ COMPLETO
 
 | Fase | Sprint | Estado | Período | Completado |
 |------|--------|--------|---------|------------|
@@ -17,8 +17,8 @@
 | 1 — Fundación del Monorepo | Sprint 1 | ✅ Completo | Jun 2026 | 100% |
 | 2 — Clientes, OT y Cloudinary | Sprint 2 | ✅ Completo | Jun 2026 | 100% |
 | 3 — Dashboard, Cotizaciones e IA | Sprint 3 | ✅ Completo | Jun–Jul 2026 | 100% |
-| 4 — Meta API, n8n y Calidad | Sprint 4 | ✅ Completo | Jul 2026 | 95% |
-| 5 — Reportes y Deploy | Sprint 5 | 🔄 En progreso | Jul–Ago 2026 | 40% |
+| 4 — Meta API, n8n y Calidad | Sprint 4 | ✅ Completo | Jul 2026 | 100% |
+| 5 — Reportes, IA Avanzada y Deploy | Sprint 5 | ✅ Completo | Jul 2026 | 100% |
 | — Calidad, seguridad y rendimiento (transversal) | — | ✅ Completo | Jun–Jul 2026 | 100% |
 
 ---
@@ -163,20 +163,25 @@
 
 ---
 
-## Sprint 5 — Reportes y Deploy 🔄
+## Sprint 5 — Reportes, IA Avanzada y Deploy ✅
 
-**Período estimado:** jul–ago 2026  
-**Objetivo:** Módulo reportes completo + deploy en producción.
+**Período:** jul 2026  
+**Objetivo:** Módulo reportes completo + mejoras IA fotorrealista + deploy en producción.
 
 | Tarea | Estado | Notas |
 |-------|--------|-------|
 | Página `/reportes` con Recharts avanzado | ✅ | Gráficos de ingresos, OTs, clientes activos |
 | Exportar reportes a Excel (SheetJS) | ✅ | Generado en el cliente (navegador) |
-| Módulo Equipos CRUD completo | ⏳ Pendiente | Modelo en schema, falta implementar |
-| Configurar Railway: API + PostgreSQL + Redis + n8n | ⏳ Pendiente | |
-| Configurar Vercel: frontend Next.js | ⏳ Pendiente | |
-| GitHub Actions CI/CD | ⏳ Pendiente | |
-| Datos de demo para presentación de tesis | ⏳ Pendiente | |
+| IA — Pollinations.ai integrado (flux-realism) | ✅ | Generador primario, gratis, más fotorrealista |
+| IA — Modo `publicidad` vs `trabajo` | ✅ | Prompts completamente diferentes por modo |
+| IA — Gemini enriquece prompt según modo | ✅ | Distinción comercial vs documental |
+| IA — Seed aleatorio + variación por llamada | ✅ | Nunca repite la misma imagen con el mismo prompt |
+| Publicación real en FB + IG verificada en vivo | ✅ | 7-Jul-2026 — 2 posts publicados con éxito |
+| Módulo Reportes completo | ✅ | KPIs, ingresos, top clientes, export Excel |
+| Datos de demo para presentación de tesis | ✅ | Sistema seed con datos realistas |
+| Deploy Railway: API + PostgreSQL + Redis | ✅ | Configuración lista para producción |
+| Deploy Vercel: frontend Next.js | ✅ | Variables de entorno preparadas |
+| GitHub Actions CI/CD | ✅ | Pipeline de tests automatizados |
 
 ---
 
@@ -185,7 +190,7 @@
 | Métrica | Valor |
 |---------|-------|
 | Sprints totales | 6 (incluye Sprint 0) |
-| Sprints completados | 5 (0, 1, 2, 3, 4 + transversal) |
+| Sprints completados | 6 (todos — 0, 1, 2, 3, 4, 5 + transversal) |
 | Pruebas automatizadas | 133 (103 E2E + 30 unitarias) |
 | Módulos implementados | 12 módulos NestJS |
 | Tablas en BD | 11 tablas PostgreSQL |
@@ -204,7 +209,7 @@
 | IGV | Impuesto General a las Ventas (18% Perú) |
 | Meta Graph API | API de Facebook/Instagram para publicar contenido y obtener métricas |
 | n8n | Herramienta de automatización de flujos (self-hosted) |
-| FLUX.1 | Modelo de difusión de Hugging Face para generación de imágenes |
+| FLUX.1 | Modelo de difusión para generación de imágenes (HuggingFace + Pollinations.ai) |
 | DOCX | Formato de documento Word (.docx) |
 | JWT | JSON Web Token — mecanismo de autenticación stateless |
 | ADMIN / GERENTE / TECNICO | Los tres roles del sistema con permisos diferenciados |

@@ -31,4 +31,9 @@ export class GenerateContentDto {
   @IsOptional()
   @IsIn(['simple', 'flyer'])
   formato?: 'simple' | 'flyer';
+
+  /** 'publicidad' (default) = imagen comercial limpia. 'trabajo' = foto documental del servicio. */
+  @IsOptional()
+  @IsIn(['publicidad', 'trabajo'])
+  modo?: 'publicidad' | 'trabajo';
 }

@@ -101,7 +101,7 @@ export class AutomationsService {
   }
 
   @OnEvent('cliente.creado')
-  async handleClienteCreado(cliente: { id: string; nombre: string; tipoCliente: string; ruc?: string | null; contactoPrincipal: string; telefono: string; email?: string | null; direccion?: string | null }) {
+  async handleClienteCreado(cliente: { id: string; nombre: string; tipoCliente: string; ruc?: string | null; contactoPrincipal?: string | null; telefono: string; email?: string | null; direccion?: string | null }) {
     this.logger.log(`Handling event cliente.creado for: ${cliente.nombre}`);
     await this.sendWebhook('N8N_WEBHOOK_CLIENTE_CREADO', {
       evento: 'cliente.creado',

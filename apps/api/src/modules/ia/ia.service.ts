@@ -50,16 +50,14 @@ export class IaService {
     const imagen = await this.generarImagenInterna(
       contenido.sugerenciaImagen,
       orden.imagenes[0]?.url,
-      dto.ordenId,
-      undefined,
       dto.calidad,
       dto.formato,
+      'trabajo',
     );
     return { ...contenido, imagenUrl: imagen.url };
   }
 
   async generarContenidoLibre(dto: GenerateContentDto): Promise<ContenidoGenerado> {
-    const promptImagen = `${dto.tipoServicio}. ${dto.detalles ?? ''}`.trim();
     const apiKey = await this.agentes.obtenerApiKeyGemini();
 
     let contenido: ContenidoGenerado;
@@ -75,7 +73,13 @@ export class IaService {
 
     let imagenUrlFinal = dto.imagenReferenciaUrl;
     if (!imagenUrlFinal) {
-      const imagen = await this.generarImagenInterna(contenido.sugerenciaImagen, undefined, undefined, promptImagen, dto.calidad, dto.formato);
+      const imagen = await this.generarImagenInterna(
+        contenido.sugerenciaImagen || `${dto.tipoServicio}. ${dto.detalles ?? ''}`.trim(),
+        undefined,
+        dto.calidad,
+        dto.formato,
+        dto.modo ?? 'publicidad',
+      );
       imagenUrlFinal = imagen.url;
     }
 
@@ -88,43 +92,130 @@ export class IaService {
       const orden = await this.obtenerOrden(dto.ordenId);
       fotoOrigen = orden.imagenes[0]?.url;
     }
-    return this.generarImagenInterna(dto.prompt, fotoOrigen, dto.ordenId, dto.prompt, dto.calidad, dto.formato);
+    return this.generarImagenInterna(dto.prompt, fotoOrigen, dto.calidad, dto.formato, dto.modo ?? 'publicidad');
   }
 
+  // ─── variación visual ────────────────────────────────────────────────────────
+  // Samplear uno distinto por llamada garantiza que el mismo servicio produzca
+  // imágenes con composición diferente en cada generación.
+  private static readonly PERSPECTIVAS = [
+    'close-up macro shot',
+    'wide angle establishing shot',
+    'eye-level documentary view',
+    'three-quarter angle perspective',
+    'overhead top-down view',
+    'low angle looking up',
+  ] as const;
 
+  private static readonly ILUMINACIONES = [
+    'bright natural daylight streaming through windows',
+    'warm fluorescent workshop overhead lighting',
+    'cool LED industrial lamps, crisp shadows',
+    'dramatic directional side lighting',
+    'soft diffused light, minimal shadows',
+  ] as const;
 
-  /**
-   * Construye el prompt óptimo para FLUX.1-schnell.
-   * Reglas: sujeto primero, entorno concreto, sin términos genéricos de calidad.
-   * FLUX responde mejor a descripciones específicas y visuales que a "4k, high quality".
-   */
-  private construirPromptFotografico(tema: string, formato: Formato): string {
-    const sinTexto = formato === 'flyer'
-      ? ', no text, no logos, no watermarks, plain photo background only'
-      : '';
+  private static readonly AMBIENTES = [
+    'organized industrial workshop Lima Peru',
+    'professional maintenance facility, clean workbenches',
+    'modern service center, tools neatly arranged on pegboard',
+    'industrial repair shop with metallic equipment racks',
+    'well-lit technician workspace, South America',
+  ] as const;
+
+  private elegirAleatorio<T>(arr: readonly T[]): T {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  private construirPromptFotografico(tema: string, formato: Formato, modo: 'publicidad' | 'trabajo'): string {
+    const perspectiva = this.elegirAleatorio(IaService.PERSPECTIVAS);
+    const iluminacion = this.elegirAleatorio(IaService.ILUMINACIONES);
+    const sinTexto = formato === 'flyer' ? ', no text, no logos, no watermarks, plain background only' : '';
+
+    if (modo === 'publicidad') {
+      const estilos = [
+        'clean studio product photograph',
+        'professional commercial advertising photo',
+        'corporate lifestyle photograph',
+      ] as const;
+      return [
+        `${perspectiva} ${this.elegirAleatorio(estilos)} of ${tema}`,
+        'modern professional industrial company',
+        iluminacion,
+        'clean polished environment, no grime, no wear marks',
+        'premium stock photo quality',
+        'no distorted hands or faces',
+        'no AI artifacts',
+      ].join(', ') + sinTexto;
+    }
+
+    // modo === 'trabajo' — documental/realista
+    const ambiente = this.elegirAleatorio(IaService.AMBIENTES);
     return [
-      `Photograph of ${tema}`,
-      'industrial maintenance company in Lima Peru',
-      'professional workshop, clean organized space',
-      'metallic tools and hydraulic equipment',
-      'natural fluorescent overhead lighting',
-      'photorealistic, documentary style',
-      'sharp focus, no blurring',
-      'commercial photography',
+      `${perspectiva} documentary photograph of ${tema}`,
+      ambiente,
+      iluminacion,
+      'detailed metallic surfaces and industrial equipment visible',
+      'authentic wear marks, realistic workshop conditions',
+      'photorealistic commercial photography',
+      'sharp focus throughout frame, high detail',
       'no distorted hands or faces',
       'no AI artifacts',
     ].join(', ') + sinTexto;
   }
 
+  private async enriquecerPromptParaImagen(tema: string, apiKey: string, modo: 'publicidad' | 'trabajo'): Promise<string> {
+    try {
+      const genAI = this.agentes.crearClienteGemini(apiKey);
+      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+      const instruccionModo = modo === 'publicidad'
+        ? 'Style: COMMERCIAL ADVERTISING PHOTO — clean, polished, bright lighting, modern equipment as props, no grime, premium stock photo aesthetic. Emphasize equipment type and professional presentation.'
+        : 'Style: REALISTIC DOCUMENTARY PHOTO — hands-on action in progress, specific part names with wear marks, authentic workshop environment, natural realism.';
+      const resultado = await model.generateContent(
+        `You are a visual prompt engineer for AI image generation (FLUX.1 flux-realism model).
+Convert this industrial service description into a specific, vivid English visual scene.
+
+Service: "${tema}"
+${instruccionModo}
+
+Rules:
+- Start with the main subject (specific equipment or action verb)
+- Include exact technical details: part names, textures, visible components
+- NO company names, NO logos, NO visible text in the scene
+- Maximum 55 words, reply with ONLY the scene description, no quotes, no explanation
+
+Examples trabajo: "Technician tightening bolts on disassembled three-phase electric motor, copper windings exposed, worn metal casing, wrenches on workbench"
+Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome pressure fittings, clean warehouse backdrop, impeccable professional finish"`,
+      );
+      const texto = resultado.response.text().trim().replace(/^["']|["']$/g, '');
+      if (texto.length > 15 && texto.length < 350) {
+        return texto;
+      }
+    } catch {
+      // Gemini falló — el tema original funciona como fallback
+    }
+    return tema;
+  }
+
   private async llamarImagenHuggingFace(prompt: string, token: string, calidad: Calidad): Promise<Buffer | null> {
     const modelo = calidad === 'alta' ? 'black-forest-labs/FLUX.1-dev' : 'black-forest-labs/FLUX.1-schnell';
+    // Seed aleatorio: FLUX con el mismo prompt y seed distinto genera imágenes diferentes.
+    // Sin seed el modelo puede devolver la misma imagen cacheada para prompts idénticos.
+    const seed = Math.floor(Math.random() * 2_147_483_647);
     try {
       const res = await fetch(
         `https://router.huggingface.co/hf-inference/models/${modelo}`,
         {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inputs: prompt }),
+          body: JSON.stringify({
+            inputs: prompt,
+            parameters: {
+              seed,
+              num_inference_steps: calidad === 'alta' ? 28 : 4,
+              guidance_scale: calidad === 'alta' ? 7.5 : 3.5,
+            },
+          }),
         },
       );
       if (!res.ok) throw new Error(`Hugging Face respondió con error: ${res.status}`);
@@ -166,6 +257,28 @@ export class IaService {
       return Buffer.from(await res.arrayBuffer());
     } catch (error) {
       this.logger.error(`Img2img fallido: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+  }
+
+  /**
+   * Pollinations.ai — API completamente gratuita (sin clave), usa FLUX bajo el capó.
+   * `flux-realism` produce fotos industriales significativamente más fotorrealistas
+   * que FLUX.1-schnell de HuggingFace. `enhance=true` mejora el prompt automáticamente.
+   */
+  private async llamarPollinationsAi(prompt: string, modo: 'publicidad' | 'trabajo'): Promise<Buffer | null> {
+    const seed = Math.floor(Math.random() * 999999);
+    const model = modo === 'trabajo' ? 'flux-realism' : 'flux';
+    const encodedPrompt = encodeURIComponent(prompt);
+    const url = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1080&height=1080&seed=${seed}&model=${model}&nologo=true&enhance=true`;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
+      if (!res.ok) return null;
+      const contentType = res.headers.get('content-type') ?? '';
+      if (!contentType.startsWith('image/')) return null;
+      return Buffer.from(await res.arrayBuffer());
+    } catch (error) {
+      this.logger.warn(`Pollinations.ai falló: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   }
@@ -222,20 +335,16 @@ export class IaService {
   private async generarImagenInterna(
     sugerencia: string,
     fotoOrigenUrl?: string,
-    _ordenId?: string,
-    promptExtra?: string,
     calidad: Calidad = 'rapida',
     formato: Formato = 'simple',
+    modo: 'publicidad' | 'trabajo' = 'trabajo',
   ): Promise<ImagenGenerada> {
-    const prompt = promptExtra ?? sugerencia;
     const hfToken = process.env.HF_ACCESS_TOKEN;
 
-    // 1. Foto real de la OT — SIEMPRE gana sobre generación IA.
-    //    Una foto real nunca se ve "de IA". En modo flyer se le compone el overlay de marca encima.
-    //    Con calidad='alta' se pasa por img2img para mejorar iluminación/composición.
+    // ── 1. Foto real de la OT — siempre tiene prioridad, nunca parece "de IA" ──
     if (fotoOrigenUrl) {
       if (calidad === 'alta' && hfToken) {
-        const mejorada = await this.llamarImg2ImgHuggingFace(fotoOrigenUrl, prompt, hfToken);
+        const mejorada = await this.llamarImg2ImgHuggingFace(fotoOrigenUrl, sugerencia, hfToken);
         if (mejorada) {
           const bufferFinal = formato === 'flyer' ? await this.generarFlyer(mejorada, sugerencia) : mejorada;
           const subida = await this.cloudinary.subirBufferGenerado(bufferFinal, 'hidrofluid/ia-generadas');
@@ -257,38 +366,52 @@ export class IaService {
       return { url: fotoOrigenUrl, publicId: 'foto-origen', origen: 'ot' };
     }
 
-    // 2. Hugging Face text-to-image (solo cuando no hay foto real)
-    if (hfToken && hfToken.trim()) {
+    // ── Prompt enriquecido (Gemini convierte descripción en escena visual concreta) ──
+    const apiKeyGemini = await this.agentes.obtenerApiKeyGemini();
+    const temaEnriquecido = apiKeyGemini
+      ? await this.enriquecerPromptParaImagen(sugerencia, apiKeyGemini, modo)
+      : sugerencia;
+    const fullPrompt = this.construirPromptFotografico(temaEnriquecido, formato, modo);
+    this.logger.log(`IA imagen [${modo}]: ${fullPrompt.slice(0, 120)}...`);
+
+    // ── 2. Pollinations.ai (free, flux-realism — más fotorrealista que FLUX schnell) ──
+    const imagenPollinations = await this.llamarPollinationsAi(fullPrompt, modo);
+    if (imagenPollinations) {
+      const bufferFinal = formato === 'flyer' ? await this.generarFlyer(imagenPollinations, sugerencia) : imagenPollinations;
+      const subida = await this.cloudinary.subirBufferGenerado(bufferFinal, 'hidrofluid/ia-generadas');
+      return { ...subida, origen: 'huggingface' };
+    }
+
+    // ── 3. HuggingFace FLUX (fallback) ────────────────────────────────────────
+    if (hfToken?.trim()) {
       try {
-        const fullPrompt = this.construirPromptFotografico(prompt, formato);
         const imagenHF = await this.llamarImagenHuggingFace(fullPrompt, hfToken, calidad);
         if (imagenHF) {
           const bufferFinal = formato === 'flyer' ? await this.generarFlyer(imagenHF, sugerencia) : imagenHF;
           const subida = await this.cloudinary.subirBufferGenerado(bufferFinal, 'hidrofluid/ia-generadas');
           return { ...subida, origen: 'huggingface' };
         }
-      } catch (error) {
-        this.logger.warn('Fallo la generacion con Hugging Face, intentando Gemini...');
+      } catch {
+        this.logger.warn('HuggingFace falló, intentando Gemini Imagen...');
       }
     }
 
-    // 3. Gemini Imagen
-    const apiKey = await this.agentes.obtenerApiKeyGemini();
-    if (apiKey) {
+    // ── 4. Gemini Imagen ───────────────────────────────────────────────────────
+    if (apiKeyGemini) {
       try {
-        const imagenGemini = await this.llamarImagenGemini(prompt, apiKey);
+        const imagenGemini = await this.llamarImagenGemini(sugerencia, apiKeyGemini);
         if (imagenGemini) {
           const subida = await this.cloudinary.subirBufferGenerado(imagenGemini, 'hidrofluid/ia-generadas');
           return { ...subida, origen: 'gemini' };
         }
-      } catch (error) {
-        this.logger.warn('Fallo la generacion con Gemini...');
+      } catch {
+        this.logger.warn('Gemini Imagen falló...');
       }
     }
 
-    // 4. Fallback: Categorías curadas de imágenes industriales en Unsplash
+    // ── 5. Unsplash curado (imágenes industriales por categoría de servicio) ──
     try {
-      const textToSearch = prompt.toLowerCase();
+      const textToSearch = sugerencia.toLowerCase();
       let photoId = 'photo-1504917595217-d4dc5ebe6122'; // Default: herramientas/técnico
 
       if (textToSearch.includes('tablero') || textToSearch.includes('electr') || textToSearch.includes('cable') || textToSearch.includes('plc')) {
@@ -313,7 +436,7 @@ export class IaService {
       this.logger.error('Error al descargar placeholder de Unsplash curado');
     }
 
-    // 5. Fallback final total offline: Generar y guardar un SVG en Cloudinary (o Data URI si falla)
+    // ── 6. SVG offline — fallback absoluto sin red ────────────────────────────
     try {
       const svgString = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
@@ -354,9 +477,9 @@ export class IaService {
   <rect x="240" y="550" width="600" height="2" fill="#334155"/>
 
   <!-- Descripción detallada -->
-  <text x="540" y="610" fill="#e2e8f0" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="500" text-anchor="middle">${this.escapeXml(prompt.slice(0, 60))}</text>
-  <text x="540" y="660" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="20" text-anchor="middle">${this.escapeXml(prompt.slice(60, 130))}</text>
-  <text x="540" y="700" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="20" text-anchor="middle">${this.escapeXml(prompt.slice(130, 200))}</text>
+  <text x="540" y="610" fill="#e2e8f0" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="500" text-anchor="middle">${this.escapeXml(sugerencia.slice(0, 60))}</text>
+  <text x="540" y="660" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="20" text-anchor="middle">${this.escapeXml(sugerencia.slice(60, 130))}</text>
+  <text x="540" y="700" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="20" text-anchor="middle">${this.escapeXml(sugerencia.slice(130, 200))}</text>
 
   <!-- Sello de Garantia -->
   <rect x="440" y="740" width="200" height="40" rx="20" fill="#1e293b" stroke="#3b82f6" stroke-width="1.5"/>
@@ -541,6 +664,7 @@ INSTRUCCIONES DE FORMATO PARA EL CAPTION (DEBES SEGUIRLAS ESTRICTAMENTE):
 6. Agrega un bloque de llamada a la acción (CTA) claro con teléfonos oficiales de la empresa:
    Cotiza tu Servicio: 📲 946 897 942 | 971 537 667 👉 https://wa.me/51946897942
 7. Limita el texto a un máximo de ${maxCaracteres} caracteres.
+8. Para el campo "sugerenciaImagen": describe en INGLÉS una escena fotográfica real y específica del equipo o servicio mencionado (sin marcas, sin texto, sin logos en la escena). Ejemplo: "technician inspecting hydraulic pump, pressure gauges visible, industrial hoses, workshop bench". Máximo 20 palabras.
 
 Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin bloques de código markdown:
 {"titulo":"","caption":"","hashtags":[],"sugerenciaImagen":""}
@@ -569,11 +693,15 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin blo
 
   private borradorLibreLocal(dto: GenerateContentDto): ContenidoGenerado {
     const detalle = dto.detalles?.trim() || 'Servicio ejecutado con enfoque técnico y seguimiento comercial.';
+    // sugerenciaImagen en inglés: se usa directamente como prompt para FLUX
+    const sugerenciaVisual = dto.detalles
+      ? `industrial technician working on ${dto.tipoServicio}, ${dto.detalles}, workshop bench, metallic tools`
+      : `industrial equipment for ${dto.tipoServicio} service, workshop setting, metallic components`;
     return {
       titulo: `${dto.tipoServicio} — HIDROFLUID SERVICE`,
       caption: `Trabajo técnico realizado por HIDROFLUID SERVICE S.A.C.\n\n${detalle}\n\nContamos con atención especializada para mantenimiento, reparación y soporte técnico industrial.\n\n📞 946 897 942 | 971 537 667`,
       hashtags: ['#Hidrofluid', '#ServicioTecnico', '#MantenimientoIndustrial', '#Peru', '#Hidraulica', '#Neumatica'],
-      sugerenciaImagen: `Imagen profesional de ${dto.tipoServicio} con branding azul celeste HIDROFLUID`,
+      sugerenciaImagen: sugerenciaVisual,
     };
   }
 
@@ -617,6 +745,7 @@ INSTRUCCIONES DE FORMATO PARA EL CAPTION (DEBES SEGUIRLAS ESTRICTAMENTE):
 6. Agrega un bloque de llamada a la acción (CTA) claro con teléfonos oficiales de la empresa:
    Cotiza tu Servicio: 📲 946 897 942 | 971 537 667 👉 https://wa.me/51946897942
 7. Limita el texto a un máximo de ${maxCaracteres} caracteres.
+8. Para el campo "sugerenciaImagen": describe en INGLÉS una escena fotográfica real y específica del equipo o trabajo realizado (sin marcas, sin texto, sin logos). Ejemplo: "repaired hydraulic pump on workbench, pressure gauge, copper fittings, industrial hoses". Máximo 20 palabras.
 
 Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin bloques de código markdown:
 {"titulo":"","caption":"","hashtags":[],"sugerenciaImagen":""}
@@ -635,7 +764,7 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin blo
         titulo: parsed.titulo ?? `Servicio técnico — ${orden.numero}`,
         caption: parsed.caption ?? '',
         hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : [],
-        sugerenciaImagen: parsed.sugerenciaImagen ?? 'Foto del trabajo realizado',
+        sugerenciaImagen: parsed.sugerenciaImagen ?? `${orden.problemaReportado} repaired, industrial workshop`,
       };
     } catch (error) {
       this.logger.error('Error al parsear JSON de Gemini');
@@ -654,12 +783,18 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin blo
   private generarBorradorLocal(orden: OrdenContexto, plataforma: Plataforma[]): ContenidoGenerado {
     const nombreCliente = orden.cliente?.nombre ?? 'nuestro cliente';
     const trabajo = orden.trabajoRealizado ?? orden.problemaReportado;
+    const esInstagram = plataforma.includes(Plataforma.INSTAGRAM);
+
+    // sugerenciaImagen en inglés para FLUX — describe la escena real del trabajo
+    const sugerenciaVisual = orden.diagnostico
+      ? `${orden.problemaReportado} service completed, ${orden.diagnostico}, industrial workshop, metallic components`
+      : `industrial maintenance service completed: ${orden.problemaReportado}, workshop bench, tools${esInstagram ? ', square composition' : ''}`;
 
     return {
       titulo: `Servicio técnico completado — ${orden.numero}`,
       caption: `✅ Trabajo completado con éxito para ${nombreCliente}.\n\n${trabajo}\n\nEn HIDROFLUID SERVICE S.A.C. garantizamos calidad y precisión en cada servicio.\n\n📞 946 897 942 | 971 537 667`,
       hashtags: ['#Hidrofluid', '#ServicioTecnico', '#MantenimientoIndustrial', '#Hidraulica', '#Peru', '#Lima'],
-      sugerenciaImagen: `Foto del trabajo ${plataforma.includes(Plataforma.INSTAGRAM) ? '1:1' : ''} con marca Hidrofluid`,
+      sugerenciaImagen: sugerenciaVisual,
     };
   }
 }
