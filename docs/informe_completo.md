@@ -13,7 +13,7 @@
 
 **Problema resuelto:** La empresa gestionaba todo en Excel y Google Drive sin trazabilidad, sin automatización de marketing y sin herramienta centralizada. El sistema elimina ese proceso manual y convierte cada trabajo realizado en una oportunidad de marketing.
 
-**Resultado:** Sistema web completo en producción local con 13 módulos funcionales, 137+ pruebas automatizadas, integración real con Meta Graph API (publicación verificada en vivo el 7-Jul-2026), generación de imágenes con IA sin costo adicional, y arquitectura lista para deploy en Railway/Vercel.
+**Resultado:** Sistema web completo en producción local con 13 módulos funcionales, 137+ pruebas automatizadas, integración real con Meta Graph API (publicación verificada en vivo el 7-Jul-2026), generación de imágenes con IA sin costo adicional, y arquitectura lista para deploy en Render/Vercel.
 
 ---
 
@@ -424,7 +424,7 @@ ELIMINAR publicación
 | **Unsplash** | unsplash.com | Stock photos fallback (sin API key en cascada curada) |
 | **Brevo** | brevo.com | Email transaccional — obtener API key SMTP |
 | **n8n** | n8n.io | Configurar workflows de automatización |
-| **Railway** | railway.app | Deploy de API + PostgreSQL + Redis (pendiente producción) |
+| **Render** | render.com | Deploy de API + PostgreSQL + Redis (pendiente producción) |
 | **Vercel** | vercel.com | Deploy de frontend Next.js (pendiente producción) |
 | **Docker Hub** | hub.docker.com | Imágenes oficiales de PostgreSQL/Redis/n8n |
 | **npm registry** | npmjs.com | Paquetes de Node.js |
@@ -483,9 +483,9 @@ ELIMINAR publicación
 
 | Servicio | Plan | Costo mensual | Qué incluye |
 |----------|------|--------------|-------------|
-| **Railway** (backend) | Starter | $5 USD (crédito incluido) | NestJS API ($5/mes estimado) |
-| **Railway** (PostgreSQL) | Complemento | ~$5–10 USD/mes | 1 GB storage, backups automáticos |
-| **Railway** (Redis) | Complemento | ~$5 USD/mes | 512 MB memoria |
+| **Render** (backend) | Starter | $5 USD (crédito incluido) | NestJS API ($5/mes estimado) |
+| **Render** (PostgreSQL) | Complemento | ~$5–10 USD/mes | 1 GB storage, backups automáticos |
+| **Render** (Redis) | Complemento | ~$5 USD/mes | 512 MB memoria |
 | **Vercel** (frontend) | Hobby | **$0** | Next.js en CDN global |
 | | Pro (recomendado para empresa) | $20 USD/mes | Sin límite de bandwidth, analytics |
 | **Dominio** (opcional) | — | ~$1.25 USD/mes | $15 USD/año en Namecheap/GoDaddy |
@@ -495,15 +495,15 @@ ELIMINAR publicación
 | Escenario | Costo mensual estimado |
 |-----------|----------------------|
 | **Desarrollo local** (sin deploy) | **$0** |
-| **Producción mínima** (Vercel Hobby + Railway básico) | **$15–20 USD/mes** |
-| **Producción recomendada** (Vercel Pro + Railway completo + dominio) | **$35–55 USD/mes** |
+| **Producción mínima** (Vercel Hobby + Render básico) | **$15–20 USD/mes** |
+| **Producción recomendada** (Vercel Pro + Render completo + dominio) | **$35–55 USD/mes** |
 | **Con Meta Ads activos** (presupuesto básico de anuncios) | **$85–200 USD/mes** |
 
 ### 12.4 Comparativa con alternativas
 
 | Opción | Costo mensual | Limitaciones |
 |--------|--------------|-------------|
-| **Nuestro sistema (Railway + Vercel)** | $35–55 USD | Setup inicial requerido |
+| **Nuestro sistema (Render + Vercel)** | $35–55 USD | Setup inicial requerido |
 | Salesforce CRM básico | $25 USD/usuario/mes | Sin marketing IA integrado |
 | HubSpot CRM + Marketing | $50–800 USD/mes | Sin integración personalizada |
 | Hootsuite (solo redes sociales) | $49 USD/mes | Sin gestión de OT/cotizaciones |
@@ -562,7 +562,7 @@ Generación automática de tipos TypeScript desde el schema — se define una ve
 ✅ Documentación técnica completa en `docs/`  
 
 ### Próximos pasos recomendados
-1. **Deploy en Railway** — API + PostgreSQL + Redis (~2 horas de configuración)
+1. **Deploy en Render** — API + PostgreSQL + Redis (~2 horas de configuración)
 2. **Deploy en Vercel** — Frontend Next.js (~30 minutos)
 3. **Módulo Equipos** — CRUD faltante (modelo ya en BD)
 4. **Paginación** en listados de clientes, OTs y cotizaciones

@@ -25,7 +25,7 @@ servicios técnicos industriales, Lima, Perú). Proyecto de tesis — TECSUP 202
 | Automatizaciones n8n (emails cliente + OT) | Configurado en local |
 | Dashboard KPIs + Reportes | Completo |
 | Configuración de Agentes IA + Meta | Completo |
-| Deploy en Railway/Vercel | Pendiente (Sprint 6) |
+| Deploy en Render/Vercel | Pendiente (Sprint 6) |
 
 ## Archivos de documentación
 

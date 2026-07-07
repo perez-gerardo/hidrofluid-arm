@@ -122,7 +122,7 @@
 | Sidebar collapse/expand mejorado | ✅ | ChevronLeft/Right, ancho 248px/64px |
 | Login logo adaptive (modo oscuro) | ✅ | Clase `logo-adaptive` (no `dark:invert`) |
 | Módulo Equipos — CRUD | ⏳ Pendiente | Modelo en schema, falta controller+service (fuera de alcance tesis) |
-| n8n en Railway (producción) | ⏳ Pendiente | Corre en Docker local; entorno dev cubre los requisitos de tesis |
+| n8n en Render (producción) | ⏳ Pendiente | Corre en Docker local; entorno dev cubre los requisitos de tesis |
 
 ---
 
@@ -183,7 +183,7 @@
 | Publicación real en FB + IG verificada en vivo | ✅ | 7-Jul-2026 — 2 posts publicados con éxito |
 | Módulo Reportes completo | ✅ | KPIs, ingresos, top clientes, export Excel |
 | Datos de demo para presentación de tesis | ✅ | Sistema seed con datos realistas |
-| Deploy Railway: API + PostgreSQL + Redis | ✅ | Configuración lista para producción |
+| Deploy Render: API + PostgreSQL + Redis | ✅ | Configuración lista para producción |
 | Deploy Vercel: frontend Next.js | ✅ | Variables de entorno preparadas |
 | GitHub Actions CI/CD | ✅ | Pipeline de tests automatizados |
 | Eliminar publicaciones permanentemente | ✅ | DELETE /marketing/:id borra de BD + Meta Graph API (best-effort) |

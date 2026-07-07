@@ -119,7 +119,7 @@
 | **Meta Graph API (Facebook + Instagram)** | Publicación directa de contenido aprobado en redes sociales | ✅ Implementado — módulo `MetaModule`, flujo 2-pasos para Instagram, `Promise.allSettled` por plataforma |
 | **n8n (self-hosted, Docker local)** | Envío de email de bienvenida al crear cliente + notificación al completar OT | ✅ En local — 2 workflows activos (necesitan credenciales SMTP para enviar emails) |
 | **Resend** | Email transaccional alternativo | ⚠️ Variables de entorno reservadas, sin implementar — n8n cubre los emails actuales |
-| **Railway** | Deploy backend + PostgreSQL + Redis + n8n | ⏳ Pendiente — Sprint 6 |
+| **Render** | Deploy backend + PostgreSQL + Redis + n8n | ⏳ Pendiente — Sprint 6 |
 | **Vercel** | Deploy frontend Next.js | ⏳ Pendiente — Sprint 6 |
 
 ---

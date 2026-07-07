@@ -40,7 +40,7 @@ Cada módulo es autocontenido: controller + service + DTOs.
 - **Turborepo** — monorepo con cache de builds compartida
 - **Docker Compose** — PostgreSQL + Redis + n8n en desarrollo local
 - **Vercel** — deploy del frontend (pendiente)
-- **Railway** — deploy del backend + DB + Redis + n8n (pendiente)
+- **Render** — deploy del backend + DB + Redis + n8n (pendiente)
 
 ## Estructura de carpetas
 
