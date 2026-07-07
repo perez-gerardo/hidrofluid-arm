@@ -181,21 +181,26 @@ export function ClienteForm({ onSubmit }: Props) {
 }
 ```
 
-### Dashboard — sin SSE, cache en Redis con TTL corto
+### Cache Redis con invalidación — patrón real del proyecto
 ```typescript
-// Backend: dashboard.service.ts
-async obtenerKpis(rangoDias: number) {
-  const clave = `dashboard:kpis:${rangoDias}`;
-  const cacheado = await this.cache.obtener<KpisDashboard>(clave);
+// Leer con TTL
+async listar(estado?: EstadoContenido) {
+  const clave = `marketing:lista:${estado ?? 'todos'}`;
+  const cacheado = await this.cache.obtener<ContenidoMarketing[]>(clave);
   if (cacheado) return cacheado;
-  const kpis = await this.calcularKpis(rangoDias);
-  await this.cache.guardar(clave, kpis, 20_000); // TTL 20s
-  return kpis;
+  const resultado = await this.prisma.contenidoMarketing.findMany({ where: estado ? { estado } : {} });
+  await this.cache.guardar(clave, resultado, 25_000); // TTL 25s
+  return resultado;
+}
+
+// Invalidar — SIEMPRE usar eliminar(), NUNCA guardar(key, null, 0)
+// Redis rechaza SET EX=0 con error "ERR invalid expire time in 'set' command"
+private async invalidarCache() {
+  const claves = ['marketing:lista:todos', ...Object.values(EstadoContenido).map(e => `marketing:lista:${e}`)];
+  await this.cache.eliminar(...claves);  // emite DEL, no falla si la clave no existe
 }
 ```
-Se descartó SSE (`EventSource`) explícitamente: el dashboard se consulta al montar la vista, no
-necesita push del servidor. Si en el futuro se requiere push real (ej. notificaciones), evaluar
-SSE o WebSockets en ese momento con un caso de uso concreto.
+TTLs usados en el proyecto: dashboard = 20s, clientes = 20s, usuarios = 60s, marketing = 25s.
 
 ## Convenciones de commits (Conventional Commits)
 ```

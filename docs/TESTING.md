@@ -1,6 +1,6 @@
 # TESTING — HIDROFLUID SERVICE AI
 
-> Suite actual: 103 pruebas E2E + 30 unitarias, todas pasando.
+> Suite actual: 103 pruebas E2E + 34 unitarias, todas pasando (137+ total).
 > Este documento apunta a los archivos reales y comandos reales — no es un plan aspiracional.
 
 ## Estrategia de testing por capa
@@ -130,7 +130,7 @@ npx jest --config ./test/jest-e2e.json --runInBand
 `apps/api/package.json` define `"test"` y `"test:e2e"` como scripts npm normales
 (`npm run test` / `npm run test:e2e` funcionan parados dentro de `apps/api/`).
 
-## Qué cubre la suite (133 pruebas — 103 E2E + 30 unitarias)
+## Qué cubre la suite (137+ pruebas — 103 E2E + 34 unitarias)
 - Auth: login válido/inválido, rate limiting (20 intentos/60s → 429), Guards sin token → 401,
   rol incorrecto → 403.
 - RBAC fino por rol en cada módulo, incluyendo los casos negativos que importan: un TECNICO no

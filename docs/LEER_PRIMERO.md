@@ -19,7 +19,7 @@ servicios técnicos industriales, Lima, Perú). Proyecto de tesis — TECSUP 202
 | Cotizaciones (DOCX + PDF + email via Resend) | Completo |
 | Órdenes de Trabajo (OT) | Completo |
 | Gestión de Usuarios/Staff | Completo |
-| Generación de contenido con IA (Gemini + FLUX.1) | Completo |
+| Generación de contenido con IA (Gemini + Pollinations.ai) | Completo |
 | Banco de Contenido Marketing | Completo |
 | Publicación en Facebook + Instagram (Meta Graph API) | Completo |
 | Automatizaciones n8n (emails cliente + OT) | Configurado en local |
@@ -35,7 +35,7 @@ servicios técnicos industriales, Lima, Perú). Proyecto de tesis — TECSUP 202
 | `docs/ARQUITECTURA.md` | Decisiones de arquitectura, flujos, roles, módulos |
 | `docs/BASE_DE_DATOS.md` | Modelo de datos, reglas de negocio, tablas completas |
 | `docs/ESTANDARES.md` | Convenciones, estructura de módulos, patrones reales |
-| `docs/TESTING.md` | Suite de pruebas (133 tests), comandos, convenciones |
+| `docs/TESTING.md` | Suite de pruebas (137+ tests), comandos, convenciones |
 | `docs/GUARDRAILS.md` | Lo que NUNCA debes hacer |
 | `docs/LIBRERIAS.md` | Inventario de dependencias y decisiones técnicas |
 | `docs/SPRINTS.md` | Historial de sprints y estado actual |

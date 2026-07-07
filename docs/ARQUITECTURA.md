@@ -76,7 +76,7 @@ Los tipos de dominio compartidos viven en `apps/web/src/types/domain.ts`.
 | `ClientesModule` | `/api/v1/clientes` | CRM clientes |
 | `CotizacionesModule` | `/api/v1/cotizaciones` | CRUD + DOCX + PDF |
 | `OrdenesModule` | `/api/v1/ordenes` | OTs + fotos + estados |
-| `MarketingModule` | `/api/v1/marketing` | Banco de contenido + publicar |
+| `MarketingModule` | `/api/v1/marketing` | Banco de contenido + publicar + eliminar |
 | `MetaModule` | `/api/v1/meta` | Credenciales Meta + publicar FB/IG |
 | `IaModule` | `/api/v1/ia` | Generar texto e imagen con IA |
 | `AgentesModule` | `/api/v1/agentes` | Config credenciales IA (Gemini/Cloudinary) |
@@ -103,10 +103,16 @@ ClientesService.crear() → eventemitter.emit('cliente.creado', {...})
                     AutomationsService (@OnEvent) → fetch POST n8n webhook (fire-and-forget)
 ```
 
-### Dashboard (sin SSE — polling por cache)
-```
-Next.js → GET /dashboard/kpis → RedisCacheService (hit: responde ~1ms | miss: consulta Postgres, cachea TTL ~20s)
-```
+### Cache Redis — capas activas
+
+| Módulo | Clave(s) | TTL | Invalidación |
+|--------|----------|-----|-------------|
+| Dashboard | `dashboard:kpis:{rangoDias}` | 20 s | Ninguna (datos históricos toleran stale) |
+| Clientes | `clientes:lista:{activo}:{limite}` | 20 s | `RedisCacheService.eliminar()` en crear/actualizar/desactivar |
+| Usuarios | `users:lista` | 60 s | `RedisCacheService.eliminar()` en crear/actualizar/desactivar |
+| Marketing | `marketing:lista:{estado\|todos}` | 25 s | `RedisCacheService.eliminar()` en todas las mutaciones |
+
+**Patrón de invalidación:** usar siempre `cache.eliminar(...claves)` (Redis `DEL`). NUNCA `cache.guardar(key, null, 0)` — Redis rechaza `SET EX=0` con error.
 
 ## Flujo de negocio principal
 
@@ -132,10 +138,12 @@ Next.js → GET /dashboard/kpis → RedisCacheService (hit: responde ~1ms | miss
 6. ADMIN/GERENTE ve el borrador en Banco de Contenido
    ├── Puede generar caption mejorado: POST /ia/generate-post {ordenId, plataforma}
    ├── Edita el caption si lo desea
-   └── Aprueba: PATCH /marketing/:id/aprobar → estado APROBADO
+   ├── Aprueba: PATCH /marketing/:id/aprobar → estado APROBADO
+   └── Rechaza: PATCH /marketing/:id/rechazar → elimina permanentemente de BD + Meta API (best-effort)
+       (No queda ningún registro en estado RECHAZADO — rechazar = borrar)
 
-7. PUBLICAR en redes sociales
-   └── PATCH /marketing/:id/publicar
+7. PUBLICAR o ELIMINAR desde el Banco de Contenido
+   ├── PATCH /marketing/:id/publicar
          → MetaPublicacionService.publicarContenido()
          → Promise.allSettled para cada plataforma del array
          → Para FACEBOOK: POST /{pageId}/photos (Meta Graph API)
@@ -143,6 +151,9 @@ Next.js → GET /dashboard/kpis → RedisCacheService (hit: responde ~1ms | miss
          → Upsert en publicaciones_red_social (una fila por plataforma)
          → Si ≥1 plataforma exitosa → estado PUBLICADO en contenido_marketing
          → Si todas fallaron → BadRequestException, contenido queda en APROBADO (reintentable)
+   └── DELETE /marketing/:id
+         → Elimina posts publicados en Meta (best-effort, Promise.allSettled)
+         → Borra registro de BD (contenido_marketing + publicaciones_red_social en cascade)
 ```
 
 ## Integración n8n (automatizaciones de email)
@@ -163,9 +174,9 @@ Módulo `apps/api/src/modules/meta/` — 4 archivos:
 
 | Archivo | Responsabilidad |
 |---------|----------------|
-| `meta-graph.service.ts` | Cliente HTTP puro hacia Graph API. Publica foto en Facebook (`POST /{pageId}/photos`). Publica en Instagram (2 pasos: container → poll → publish → permalink). Mapea errores de Meta a mensajes en español. |
+| `meta-graph.service.ts` | Cliente HTTP puro hacia Graph API. Publica foto en Facebook (`POST /{pageId}/photos`). Publica en Instagram (2 pasos: container → poll → publish → permalink). **Elimina post publicado** (`DELETE /{postId}` — best-effort, nunca lanza excepción). Mapea errores de Meta a mensajes en español. |
 | `meta-credenciales.service.ts` | CRUD de `ConfiguracionMeta` (singleton "default"). Cifra/descifra con `SecretCryptoService`. Fallback a variables de entorno si la BD no tiene nada. |
-| `meta-publicacion.service.ts` | Orquestador. `publicarContenido(contenido)` itera plataformas, usa `Promise.allSettled`, hace upsert de `PublicacionRedSocial`, omite reintentar plataformas ya publicadas. |
+| `meta-publicacion.service.ts` | Orquestador de publicación y eliminación. `publicarContenido(contenido)` itera plataformas, usa `Promise.allSettled`, hace upsert de `PublicacionRedSocial`, omite reintentar plataformas ya publicadas. `eliminarPostsPublicados(publicaciones[])` llama `MetaGraphService.eliminarPost()` por cada post en estado CONECTADO — best-effort con `Promise.allSettled`. |
 | `meta.controller.ts` | `GET /api/v1/meta/credenciales`, `PATCH /api/v1/meta/credenciales`, `POST /api/v1/meta/credenciales/probar` |
 
 ## Roles y permisos

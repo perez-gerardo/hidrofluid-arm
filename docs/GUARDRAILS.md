@@ -21,6 +21,7 @@
 - **No saltarse los Guards** — todo endpoint que no sea /auth/login necesita JwtAuthGuard
 - **No hacer `@IsOptional()` en campos críticos** — validar que lleguen los datos necesarios
 - **No devolver el campo `password` en ningún response** — usar `@Exclude()` o select explícito
+- **No eliminar, desactivar ni cambiar el email/rol de `admin@hidrofluid.com`** — es el administrador principal permanente del sistema. El service lo rechaza explícitamente con 400. Esta cuenta no tiene flujo de recuperación si se pierde.
 
 ## NUNCA — Reglas de negocio
 
@@ -33,6 +34,7 @@
   descartar explícitamente `estado` del DTO genérico
 - **No publicar contenido en redes sin que esté en estado APROBADO** — verificar en el service
 - **No permitir que un técnico vea OTs de otros técnicos** — filtrar siempre por `tecnicoId`
+- **No usar THREADS como plataforma** — solo FACEBOOK e INSTAGRAM. El enum Plataforma puede tener THREADS en la DB por migración legacy, pero ningún formulario ni endpoint del sistema lo acepta
 
 ## NUNCA — Arquitectura
 
@@ -61,6 +63,8 @@
   actual, no solo contra `undefined`.
 - **No instalar BullMQ ni reintroducir SSE sin un caso de uso concreto** — ambos se evaluaron y se
   removieron de este proyecto por no tener ningún consumidor real
+- **No invalidar cache con `cache.guardar(key, null, 0)`** — Redis rechaza `SET EX=0`. Usar siempre `cache.eliminar(...claves)` que emite `DEL`
+- **No reinstalar HuggingFace como generador de imágenes** — token gratuito agotado; cascada actual es Pollinations → Gemini → Unsplash → SVG y funciona sin API keys de pago
 
 ## Checklist antes de hacer PR
 

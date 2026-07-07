@@ -42,8 +42,8 @@ EstadoCotizacion: BORRADOR | ENVIADA | APROBADA | RECHAZADA | VENCIDA | CONVERTI
 EstadoOT:         PENDIENTE | EN_PROCESO | COMPLETADA | CANCELADA
 Prioridad:        BAJA | MEDIA | ALTA | URGENTE
 TipoImagen:       ANTES | DURANTE | DESPUES | EVIDENCIA_GENERAL
-Plataforma:       FACEBOOK | INSTAGRAM | THREADS
-EstadoContenido:  BORRADOR | APROBADO | PUBLICADO | RECHAZADO
+Plataforma:       FACEBOOK | INSTAGRAM
+EstadoContenido:  BORRADOR | APROBADO | PUBLICADO
 TipoProveedorIa:  GEMINI | CLOUDINARY | OLLAMA
 EstadoAgente:     CONECTADO | ERROR | NO_CONFIGURADO | INACTIVO
 ```
@@ -117,7 +117,7 @@ createdAt, updatedAt
 
 ### `publicaciones_red_social` *(tabla agregada jul 2026)*
 ```
-id, contenidoId (FK, cascade delete), plataforma (FACEBOOK|INSTAGRAM|THREADS),
+id, contenidoId (FK, cascade delete), plataforma (FACEBOOK|INSTAGRAM),
 estado (NO_CONFIGURADO=pendiente | CONECTADO=publicado | ERROR),
 postId? (ID devuelto por Graph API), postUrl? (permalink público),
 ultimoError?, intentos (Int), publicadoAt?, createdAt, updatedAt
@@ -174,10 +174,12 @@ PENDIENTE → EN_PROCESO → COMPLETADA
 ### ContenidoMarketing
 ```
 BORRADOR → APROBADO → PUBLICADO
-         ↘ RECHAZADO
+         ↘ (rechazar = eliminar permanentemente — no crea registro RECHAZADO)
 ```
 - `PUBLICADO` = al menos una plataforma tuvo éxito
 - El detalle fino (éxito/error por plataforma) vive en `publicaciones_red_social`
+- **Rechazar borra físicamente** el contenido y sus publicaciones en Meta (best-effort) — no deja huérfanos en estado RECHAZADO
+- **Eliminar** (`DELETE /marketing/:id`) hace lo mismo que rechazar: borra de BD y llama Meta Graph API para eliminar posts ya publicados
 
 ## Numeración automática (sin duplicados bajo concurrencia)
 
