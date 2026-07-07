@@ -95,7 +95,7 @@
 | Dashboard KPIs + Recharts | ✅ | `GET /dashboard/kpis`, cache Redis TTL ~20s |
 | Módulo Cotizaciones — CRUD + IGV + DOCX | ✅ | PizZip con plantilla Word real + moneda PEN/USD |
 | Cotización PDF | ✅ | Conversión desde DOCX (pdfkit eliminado como código muerto) |
-| Módulo IA: Gemini 1.5-flash + FLUX.1 | ✅ | Cascada fallback imagen (HF → Gemini → placeholder) |
+| Módulo IA: Gemini + Pollinations.ai | ✅ | Cascada fallback imagen (Pollinations → Gemini → Unsplash → SVG) |
 | Módulo Marketing: Banco de Contenido | ✅ | BORRADOR → APROBADO → PUBLICADO |
 | Frontend: Banco de Contenido + modal generar IA | ✅ | `features/contenido/ContentBankView.tsx` |
 | Módulo Usuarios/Staff con gestión de roles | ✅ | Protección último-admin, reactivar usuarios, reset password |
@@ -220,7 +220,7 @@
 | IGV | Impuesto General a las Ventas (18% Perú) |
 | Meta Graph API | API de Facebook/Instagram para publicar contenido y obtener métricas |
 | n8n | Herramienta de automatización de flujos (self-hosted) |
-| FLUX.1 | Modelo de difusión para generación de imágenes (HuggingFace + Pollinations.ai) |
+| Pollinations.ai | Generador de imágenes IA gratuito — modelo `flux-realism` (trabajo) y `flux` (publicidad) |
 | DOCX | Formato de documento Word (.docx) |
 | JWT | JSON Web Token — mecanismo de autenticación stateless |
 | ADMIN / GERENTE / TECNICO | Los tres roles del sistema con permisos diferenciados |

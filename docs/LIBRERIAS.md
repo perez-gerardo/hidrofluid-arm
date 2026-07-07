@@ -103,7 +103,7 @@
 | TypeScript 5 | Tipado estático — los tipos de dominio se definen una vez y se verifican en compile-time |
 | ESLint + Prettier | Detección de errores de lógica + formateo automático. Configurados en raíz del monorepo |
 | Docker Compose | PostgreSQL + Redis + n8n en contenedores aislados. `docker compose up -d` levanta todo |
-| Jest + Supertest | 133 pruebas automatizadas (103 E2E + 30 unitarias). Ver `docs/TESTING.md` |
+| Jest + Supertest | 137+ pruebas automatizadas (103 E2E + 34 unitarias). Ver `docs/TESTING.md` |
 
 ---
 
@@ -112,8 +112,9 @@
 | Servicio | Uso real | Estado |
 |----------|---------|--------|
 | **Google Gemini API** | Generación de texto (captions, hashtags, descripción de posts) | ✅ Implementado — `IaModule`, cascada de fallback si falla |
-| **Pollinations.ai (flux-realism)** | Generador de imágenes primario — sin API key, gratis, `flux-realism` para modo `trabajo`, `flux` para `publicidad` | ✅ Implementado — primario en cascada (7-Jul-2026). `enhance=true` mejora el prompt automáticamente |
-| **Hugging Face (FLUX.1-schnell)** | Fallback de generación de imágenes | ✅ Implementado — fallback si Pollinations falla. `calidad: 'alta'` usa FLUX.1-dev (créditos pago) |
+| **Pollinations.ai (flux-realism)** | Generador de imágenes primario — sin API key, gratis, `flux-realism` para modo `trabajo`, `flux` para `publicidad`. Seed aleatorio garantiza variedad. | ✅ Implementado — 1° en cascada. `enhance=true` mejora el prompt automáticamente |
+| **Unsplash (curado por categoría)** | Fallback 3° en cascada de imágenes — imagen stock relevante al tipo de servicio (hidráulica, mantenimiento, etc.) si Gemini Imagen falla | ✅ Implementado — sin API key, búsqueda curada por keyword del servicio |
+| **SVG offline** | Fallback final en cascada — imagen generada localmente con el nombre de la empresa, colores de marca y descripción del servicio. Sin dependencias externas. | ✅ Implementado — garantiza que siempre hay imagen aunque todo lo externo falle |
 | **Cloudinary** | Almacenamiento de imágenes (fotos de OT, imágenes generadas por IA) | ✅ Implementado — validación de tipo MIME y tamaño antes de subir |
 | **Meta Graph API (Facebook + Instagram)** | Publicación directa de contenido aprobado en redes sociales | ✅ Implementado — módulo `MetaModule`, flujo 2-pasos para Instagram, `Promise.allSettled` por plataforma |
 | **n8n (self-hosted, Docker local)** | Envío de email de bienvenida al crear cliente + notificación al completar OT | ✅ En local — 2 workflows activos (necesitan credenciales SMTP para enviar emails) |
@@ -131,3 +132,4 @@
 | `zustand` | Cero stores creados. Estado global = `useSession()`; estado de UI = `useState`. |
 | `pdfkit` + `@types/pdfkit` | `CotizacionPdfService` era código muerto — ningún controller lo llamaba. El export real de cotizaciones es DOCX. |
 | `framer-motion` | Reemplazado por transiciones CSS simples (ancho del sidebar al colapsar). Sin ningún import en código. |
+| **Hugging Face (FLUX.1-schnell / FLUX.1-dev)** | Token de acceso gratuito agotado con 2 generaciones; FLUX.1-dev requiere créditos de pago. Reemplazado por Pollinations.ai (gratis, sin API key) como primario en la cascada. Removido completamente — sin imports ni env vars. |
