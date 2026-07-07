@@ -7,6 +7,7 @@ import { EstadoCotizacion, Prisma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CreateCotizacionDto, ItemCotizacionDto } from './dto/create-cotizacion.dto';
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
+import { CotizacionDocxService } from './docx/cotizacion-docx.service';
 
 const IGV = 0.18;
 
@@ -36,9 +37,14 @@ function calcularTotales(items: ItemCotizacionDto[]): TotalesCalculados {
 }
 
 
+const LOGO_CLOUDINARY_URL = 'https://res.cloudinary.com/dv5xr5pyk/image/upload/v1783383891/brand/hidrofluid-logo.png';
+
 @Injectable()
 export class CotizacionesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly docxService: CotizacionDocxService,
+  ) {}
 
   async crear(dto: CreateCotizacionDto) {
     return this.prisma.$transaction(async (tx) => {
@@ -179,5 +185,164 @@ export class CotizacionesService {
       where: { id },
       data: { estado: EstadoCotizacion.RECHAZADA },
     });
+  }
+
+  async enviarPorEmail(id: string): Promise<{ enviado: boolean; emailDestino: string }> {
+    const cotizacion = await this.buscarPorId(id);
+    const datos = this.mapearDatosDocumento(cotizacion);
+
+    if (!datos.cliente.email) {
+      throw new BadRequestException('El cliente no tiene email registrado');
+    }
+
+    const brevoApiKey = process.env.BREVO_API_KEY;
+    if (!brevoApiKey) {
+      throw new BadRequestException('BREVO_API_KEY no configurado en .env');
+    }
+
+    const fromEmail = process.env.BREVO_FROM_EMAIL;
+    const fromName = process.env.BREVO_FROM_NAME;
+    if (!fromEmail || !fromName) {
+      throw new BadRequestException('BREVO_FROM_EMAIL y BREVO_FROM_NAME deben estar configurados en .env');
+    }
+
+    const pdfBuffer = this.docxService.generarPdf(datos);
+    const emailCliente = datos.cliente.email;
+    const fechaVence = new Date(datos.validaHasta).toLocaleDateString('es-PE', {
+      day: '2-digit', month: 'long', year: 'numeric',
+    });
+    const montoFormato = `${datos.moneda} ${datos.total.toFixed(2)}`;
+
+    const htmlContent = `<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background-color:#eef2f7;font-family:'Helvetica Neue',Arial,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7;padding:32px 16px;">
+<tr><td align="center">
+<table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;border-radius:16px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.12);">
+  <tr>
+    <td style="background:#ffffff;padding:32px 40px 24px;text-align:center;border-bottom:3px solid #1565c0;">
+      <img src="${LOGO_CLOUDINARY_URL}" alt="Hidrofluid Service S.A.C." style="height:90px;max-width:300px;object-fit:contain;display:block;margin:0 auto;" />
+    </td>
+  </tr>
+  <tr>
+    <td style="background:linear-gradient(90deg,#0d47a1 0%,#1565c0 50%,#1976d2 100%);padding:18px 40px;text-align:center;">
+      <p style="margin:0;color:#bbdefb;font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:600;">Cotización</p>
+      <p style="margin:4px 0 0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:1px;">${cotizacion.numero}</p>
+    </td>
+  </tr>
+  <tr>
+    <td style="background:#ffffff;padding:36px 40px 28px;">
+      <p style="margin:0 0 4px;color:#78909c;font-size:12px;text-transform:uppercase;letter-spacing:1.5px;font-weight:600;">Estimado/a</p>
+      <p style="margin:0 0 20px;color:#0d1b2a;font-size:22px;font-weight:700;">${datos.cliente.nombre}</p>
+      <p style="margin:0 0 28px;color:#546e7a;font-size:15px;line-height:1.7;">
+        Nos complace hacerle llegar la cotización por los servicios solicitados.
+        El documento en PDF con el detalle completo está adjunto a este correo.
+      </p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;border-radius:10px;overflow:hidden;border:1px solid #e1e8f0;">
+        <tr>
+          <td colspan="2" style="background:#0d47a1;padding:12px 20px;">
+            <span style="color:#ffffff;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;">Resumen de la cotización</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:13px 20px;color:#546e7a;font-size:14px;width:55%;border-bottom:1px solid #f0f4f8;">N° de Cotización</td>
+          <td style="padding:13px 20px;color:#0d1b2a;font-size:14px;font-weight:600;border-bottom:1px solid #f0f4f8;">${cotizacion.numero}</td>
+        </tr>
+        <tr style="background:#f8fafd;">
+          <td style="padding:13px 20px;color:#546e7a;font-size:14px;border-bottom:1px solid #f0f4f8;">Subtotal</td>
+          <td style="padding:13px 20px;color:#37474f;font-size:14px;border-bottom:1px solid #f0f4f8;">${datos.moneda} ${datos.subtotal.toFixed(2)}</td>
+        </tr>
+        <tr>
+          <td style="padding:13px 20px;color:#546e7a;font-size:14px;border-bottom:1px solid #f0f4f8;">IGV (18%)</td>
+          <td style="padding:13px 20px;color:#37474f;font-size:14px;border-bottom:1px solid #f0f4f8;">${datos.moneda} ${datos.igv.toFixed(2)}</td>
+        </tr>
+        <tr style="background:#e3f2fd;">
+          <td style="padding:16px 20px;color:#0d47a1;font-size:16px;font-weight:700;border-bottom:1px solid #bbdefb;">TOTAL A PAGAR</td>
+          <td style="padding:16px 20px;color:#0d47a1;font-size:22px;font-weight:800;border-bottom:1px solid #bbdefb;">${montoFormato}</td>
+        </tr>
+        <tr style="background:#fff8e1;">
+          <td style="padding:12px 20px;color:#546e7a;font-size:13px;">Válida hasta</td>
+          <td style="padding:12px 20px;color:#e65100;font-size:13px;font-weight:700;">${fechaVence}</td>
+        </tr>
+      </table>
+      <p style="margin:0 0 28px;color:#546e7a;font-size:14px;line-height:1.7;">
+        Para aprobar esta cotización, consultar precios o coordinar una visita técnica,
+        puede responder directamente a este correo.
+      </p>
+    </td>
+  </tr>
+  <tr>
+    <td style="background:#0d1b2a;padding:24px 40px;">
+      <table width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <td style="color:#78909c;font-size:12px;line-height:1.8;">
+            <strong style="color:#b0bec5;font-size:13px;">Hidrofluid Service S.A.C.</strong><br>
+            Lima, Perú &nbsp;·&nbsp; Servicios Técnicos Industriales<br>
+            <span style="color:#546e7a;font-size:11px;">Este correo es confidencial y está dirigido exclusivamente al destinatario indicado.</span>
+          </td>
+          <td align="right" style="vertical-align:middle;">
+            <span style="color:#37474f;font-size:11px;">© 2026</span>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+
+    const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': brevoApiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sender: { name: fromName, email: fromEmail },
+        to: [{ email: emailCliente, name: datos.cliente.nombre }],
+        subject: `Cotización ${cotizacion.numero} — Hidrofluid Service S.A.C.`,
+        htmlContent,
+        attachment: [{
+          content: pdfBuffer.toString('base64'),
+          name: `cotizacion-${cotizacion.numero}.pdf`,
+        }],
+      }),
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({})) as Record<string, unknown>;
+      throw new BadRequestException(`Error Brevo: ${JSON.stringify(err)}`);
+    }
+
+    return { enviado: true, emailDestino: emailCliente };
+  }
+
+  mapearDatosDocumento(cotizacion: Awaited<ReturnType<CotizacionesService['buscarPorId']>>) {
+    const cliente = cotizacion.cliente as {
+      nombre: string; razonSocial?: string | null; ruc?: string | null;
+      telefono: string; email?: string | null; direccion?: string | null;
+    };
+
+    return {
+      numero: cotizacion.numero,
+      descripcion: cotizacion.descripcion,
+      items: cotizacion.items as unknown as Array<{
+        concepto: string; cantidad: number; precioUnit: number; subtotal: number;
+      }>,
+      subtotal: cotizacion.subtotal.toNumber(),
+      igv: cotizacion.igv.toNumber(),
+      total: cotizacion.total.toNumber(),
+      moneda: cotizacion.moneda ?? 'PEN',
+      validaHasta: cotizacion.validaHasta,
+      notas: cotizacion.notas,
+      cliente: {
+        nombre: cliente.nombre,
+        razonSocial: cliente.razonSocial,
+        ruc: cliente.ruc,
+        telefono: cliente.telefono,
+        email: cliente.email,
+        direccion: cliente.direccion,
+      },
+    };
   }
 }

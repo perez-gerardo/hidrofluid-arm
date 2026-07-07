@@ -35,7 +35,7 @@
 | Crear repositorio GitHub + monorepo Turborepo base | ✅ |
 | Escribir Prisma schema completo | ✅ |
 | Docker Compose (Postgres + Redis + n8n) | ✅ |
-| Documentación para agentes IA (`docs/agents/` 00–05) | ✅ |
+| Documentación técnica en `docs/` (ARQUITECTURA, BASE_DE_DATOS, ESTANDARES, TESTING, etc.) | ✅ |
 
 **Decisiones técnicas tomadas:**
 - Monolito Modular NestJS (no microservicios — 2 devs, timeline de tesis)

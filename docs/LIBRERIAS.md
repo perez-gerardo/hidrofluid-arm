@@ -103,7 +103,7 @@
 | TypeScript 5 | Tipado estático — los tipos de dominio se definen una vez y se verifican en compile-time |
 | ESLint + Prettier | Detección de errores de lógica + formateo automático. Configurados en raíz del monorepo |
 | Docker Compose | PostgreSQL + Redis + n8n en contenedores aislados. `docker compose up -d` levanta todo |
-| Jest + Supertest | 133 pruebas automatizadas (103 E2E + 30 unitarias). Ver `docs/INFORME_PRUEBAS_E2E.pdf` |
+| Jest + Supertest | 133 pruebas automatizadas (103 E2E + 30 unitarias). Ver `docs/TESTING.md` |
 
 ---
 

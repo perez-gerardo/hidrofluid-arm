@@ -75,11 +75,20 @@ export class CotizacionesController {
     return this.cotizacionesService.rechazar(id);
   }
 
-  // GET /api/v1/cotizaciones/:id/docx — descarga el Word generado con la plantilla de la empresa
+  // POST /api/v1/cotizaciones/:id/enviar-email
+  @Post(':id/enviar-email')
+  @HttpCode(HttpStatus.OK)
+  enviarPorEmail(@Param('id') id: string) {
+    return this.cotizacionesService.enviarPorEmail(id);
+  }
+
+  // GET /api/v1/cotizaciones/:id/docx
   @Get(':id/docx')
   async descargarDocx(@Param('id') id: string, @Res() res: Response) {
     const cotizacion = await this.cotizacionesService.buscarPorId(id);
-    const buffer = this.cotizacionDocxService.generarDocx(this.mapearDatosDocumento(cotizacion));
+    const buffer = this.cotizacionDocxService.generarDocx(
+      this.cotizacionesService.mapearDatosDocumento(cotizacion),
+    );
 
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -89,11 +98,13 @@ export class CotizacionesController {
     res.end(buffer);
   }
 
-  // GET /api/v1/cotizaciones/:id/pdf — descarga el PDF generado desde la plantilla Word
+  // GET /api/v1/cotizaciones/:id/pdf
   @Get(':id/pdf')
   async descargarPdf(@Param('id') id: string, @Res() res: Response) {
     const cotizacion = await this.cotizacionesService.buscarPorId(id);
-    const buffer = this.cotizacionDocxService.generarPdf(this.mapearDatosDocumento(cotizacion));
+    const buffer = this.cotizacionDocxService.generarPdf(
+      this.cotizacionesService.mapearDatosDocumento(cotizacion),
+    );
 
     res.set({
       'Content-Type': 'application/pdf',
@@ -101,34 +112,5 @@ export class CotizacionesController {
       'Content-Length': buffer.length,
     });
     res.end(buffer);
-  }
-
-  private mapearDatosDocumento(cotizacion: Awaited<ReturnType<CotizacionesService['buscarPorId']>>) {
-    const cliente = cotizacion.cliente as {
-      nombre: string; razonSocial?: string | null; ruc?: string | null;
-      telefono: string; email?: string | null; direccion?: string | null;
-    };
-
-    return {
-      numero: cotizacion.numero,
-      descripcion: cotizacion.descripcion,
-      items: cotizacion.items as unknown as Array<{
-        concepto: string; cantidad: number; precioUnit: number; subtotal: number;
-      }>,
-      subtotal: cotizacion.subtotal.toNumber(),
-      igv: cotizacion.igv.toNumber(),
-      total: cotizacion.total.toNumber(),
-      moneda: cotizacion.moneda ?? 'PEN',
-      validaHasta: cotizacion.validaHasta,
-      notas: cotizacion.notas,
-      cliente: {
-        nombre: cliente.nombre,
-        razonSocial: cliente.razonSocial,
-        ruc: cliente.ruc,
-        telefono: cliente.telefono,
-        email: cliente.email,
-        direccion: cliente.direccion,
-      },
-    };
   }
 }

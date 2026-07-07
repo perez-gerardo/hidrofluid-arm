@@ -98,6 +98,8 @@ export class CreateClienteDto {
 > **Importante para el frontend:** El interceptor de Axios en `apps/web/src/lib/api.ts`
 > mapea automáticamente `res.data.datos → res.data`, así que en el frontend
 > `response.data` ya es el objeto/array directamente, sin necesidad de `.datos`.
+> Si ves código que hace `iaRes.data.data ?? iaRes.data`, es porque algunos endpoints
+> anidados devuelven el dato dentro de `data` (hay inconsistencia en vistas antiguas).
 
 ### Guards — Cómo proteger endpoints
 ```typescript
@@ -121,7 +123,10 @@ this.eventEmitter.emit('ot.completada', { otId, clienteId, tecnicoId });
 @OnEvent('ot.completada')
 async handleOtCompletada(payload: { otId: string; clienteId: string; tecnicoId: string }) { ... }
 ```
-> BullMQ se evaluó y se removió de este proyecto — nunca tuvo un `processor` real.
+> BullMQ se evaluó y se removió de este proyecto (dependencia `bullmq`/`@nestjs/bullmq`
+> desinstalada) — nunca tuvo un `processor` real. Si una tarea futura sí necesita reintentos,
+> backoff o ejecutarse fuera del ciclo de vida del request, evaluar reintroducirla en ese momento
+> con un caso de uso concreto, no de forma especulativa.
 
 ## Next.js — Frontend
 
@@ -133,7 +138,8 @@ features/clientes/
 ```
 No hay `hooks/`, `services/` ni `types/` por feature — el fetch vive directo en el componente
 (vía `@/lib/api` o `cachedGet`/`serverFetch`) y los tipos de dominio compartidos están en
-`apps/web/src/types/domain.ts`.
+`apps/web/src/types/domain.ts`. Si un componente crece demasiado, dividir en sub-componentes
+dentro del mismo `components/`, no extraer un hook separado solo por convención.
 
 ### Cómo hacer fetching de datos
 ```typescript
@@ -156,7 +162,8 @@ const cargar = useCallback(async () => {
 useEffect(() => { void cargar(); }, [cargar]);
 ```
 `cachedGet` (en `@/lib/api`) es un cache en memoria de corta duración para evitar refetch
-inmediato al navegar entre páginas.
+inmediato al navegar entre páginas — no usar `useEffect` + `axios` directo sin pasar por ahí en
+vistas de listado.
 
 ### Formularios con React Hook Form + Zod
 ```typescript
@@ -173,6 +180,22 @@ export function ClienteForm({ onSubmit }: Props) {
   // ...
 }
 ```
+
+### Dashboard — sin SSE, cache en Redis con TTL corto
+```typescript
+// Backend: dashboard.service.ts
+async obtenerKpis(rangoDias: number) {
+  const clave = `dashboard:kpis:${rangoDias}`;
+  const cacheado = await this.cache.obtener<KpisDashboard>(clave);
+  if (cacheado) return cacheado;
+  const kpis = await this.calcularKpis(rangoDias);
+  await this.cache.guardar(clave, kpis, 20_000); // TTL 20s
+  return kpis;
+}
+```
+Se descartó SSE (`EventSource`) explícitamente: el dashboard se consulta al montar la vista, no
+necesita push del servidor. Si en el futuro se requiere push real (ej. notificaciones), evaluar
+SSE o WebSockets en ese momento con un caso de uso concreto.
 
 ## Convenciones de commits (Conventional Commits)
 ```

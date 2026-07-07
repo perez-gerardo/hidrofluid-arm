@@ -20,7 +20,7 @@ export class AutomationsService {
     };
   }
 
-  private async sendWebhook(urlKey: string, payload: any) {
+  private async sendWebhook(urlKey: string, payload: Record<string, unknown>) {
     const url = this.config.get<string>(urlKey);
     if (!url) {
       this.logger.warn(`No webhook URL configured for key: ${urlKey}`);
@@ -41,7 +41,7 @@ export class AutomationsService {
 
       this.logger.log(`Successfully sent webhook to ${urlKey}`);
     } catch (error) {
-      this.logger.error(`Failed to send webhook to ${urlKey}: ${(error as any).message}`);
+      this.logger.error(`Failed to send webhook to ${urlKey}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -101,7 +101,7 @@ export class AutomationsService {
   }
 
   @OnEvent('cliente.creado')
-  async handleClienteCreado(cliente: any) {
+  async handleClienteCreado(cliente: { id: string; nombre: string; tipoCliente: string; ruc?: string | null; contactoPrincipal: string; telefono: string; email?: string | null; direccion?: string | null }) {
     this.logger.log(`Handling event cliente.creado for: ${cliente.nombre}`);
     await this.sendWebhook('N8N_WEBHOOK_CLIENTE_CREADO', {
       evento: 'cliente.creado',
@@ -174,7 +174,7 @@ export class AutomationsService {
         },
       });
     } catch (error) {
-      this.logger.error(`Error processing ot.completada event: ${(error as any).message}`);
+      this.logger.error(`Error processing ot.completada event: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 }

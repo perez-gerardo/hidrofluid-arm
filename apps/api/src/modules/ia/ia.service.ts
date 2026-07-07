@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import sharp from 'sharp';
 import { Plataforma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
@@ -36,6 +36,8 @@ type OrdenContexto = {
 
 @Injectable()
 export class IaService {
+  private readonly logger = new Logger(IaService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cloudinary: CloudinaryService,
@@ -128,7 +130,7 @@ export class IaService {
       if (!res.ok) throw new Error(`Hugging Face respondió con error: ${res.status}`);
       return Buffer.from(await res.arrayBuffer());
     } catch (error) {
-      console.error('Error llamando a Hugging Face:', (error as any).message);
+      this.logger.error(`Error llamando a Hugging Face: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   }
@@ -163,7 +165,7 @@ export class IaService {
       if (!res.ok) return null;
       return Buffer.from(await res.arrayBuffer());
     } catch (error) {
-      console.error('Img2img fallido:', (error as any).message);
+      this.logger.error(`Img2img fallido: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   }
@@ -266,7 +268,7 @@ export class IaService {
           return { ...subida, origen: 'huggingface' };
         }
       } catch (error) {
-        console.error('Fallo la generacion con Hugging Face, intentando Gemini...', error);
+        this.logger.warn('Fallo la generacion con Hugging Face, intentando Gemini...');
       }
     }
 
@@ -280,7 +282,7 @@ export class IaService {
           return { ...subida, origen: 'gemini' };
         }
       } catch (error) {
-        console.error('Fallo la generacion con Gemini...', error);
+        this.logger.warn('Fallo la generacion con Gemini...');
       }
     }
 
@@ -308,7 +310,7 @@ export class IaService {
         return { ...subida, origen: 'cloudinary' };
       }
     } catch (error) {
-      console.error('Error al descargar placeholder de Unsplash curado:', error);
+      this.logger.error('Error al descargar placeholder de Unsplash curado');
     }
 
     // 5. Fallback final total offline: Generar y guardar un SVG en Cloudinary (o Data URI si falla)
@@ -372,7 +374,7 @@ export class IaService {
         const subida = await this.cloudinary.subirImagen(buffer, 'image/svg+xml', 'hidrofluid/ia-generadas');
         return { ...subida, origen: 'cloudinary' };
       } catch (uploadError) {
-        console.warn('No se pudo subir el SVG a Cloudinary (posiblemente offline), usando Data URI:', (uploadError as any).message);
+        this.logger.warn(`No se pudo subir el SVG a Cloudinary, usando Data URI: ${uploadError instanceof Error ? uploadError.message : String(uploadError)}`);
         const base64Svg = buffer.toString('base64');
         return {
           url: `data:image/svg+xml;base64,${base64Svg}`,
@@ -381,7 +383,7 @@ export class IaService {
         };
       }
     } catch (error) {
-      console.error('Fallo absoluto en cascada de imagen local/Data URI:', error);
+      this.logger.error('Fallo absoluto en cascada de imagen local/Data URI');
       throw new Error('No se pudo generar la imagen ni el fallback local.');
     }
   }
@@ -489,7 +491,7 @@ export class IaService {
         sugerenciaImagen: parsed.sugerenciaImagen ?? dto.tipoServicio,
       };
     } catch (error) {
-      console.error('Error al parsear JSON de Ollama:', error);
+      this.logger.error('Error al parsear JSON de Ollama');
       throw new Error('Respuesta de IA Ollama inválida o malformada');
     }
   }
@@ -560,7 +562,7 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin blo
         sugerenciaImagen: parsed.sugerenciaImagen ?? dto.tipoServicio,
       };
     } catch (error) {
-      console.error('Error al parsear JSON de Gemini Libre:', error);
+      this.logger.error('Error al parsear JSON de Gemini Libre');
       throw new Error('Respuesta de IA Gemini libre inválida o malformada');
     }
   }
@@ -636,7 +638,7 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin textos adicionales, sin blo
         sugerenciaImagen: parsed.sugerenciaImagen ?? 'Foto del trabajo realizado',
       };
     } catch (error) {
-      console.error('Error al parsear JSON de Gemini:', error);
+      this.logger.error('Error al parsear JSON de Gemini');
       throw new Error('Respuesta de IA Gemini (OT) inválida o malformada');
     }
   }
