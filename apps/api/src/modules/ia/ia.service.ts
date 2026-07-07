@@ -8,7 +8,6 @@ import { GeneratePostDto } from './dto/generate-post.dto';
 import { GenerateContentDto } from './dto/generate-content.dto';
 import { GenerateImageDto } from './dto/generate-image.dto';
 
-type Calidad = 'rapida' | 'alta';
 type Formato = 'simple' | 'flyer';
 
 export interface ContenidoGenerado {
@@ -22,7 +21,7 @@ export interface ContenidoGenerado {
 export interface ImagenGenerada {
   url: string;
   publicId: string;
-  origen: 'pollinations' | 'huggingface' | 'gemini' | 'cloudinary' | 'ot' | 'ollama';
+  origen: 'pollinations' | 'gemini' | 'cloudinary' | 'ot' | 'unsplash';
 }
 
 type OrdenContexto = {
@@ -50,7 +49,6 @@ export class IaService {
     const imagen = await this.generarImagenInterna(
       contenido.sugerenciaImagen,
       orden.imagenes[0]?.url,
-      dto.calidad,
       dto.formato,
       'trabajo',
     );
@@ -76,7 +74,6 @@ export class IaService {
       const imagen = await this.generarImagenInterna(
         contenido.sugerenciaImagen || `${dto.tipoServicio}. ${dto.detalles ?? ''}`.trim(),
         undefined,
-        dto.calidad,
         dto.formato,
         dto.modo ?? 'publicidad',
       );
@@ -92,7 +89,7 @@ export class IaService {
       const orden = await this.obtenerOrden(dto.ordenId);
       fotoOrigen = orden.imagenes[0]?.url;
     }
-    return this.generarImagenInterna(dto.prompt, fotoOrigen, dto.calidad, dto.formato, dto.modo ?? 'publicidad');
+    return this.generarImagenInterna(dto.prompt, fotoOrigen, dto.formato, dto.modo ?? 'publicidad');
   }
 
   // ─── variación visual ────────────────────────────────────────────────────────
@@ -198,70 +195,6 @@ Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome
     return tema;
   }
 
-  private async llamarImagenHuggingFace(prompt: string, token: string, calidad: Calidad): Promise<Buffer | null> {
-    const modelo = calidad === 'alta' ? 'black-forest-labs/FLUX.1-dev' : 'black-forest-labs/FLUX.1-schnell';
-    // Seed aleatorio: FLUX con el mismo prompt y seed distinto genera imágenes diferentes.
-    // Sin seed el modelo puede devolver la misma imagen cacheada para prompts idénticos.
-    const seed = Math.floor(Math.random() * 2_147_483_647);
-    try {
-      const res = await fetch(
-        `https://router.huggingface.co/hf-inference/models/${modelo}`,
-        {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            inputs: prompt,
-            parameters: {
-              seed,
-              num_inference_steps: calidad === 'alta' ? 28 : 4,
-              guidance_scale: calidad === 'alta' ? 7.5 : 3.5,
-            },
-          }),
-        },
-      );
-      if (!res.ok) throw new Error(`Hugging Face respondió con error: ${res.status}`);
-      return Buffer.from(await res.arrayBuffer());
-    } catch (error) {
-      this.logger.error(`Error llamando a Hugging Face: ${error instanceof Error ? error.message : String(error)}`);
-      return null;
-    }
-  }
-
-  /**
-   * Img2img vía instruct-pix2pix: toma una foto real (de la OT) y la mejora hacia una foto
-   * de marketing. Resultado: parece foto real porque lo es — solo se mejoran iluminación y
-   * composición. Mucho más creíble que generación desde cero.
-   */
-  private async llamarImg2ImgHuggingFace(fotoUrl: string, prompt: string, token: string): Promise<Buffer | null> {
-    try {
-      const fotoRes = await fetch(fotoUrl, { signal: AbortSignal.timeout(15000) });
-      if (!fotoRes.ok) return null;
-      const fotoBase64 = Buffer.from(await fotoRes.arrayBuffer()).toString('base64');
-
-      const res = await fetch(
-        'https://router.huggingface.co/hf-inference/models/timbrooks/instruct-pix2pix',
-        {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            inputs: fotoBase64,
-            parameters: {
-              prompt: `Professional commercial marketing photograph, bright clean lighting, sharp focus, ${prompt}`,
-              num_inference_steps: 20,
-              image_guidance_scale: 1.5,
-              guidance_scale: 7.5,
-            },
-          }),
-        },
-      );
-      if (!res.ok) return null;
-      return Buffer.from(await res.arrayBuffer());
-    } catch (error) {
-      this.logger.error(`Img2img fallido: ${error instanceof Error ? error.message : String(error)}`);
-      return null;
-    }
-  }
-
   /**
    * Pollinations.ai — API completamente gratuita (sin clave), usa FLUX bajo el capó.
    * `flux-realism` produce fotos industriales significativamente más fotorrealistas
@@ -336,22 +269,11 @@ Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome
   private async generarImagenInterna(
     sugerencia: string,
     fotoOrigenUrl?: string,
-    calidad: Calidad = 'rapida',
     formato: Formato = 'simple',
     modo: 'publicidad' | 'trabajo' = 'trabajo',
   ): Promise<ImagenGenerada> {
-    const hfToken = process.env.HF_ACCESS_TOKEN;
-
     // ── 1. Foto real de la OT — siempre tiene prioridad, nunca parece "de IA" ──
     if (fotoOrigenUrl) {
-      if (calidad === 'alta' && hfToken) {
-        const mejorada = await this.llamarImg2ImgHuggingFace(fotoOrigenUrl, sugerencia, hfToken);
-        if (mejorada) {
-          const bufferFinal = formato === 'flyer' ? await this.generarFlyer(mejorada, sugerencia) : mejorada;
-          const subida = await this.cloudinary.subirBufferGenerado(bufferFinal, 'hidrofluid/ia-generadas');
-          return { ...subida, origen: 'huggingface' };
-        }
-      }
       if (formato === 'flyer') {
         try {
           const fotoRes = await fetch(fotoOrigenUrl, { signal: AbortSignal.timeout(15000) });
@@ -363,11 +285,10 @@ Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome
           }
         } catch { /* continúa */ }
       }
-      // Simple sin mejora: devolver la foto real tal cual
       return { url: fotoOrigenUrl, publicId: 'foto-origen', origen: 'ot' };
     }
 
-    // ── Prompt enriquecido (Gemini convierte descripción en escena visual concreta) ──
+    // ── Prompt enriquecido con Gemini (descripción → escena visual concreta) ──
     const apiKeyGemini = await this.agentes.obtenerApiKeyGemini();
     const temaEnriquecido = apiKeyGemini
       ? await this.enriquecerPromptParaImagen(sugerencia, apiKeyGemini, modo)
@@ -375,7 +296,7 @@ Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome
     const fullPrompt = this.construirPromptFotografico(temaEnriquecido, formato, modo);
     this.logger.log(`IA imagen [${modo}]: ${fullPrompt.slice(0, 120)}...`);
 
-    // ── 2. Pollinations.ai (free, flux-realism — más fotorrealista que FLUX schnell) ──
+    // ── 2. Pollinations.ai — primario (gratis, flux-realism, fotorrealista) ──
     const imagenPollinations = await this.llamarPollinationsAi(fullPrompt, modo);
     if (imagenPollinations) {
       const bufferFinal = formato === 'flyer' ? await this.generarFlyer(imagenPollinations, sugerencia) : imagenPollinations;
@@ -383,21 +304,7 @@ Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome
       return { ...subida, origen: 'pollinations' };
     }
 
-    // ── 3. HuggingFace FLUX (fallback) ────────────────────────────────────────
-    if (hfToken?.trim()) {
-      try {
-        const imagenHF = await this.llamarImagenHuggingFace(fullPrompt, hfToken, calidad);
-        if (imagenHF) {
-          const bufferFinal = formato === 'flyer' ? await this.generarFlyer(imagenHF, sugerencia) : imagenHF;
-          const subida = await this.cloudinary.subirBufferGenerado(bufferFinal, 'hidrofluid/ia-generadas');
-          return { ...subida, origen: 'huggingface' };
-        }
-      } catch {
-        this.logger.warn('HuggingFace falló, intentando Gemini Imagen...');
-      }
-    }
-
-    // ── 4. Gemini Imagen ───────────────────────────────────────────────────────
+    // ── 3. Gemini Imagen ───────────────────────────────────────────────────────
     if (apiKeyGemini) {
       try {
         const imagenGemini = await this.llamarImagenGemini(sugerencia, apiKeyGemini);
@@ -410,7 +317,7 @@ Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome
       }
     }
 
-    // ── 5. Unsplash curado (imágenes industriales por categoría de servicio) ──
+    // ── 4. Unsplash curado (fotos industriales reales por categoría de servicio) ──
     try {
       const textToSearch = sugerencia.toLowerCase();
       let photoId = 'photo-1504917595217-d4dc5ebe6122'; // Default: herramientas/técnico
@@ -431,13 +338,13 @@ Examples publicidad: "Gleaming hydraulic pump unit under studio lighting, chrome
       if (res.ok) {
         const buffer = Buffer.from(await res.arrayBuffer());
         const subida = await this.cloudinary.subirBufferGenerado(buffer, 'hidrofluid/ia-generadas');
-        return { ...subida, origen: 'cloudinary' };
+        return { ...subida, origen: 'unsplash' };
       }
-    } catch (error) {
-      this.logger.error('Error al descargar placeholder de Unsplash curado');
+    } catch {
+      this.logger.warn('Unsplash no disponible, usando SVG offline');
     }
 
-    // ── 6. SVG offline — fallback absoluto sin red ────────────────────────────
+    // ── 5. SVG offline — fallback absoluto sin red ────────────────────────────
     try {
       const svgString = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">

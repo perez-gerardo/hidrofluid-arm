@@ -9,11 +9,6 @@ export class GenerateImageDto {
   @IsString()
   ordenId?: string;
 
-  /** 'rapida' (FLUX.1-schnell, gratis) por defecto. 'alta' (FLUX.1-dev) consume créditos pagos de Hugging Face. */
-  @IsOptional()
-  @IsIn(['rapida', 'alta'])
-  calidad?: 'rapida' | 'alta';
-
   /** 'simple' (default) = solo la imagen IA. 'flyer' = imagen IA sin texto compuesta con plantilla SVG de la empresa. */
   @IsOptional()
   @IsIn(['simple', 'flyer'])
