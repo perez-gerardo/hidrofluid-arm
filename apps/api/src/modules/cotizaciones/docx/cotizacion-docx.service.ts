@@ -247,6 +247,7 @@ $word.Quit()
 
   private assetPath(filename: string) {
     const candidates = [
+      join(__dirname, 'assets', filename),
       join(process.cwd(), 'src', 'modules', 'cotizaciones', 'docx', 'assets', filename),
       join(process.cwd(), 'dist', 'modules', 'cotizaciones', 'docx', 'assets', filename),
     ];
