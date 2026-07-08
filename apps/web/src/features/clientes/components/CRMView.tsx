@@ -250,8 +250,11 @@ function CotizacionRapida({
       });
       setCotizacionCreada(data);
       setError('');
-    } catch {
-      setError('No se pudo crear la cotizacion.');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { message?: string; mensaje?: string } } })?.response?.data?.message
+        ?? (err as { response?: { data?: { message?: string; mensaje?: string } } })?.response?.data?.mensaje
+        ?? 'No se pudo crear la cotizacion.';
+      setError(msg);
     } finally {
       setGuardando(false);
     }
