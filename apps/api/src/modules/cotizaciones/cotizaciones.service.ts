@@ -229,7 +229,7 @@ export class CotizacionesService {
       throw new BadRequestException('BREVO_FROM_EMAIL y BREVO_FROM_NAME deben estar configurados en .env');
     }
 
-    const pdfBuffer = this.docxService.generarPdf(datos);
+    const docxBuffer = this.docxService.generarDocx(datos);
     const emailCliente = datos.cliente.email;
     const fechaVence = new Date(datos.validaHasta).toLocaleDateString('es-PE', {
       day: '2-digit', month: 'long', year: 'numeric',
@@ -260,7 +260,7 @@ export class CotizacionesService {
       <p style="margin:0 0 20px;color:#0d1b2a;font-size:22px;font-weight:700;">${datos.cliente.nombre}</p>
       <p style="margin:0 0 28px;color:#546e7a;font-size:15px;line-height:1.7;">
         Nos complace hacerle llegar la cotización por los servicios solicitados.
-        El documento en PDF con el detalle completo está adjunto a este correo.
+        El documento Word con el detalle completo está adjunto a este correo.
       </p>
       <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;border-radius:10px;overflow:hidden;border:1px solid #e1e8f0;">
         <tr>
@@ -328,8 +328,8 @@ export class CotizacionesService {
           subject: `Cotización ${cotizacion.numero} — Hidrofluid Service S.A.C.`,
           htmlContent,
           attachment: [{
-            content: pdfBuffer.toString('base64'),
-            name: `cotizacion-${cotizacion.numero}.pdf`,
+            content: docxBuffer.toString('base64'),
+            name: `cotizacion-${cotizacion.numero}.docx`,
           }],
         }),
       });
