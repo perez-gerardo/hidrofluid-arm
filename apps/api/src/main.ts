@@ -59,7 +59,7 @@ async function bootstrap(): Promise<void> {
   expressApp.get('/api/v1/health', (_req, res) => res.json({ status: 'ok' }));
 
   const puerto = config.get<number>('PORT', 3001);
-  await app.listen(puerto);
+  await app.listen(puerto, '0.0.0.0');
 
   console.log(`🚀 Servidor Hidrofluid API corriendo en: http://localhost:${puerto}/api/v1`);
 }
