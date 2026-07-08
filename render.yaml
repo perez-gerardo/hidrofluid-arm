@@ -18,6 +18,7 @@ services:
       npm run build -w apps/api
     startCommand: >
       npx prisma migrate deploy --schema=packages/database/schema.prisma &&
+      node apps/api/dist/seed &&
       node apps/api/dist/main
 
     healthCheckPath: /api/v1/health
