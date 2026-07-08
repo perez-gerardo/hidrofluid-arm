@@ -27,6 +27,7 @@ async function bootstrap(): Promise<void> {
       if (
         origin === frontendUrl ||
         origin.endsWith('.vercel.app') ||
+        origin.endsWith('.onrender.com') ||
         origin === 'http://localhost:3000'
       ) {
         return callback(null, true);
