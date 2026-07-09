@@ -37,11 +37,41 @@ type ImagenBanco = {
   publicId: string;
   tipo: TipoImagen;
   nombre?: string;
-  ordenId: string;
-  ordenNumero: string;
-  ordenEstado: OrdenTrabajo['estado'];
-  clienteNombre: string;
+  ordenId?: string;
+  ordenNumero?: string;
+  ordenEstado?: OrdenTrabajo['estado'];
+  clienteNombre?: string;
+  origen: 'orden' | 'cloudinary' | 'publicacion';
+  titulo: string;
+  folder?: string;
 };
+
+type CloudinaryAsset = {
+  id: string;
+  publicId: string;
+  url: string;
+  folder?: string;
+  width?: number;
+  height?: number;
+  format?: string;
+  createdAt?: string;
+};
+
+function normalizarImagenKey(url: string) {
+  // Normalizamos la URL eliminando parámetros de transformación y forzando minúsculas.
+  // Usamos solo la URL como clave para deduplicar tanto imágenes de órdenes como assets de Cloudinary.
+  return `url:${url.split('?')[0].replace('/q_auto/f_auto/', '/').toLowerCase()}`;
+}
+
+function deduplicarImagenes(imagenes: ImagenBanco[]) {
+  const vistas = new Set<string>();
+  return imagenes.filter((imagen) => {
+    const key = normalizarImagenKey(imagen.url);
+    if (vistas.has(key)) return false;
+    vistas.add(key);
+    return true;
+  });
+}
 
 function badgeEstado(estado: EstadoContenido) {
   const mapa: Record<EstadoContenido, { label: string; className: string }> = {
@@ -444,6 +474,7 @@ export default function ContentBankView() {
   const { data: session } = useSession();
   const [contenidos, setContenidos] = useState<ContenidoMarketing[]>([]);
   const [ordenes, setOrdenes] = useState<OrdenTrabajo[]>([]);
+  const [cloudinaryAssets, setCloudinaryAssets] = useState<CloudinaryAsset[]>([]);
   const [vista, setVista] = useState<'IMAGENES' | 'PUBLICACIONES' | 'GENERAR'>('IMAGENES');
   const [filtroContenido, setFiltroContenido] = useState<EstadoContenido | 'TODOS'>('TODOS');
   const [filtroImagen, setFiltroImagen] = useState<TipoImagen | 'TODOS'>('TODOS');
@@ -459,12 +490,19 @@ export default function ContentBankView() {
   const cargar = useCallback(async () => {
     setLoading(true);
     try {
-      const [contRes, ordRes] = await Promise.all([
+      const [contRes, ordRes, cloudinaryRes] = await Promise.allSettled([
         cachedGet<ContenidoMarketing[]>('/api/v1/marketing', { ttlMs: 30_000 }),
         cachedGet<OrdenTrabajo[]>('/api/v1/ordenes', { ttlMs: 30_000 }),
+        cachedGet<CloudinaryAsset[]>('/api/v1/marketing/cloudinary-assets?limit=100', { ttlMs: 60_000 }),
       ]);
-      setContenidos(contRes.data);
-      setOrdenes(ordRes.data);
+      if (contRes.status === 'fulfilled') setContenidos(contRes.value.data ?? []);
+      if (ordRes.status === 'fulfilled') setOrdenes(ordRes.value.data ?? []);
+      if (cloudinaryRes.status === 'fulfilled') {
+        setCloudinaryAssets(cloudinaryRes.value.data ?? []);
+      } else {
+        // Cloudinary puede no estar configurado aún — no es un error crítico
+        console.warn('[ContentBank] No se pudieron cargar assets de Cloudinary:', cloudinaryRes.reason);
+      }
     } catch {
       setMensaje('Error al cargar banco de imagenes y publicaciones.');
     } finally {
@@ -481,15 +519,46 @@ export default function ContentBankView() {
       ? contenidos
       : contenidos.filter((contenido) => contenido.estado === filtroContenido);
 
-  const imagenesBanco: ImagenBanco[] = ordenes.flatMap((orden) =>
+  const imagenesDeOrdenes: ImagenBanco[] = ordenes.flatMap((orden) =>
     (orden.imagenes ?? []).map((imagen) => ({
       ...imagen,
       ordenId: orden.id,
       ordenNumero: orden.numero,
       ordenEstado: orden.estado,
       clienteNombre: orden.cliente?.nombre ?? 'Cliente sin nombre',
+      origen: 'orden' as const,
+      titulo: imagen.nombre ?? `${orden.numero} - ${orden.cliente?.nombre ?? 'Cliente'}`,
     })),
   );
+
+  const imagenesDeCloudinary: ImagenBanco[] = cloudinaryAssets.map((asset) => ({
+    id: asset.id,
+    url: asset.url,
+    publicId: asset.publicId,
+    tipo: 'EVIDENCIA_GENERAL',
+    nombre: asset.publicId.split('/').pop() ?? 'Imagen Cloudinary',
+    origen: 'cloudinary' as const,
+    titulo: asset.publicId,
+    folder: asset.folder,
+  }));
+
+  const imagenesDePublicaciones: ImagenBanco[] = contenidos
+    .filter((contenido) => contenido.imagenUrl)
+    .map((contenido) => ({
+      id: `pub-${contenido.id}`,
+      url: contenido.imagenUrl as string,
+      publicId: `publicacion-${contenido.id}`,
+      tipo: 'EVIDENCIA_GENERAL',
+      nombre: contenido.titulo,
+      origen: 'publicacion' as const,
+      titulo: contenido.titulo,
+    }));
+
+  const imagenesBanco = deduplicarImagenes([
+    ...imagenesDeOrdenes,
+    ...imagenesDeCloudinary,
+    ...imagenesDePublicaciones,
+  ]);
 
   const imagenesFiltradas =
     filtroImagen === 'TODOS'
@@ -498,9 +567,12 @@ export default function ContentBankView() {
 
   // Reusa las imágenes de publicaciones ya cargadas — evita un fetch duplicado que antes
   // hacía AIGeneratorView por su cuenta para mostrar el selector de "imagen de referencia".
-  const bankImages = contenidos
-    .filter((c) => c.imagenUrl)
-    .map((c) => ({ id: c.id, url: c.imagenUrl as string, titulo: c.titulo }));
+  const bankImages = imagenesBanco.map((imagen) => ({
+    id: imagen.id,
+    url: imagen.url,
+    titulo: imagen.titulo,
+    origen: imagen.origen,
+  }));
 
   const accion = async (id: string, endpoint: string) => {
     setGuardando(id);
@@ -741,11 +813,13 @@ export default function ContentBankView() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {imagenesFiltradas.map((imagen) => {
                 const badge = badgeTipoImagen(imagen.tipo);
+                const esCloudinary = imagen.origen === 'cloudinary';
+                const esPublicacion = imagen.origen === 'publicacion';
                 return (
                   <div key={imagen.id} className="glass-card overflow-hidden">
                     <img
                       src={imagen.url}
-                      alt={imagen.nombre ?? imagen.ordenNumero}
+                      alt={imagen.nombre ?? imagen.titulo ?? 'Imagen'}
                       className="h-48 w-full object-cover"
                     />
                     <div className="space-y-3 p-5">
@@ -758,27 +832,55 @@ export default function ContentBankView() {
                         >
                           {badge.label}
                         </span>
-                        <span className="text-xs uppercase tracking-wide text-text-secondary">
-                          {imagen.ordenEstado.replaceAll('_', ' ')}
-                        </span>
+                        {imagen.ordenEstado ? (
+                          <span className="text-xs uppercase tracking-wide text-text-secondary">
+                            {imagen.ordenEstado.replaceAll('_', ' ')}
+                          </span>
+                        ) : (
+                          <span className={cn(
+                            'rounded-full px-2.5 py-1 text-xs font-semibold',
+                            esCloudinary
+                              ? 'bg-violet-500/15 text-violet-300'
+                              : 'bg-white/10 text-text-secondary',
+                          )}>
+                            {esCloudinary ? 'Cloudinary' : esPublicacion ? 'Publicación' : 'Externa'}
+                          </span>
+                        )}
                       </div>
 
                       <div>
                         <p className="text-sm font-semibold text-text-primary">
-                          {imagen.nombre ?? 'Imagen sin nombre'}
+                          {imagen.nombre ?? imagen.titulo ?? 'Imagen sin nombre'}
                         </p>
-                        <p className="text-sm text-text-secondary">{imagen.clienteNombre}</p>
+                        {imagen.clienteNombre && (
+                          <p className="text-sm text-text-secondary">{imagen.clienteNombre}</p>
+                        )}
+                        {esCloudinary && imagen.folder && (
+                          <p className="text-xs text-text-secondary opacity-70">
+                            📁 {imagen.folder}
+                          </p>
+                        )}
                       </div>
 
                       <div className="rounded-xl border border-border-subtle bg-white/5 p-3 text-xs text-text-secondary">
-                        <p>
-                          <span className="font-semibold text-text-primary">OT:</span>{' '}
-                          {imagen.ordenNumero}
-                        </p>
-                        <p className="mt-1">
-                          Esta imagen es evidencia operativa. Para redes sociales primero debe
-                          convertirse en una publicacion.
-                        </p>
+                        {imagen.ordenNumero ? (
+                          <>
+                            <p>
+                              <span className="font-semibold text-text-primary">OT:</span>{' '}
+                              {imagen.ordenNumero}
+                            </p>
+                            <p className="mt-1">
+                              Esta imagen es evidencia operativa. Para redes sociales primero debe
+                              convertirse en una publicacion.
+                            </p>
+                          </>
+                        ) : (
+                          <p>
+                            {esCloudinary
+                              ? 'Imagen almacenada en Cloudinary. Disponible para usar en publicaciones.'
+                              : 'Imagen del banco de contenido.'}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>

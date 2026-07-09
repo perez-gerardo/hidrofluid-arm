@@ -76,6 +76,46 @@ export class CloudinaryService {
     await cloudinary.uploader.destroy(publicId);
   }
 
+  async listarImagenes(limit = 80): Promise<Array<{
+    id: string;
+    publicId: string;
+    url: string;
+    folder?: string;
+    width?: number;
+    height?: number;
+    format?: string;
+    createdAt?: string;
+  }>> {
+    await this.asegurarConfig();
+
+    const maxResults = Math.min(Math.max(Number(limit) || 80, 1), 100);
+    const resultado = await cloudinary.search
+      .expression('resource_type:image')
+      .sort_by('created_at', 'desc')
+      .max_results(maxResults)
+      .execute();
+
+    const resources = Array.isArray(resultado?.resources) ? resultado.resources : [];
+    return resources.map((resource: {
+      public_id: string;
+      secure_url: string;
+      folder?: string;
+      width?: number;
+      height?: number;
+      format?: string;
+      created_at?: string;
+    }) => ({
+      id: resource.public_id,
+      publicId: resource.public_id,
+      url: resource.secure_url,
+      folder: resource.folder,
+      width: resource.width,
+      height: resource.height,
+      format: resource.format,
+      createdAt: resource.created_at,
+    }));
+  }
+
   private subir(
     buffer: Buffer,
     carpeta: string,

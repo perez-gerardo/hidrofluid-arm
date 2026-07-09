@@ -68,6 +68,10 @@ export class MarketingService {
     return contenido;
   }
 
+  async listarAssetsCloudinary(limit = 80) {
+    return this.cloudinary.listarImagenes(limit);
+  }
+
   async crearManual(dto: CreateContenidoDto) {
     await this.validarOrdenSiExiste(dto.ordenId);
     this.validarContenidoBase(dto.texto, dto.hashtags);

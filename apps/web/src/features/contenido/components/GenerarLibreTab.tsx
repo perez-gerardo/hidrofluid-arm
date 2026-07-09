@@ -260,7 +260,7 @@ export default function GenerarLibreTab({ bankImages, onGuardado }: GenerarLibre
                 ))}
               </div>
               {bankImages.length === 0 && (
-                <p className="text-xs text-text-secondary mt-1">Las imágenes de publicaciones existentes aparecerán aquí.</p>
+                <p className="text-xs text-text-secondary mt-1">Las imágenes del banco de contenido (Cloudinary, órdenes y publicaciones) aparecerán aquí.</p>
               )}
             </div>
           </div>

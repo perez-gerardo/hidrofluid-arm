@@ -73,6 +73,13 @@ export class MarketingController {
     return this.marketingService.prepararDesdeOrden(ordenId);
   }
 
+  @Get('cloudinary-assets')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Rol.ADMIN, Rol.GERENTE)
+  listarAssetsCloudinary(@Query('limit') limit?: string) {
+    return this.marketingService.listarAssetsCloudinary(Number(limit) || 80);
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Rol.ADMIN, Rol.GERENTE)
