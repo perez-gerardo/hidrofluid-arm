@@ -229,7 +229,12 @@ export class CotizacionesService {
       throw new BadRequestException('BREVO_FROM_EMAIL y BREVO_FROM_NAME deben estar configurados en .env');
     }
 
-    const docxBuffer = this.docxService.generarDocx(datos);
+    let docxBuffer: Buffer;
+    try {
+      docxBuffer = this.docxService.generarDocx(datos);
+    } catch (e) {
+      throw new BadRequestException(`Error al generar el documento: ${e instanceof Error ? e.message : 'error desconocido'}`);
+    }
     const emailCliente = datos.cliente.email;
     const fechaVence = new Date(datos.validaHasta).toLocaleDateString('es-PE', {
       day: '2-digit', month: 'long', year: 'numeric',

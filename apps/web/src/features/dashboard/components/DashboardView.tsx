@@ -70,7 +70,7 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
       return;
     }
     void cargarDashboard();
-  }, [cargarDashboard, initialKpis, kpis, rango]);
+  }, [cargarDashboard, initialKpis, rango]);
 
   const datos = useMemo(() => {
     const k = kpis ?? {

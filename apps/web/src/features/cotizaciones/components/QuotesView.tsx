@@ -50,11 +50,13 @@ function ModalAprobarYCrearOT({
   tecnicos,
   onClose,
   onConvertida,
+  onAprobada,
 }: {
   cotizacion: Cotizacion;
   tecnicos: User[];
   onClose: () => void;
   onConvertida: (numeroOT: string) => void;
+  onAprobada?: () => void;
 }) {
   const [tecnicoId, setTecnicoId] = useState(tecnicos[0]?.id ?? '');
   const [prioridad, setPrioridad] = useState<Prioridad>('MEDIA');
@@ -79,6 +81,7 @@ function ModalAprobarYCrearOT({
       // Paso 1 — aprobar la cotización (solo si aún está ENVIADA)
       if (cotizacion.estado === 'ENVIADA') {
         await api.patch(`/api/v1/cotizaciones/${cotizacion.id}/aprobar`);
+        onAprobada?.();
       }
 
       // Paso 2 — crear la OT automáticamente (el backend la marca CONVERTIDA_OT)
@@ -449,7 +452,7 @@ export default function QuotesView() {
           setMensaje(`${texto} Email enviado a ${emailRes.data.emailDestino}.`);
         } catch (emailErr: unknown) {
           const msg =
-            (emailErr as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+            (emailErr as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensaje ??
             'el cliente no tiene email registrado';
           setMensaje(`${texto} (Email no enviado: ${msg})`);
         }
@@ -473,7 +476,7 @@ export default function QuotesView() {
       setMensaje(`Email reenviado a ${res.data.emailDestino}.`);
     } catch (err: unknown) {
       const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        (err as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensaje ??
         'el cliente no tiene email registrado';
       setMensaje(`No se pudo reenviar: ${msg}`);
     } finally {
@@ -629,6 +632,9 @@ export default function QuotesView() {
           cotizacion={aprobarCotizacion}
           tecnicos={tecnicos}
           onClose={() => setAprobarCotizacion(null)}
+          onAprobada={() => {
+            setCotizaciones((prev) => prev.map((c) => c.id === aprobarCotizacion.id ? { ...c, estado: 'APROBADA' as Cotizacion['estado'] } : c));
+          }}
           onConvertida={(numeroOT) => {
             setMensaje(`Cotización aprobada — Orden de Trabajo ${numeroOT} creada. Revísala en Órdenes de Trabajo.`);
             void cargar();
