@@ -45,3 +45,5 @@ apps/web/public/uploads/*
 
 # Docker
 docker-compose.override.yml
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, ArrowRight, Building2, Download, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Printer, Search, Trash2, User, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { AlertCircle, ArrowRight, Building2, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Search, Trash2, User, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api, { cachedGet, clearApiCache } from '@/lib/api';
-import type { Cliente, Cotizacion, EtapaComercial, TipoCliente } from '@/types/domain';
+import type { Cliente, EtapaComercial, TipoCliente } from '@/types/domain';
 
 const ETAPAS: { valor: EtapaComercial; etiqueta: string; singular: string; clase: string }[] = [
   { valor: 'PROSPECTO', etiqueta: 'Prospectos', singular: 'Prospecto', clase: 'bg-slate-500/15 text-slate-400' },
@@ -200,251 +201,8 @@ function ModalNuevoCliente({
   );
 }
 
-const TC_PEN_USD = 3.75; // tipo de cambio referencial
-
-const METODOS_PAGO_PEN = [
-  { value: 'tarjeta', label: 'Tarjeta (+ IGV 18%)' },
-  { value: 'efectivo', label: 'Efectivo (sin IGV)' },
-  { value: 'yape', label: 'Yape (sin IGV)' },
-  { value: 'plin', label: 'Plin (sin IGV)' },
-];
-
-const METODOS_PAGO_USD = [
-  { value: 'tarjeta', label: 'Tarjeta (+ IGV 18%)' },
-  { value: 'transferencia', label: 'Transferencia (sin IGV)' },
-];
-
-function CotizacionRapida({
-  cliente,
-  onClose,
-}: {
-  cliente: Cliente;
-  onClose: (mensaje?: string) => void;
-}) {
-  const [descripcion, setDescripcion] = useState('');
-  const [items, setItems] = useState([{ concepto: '', cantidad: 1, precioUnit: 0 }]);
-  const [moneda, setMoneda] = useState<'PEN' | 'USD'>('PEN');
-  const [metodoPago, setMetodoPago] = useState('efectivo');
-  const [comprobante, setComprobante] = useState<'FACTURA' | 'BOLETA'>(cliente.ruc ? 'FACTURA' : 'BOLETA');
-  const [notas, setNotas] = useState('');
-  const [cotizacionCreada, setCotizacionCreada] = useState<Cotizacion | null>(null);
-  const [error, setError] = useState('');
-  const [guardando, setGuardando] = useState(false);
-  const [descargando, setDescargando] = useState<'pdf' | 'docx' | null>(null);
-
-  const subtotal = items.reduce((acc, item) => acc + Number(item.cantidad || 0) * Number(item.precioUnit || 0), 0);
-  const aplicaIgv = metodoPago === 'tarjeta';
-  const igv = aplicaIgv ? Math.round(subtotal * 0.18 * 100) / 100 : 0;
-  const total = Math.round((subtotal + igv) * 100) / 100;
-  const simbolo = moneda === 'USD' ? 'US$' : 'S/';
-
-  const actualizarItem = (index: number, field: 'concepto' | 'cantidad' | 'precioUnit', value: string | number) => {
-    setItems((actuales) => actuales.map((item, i) => i === index ? { ...item, [field]: value } : item));
-  };
-
-  const agregarItem = () => {
-    setItems((actuales) => [...actuales, { concepto: '', cantidad: 1, precioUnit: 0 }]);
-  };
-
-  const quitarItem = (index: number) => {
-    setItems((actuales) => actuales.length === 1 ? actuales : actuales.filter((_, i) => i !== index));
-  };
-
-  const cambiarMoneda = (nuevaMoneda: 'PEN' | 'USD') => {
-    if (nuevaMoneda === moneda) return;
-    // Convertir precios existentes al cambiar de moneda
-    setItems((actuales) => actuales.map((item) => ({
-      ...item,
-      precioUnit: nuevaMoneda === 'USD'
-        ? Math.round((item.precioUnit / TC_PEN_USD) * 100) / 100
-        : Math.round(item.precioUnit * TC_PEN_USD * 100) / 100,
-    })));
-    // Al cambiar moneda, resetear método de pago a opción válida para la nueva moneda
-    if (nuevaMoneda === 'USD' && (metodoPago === 'yape' || metodoPago === 'plin')) {
-      setMetodoPago('efectivo');
-    } else if (nuevaMoneda === 'PEN' && metodoPago === 'transferencia') {
-      setMetodoPago('efectivo');
-    }
-    setMoneda(nuevaMoneda);
-  };
-
-  const guardar = async () => {
-    const itemsValidos = items
-      .map((item) => ({ concepto: item.concepto.trim(), cantidad: Number(item.cantidad), precioUnit: Number(item.precioUnit) }))
-      .filter((item) => item.concepto);
-
-    if (!descripcion.trim() || itemsValidos.length === 0 || itemsValidos.some((item) => item.cantidad <= 0 || item.precioUnit < 0)) {
-      setError('Completa descripcion y al menos un item con cantidad y precio validos.');
-      return;
-    }
-    setGuardando(true);
-    setError('');
-    try {
-      const validaHasta = new Date();
-      validaHasta.setDate(validaHasta.getDate() + 15);
-      const { data } = await api.post<Cotizacion>('/api/v1/cotizaciones', {
-        clienteId: cliente.id,
-        descripcion,
-        moneda,
-        metodoPago,
-        tipoComprobante: comprobante,
-        validaHasta: validaHasta.toISOString(),
-        notas,
-        items: itemsValidos,
-      });
-      setCotizacionCreada(data);
-      setError('');
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string; mensaje?: string } } })?.response?.data?.message
-        ?? (err as { response?: { data?: { message?: string; mensaje?: string } } })?.response?.data?.mensaje
-        ?? 'No se pudo crear la cotizacion.';
-      setError(msg);
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  const descargarDocumento = async (tipo: 'pdf' | 'docx') => {
-    if (!cotizacionCreada) return;
-    setDescargando(tipo);
-    setError('');
-    try {
-      const { data } = await api.get(`/api/v1/cotizaciones/${cotizacionCreada.id}/${tipo}`, {
-        responseType: 'blob',
-      });
-      const blob = new Blob([data], {
-        type: tipo === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      });
-      const url = URL.createObjectURL(blob);
-
-      if (tipo === 'pdf') {
-        window.open(url, '_blank', 'noopener,noreferrer');
-      } else {
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `cotizacion-${cotizacionCreada.numero}.docx`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
-    } catch {
-      setError('No se pudo generar el documento con la plantilla.');
-    } finally {
-      setDescargando(null);
-    }
-  };
-
-  return (
-    <div className="space-y-4 p-6">
-      {cotizacionCreada ? (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-brand-verdigris/20 bg-brand-verdigris/10 p-4">
-            <p className="text-sm font-bold text-brand-verdigris">Cotizacion creada: {cotizacionCreada.numero}</p>
-            <p className="mt-1 text-xs text-text-secondary">Ya quedo registrada en el sistema y puede descargarse con la plantilla corporativa.</p>
-          </div>
-          {error && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <button onClick={() => descargarDocumento('pdf')} disabled={!!descargando} className="flex items-center justify-center gap-2 rounded-xl bg-brand-copper px-4 py-3 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
-              {descargando === 'pdf' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
-              Abrir PDF / imprimir
-            </button>
-            <button onClick={() => descargarDocumento('docx')} disabled={!!descargando} className="flex items-center justify-center gap-2 rounded-xl border border-border-subtle px-4 py-3 text-sm font-bold text-text-primary hover:bg-white/5 disabled:opacity-50">
-              {descargando === 'docx' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              Descargar Word
-            </button>
-          </div>
-          <div className="flex justify-end">
-            <button onClick={() => onClose('Cotizacion creada como borrador. Enviala y apruebala desde la seccion Cotizaciones.')} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cerrar</button>
-          </div>
-        </div>
-      ) : (
-      <>
-      <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} rows={3} placeholder="Descripcion del servicio" className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
-      <div className="space-y-3">
-        {items.map((item, index) => (
-          <div key={index} className="rounded-xl border border-border-subtle bg-white/5 p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Item {index + 1}</p>
-              <button onClick={() => quitarItem(index)} disabled={items.length === 1} className="rounded-lg p-1 text-text-secondary hover:bg-white/10 disabled:opacity-40">
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_90px_120px]">
-              <input value={item.concepto} onChange={(e) => actualizarItem(index, 'concepto', e.target.value)} placeholder="Servicio, repuesto o mano de obra" className="rounded-xl border border-border-subtle bg-bg-main px-3 py-2 text-sm text-text-primary" />
-              <input type="number" value={item.cantidad} min={1} onChange={(e) => actualizarItem(index, 'cantidad', Number(e.target.value))} placeholder="Cant." className="rounded-xl border border-border-subtle bg-bg-main px-3 py-2 text-sm text-text-primary" />
-              <input type="number" value={item.precioUnit} min={0} step="0.01" onChange={(e) => actualizarItem(index, 'precioUnit', Number(e.target.value))} placeholder="P. unit." className="rounded-xl border border-border-subtle bg-bg-main px-3 py-2 text-sm text-text-primary" />
-            </div>
-          </div>
-        ))}
-        <button onClick={agregarItem} className="flex items-center gap-2 rounded-xl border border-border-subtle px-3 py-2 text-sm text-text-secondary hover:bg-white/5">
-          <Plus className="h-4 w-4" />
-          Agregar item
-        </button>
-      </div>
-      <div className="space-y-1">
-        <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Comprobante</p>
-        <div className="grid grid-cols-2 gap-2">
-          {(['FACTURA', 'BOLETA'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              disabled={t === 'FACTURA' && !cliente.ruc}
-              onClick={() => setComprobante(t)}
-              className={cn(
-                'rounded-xl border px-3 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40',
-                comprobante === t ? 'border-brand-copper bg-brand-copper/10 text-brand-copper' : 'border-border-subtle text-text-secondary hover:bg-white/5',
-              )}
-            >
-              {t === 'FACTURA' ? 'Factura' : 'Boleta'}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-text-secondary">
-          {cliente.ruc ? `RUC ${cliente.ruc}` : cliente.dni ? `DNI ${cliente.dni} · sin RUC solo se emite boleta` : 'Sin RUC: solo se emite boleta'}
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Moneda</p>
-          <select value={moneda} onChange={(e) => cambiarMoneda(e.target.value as 'PEN' | 'USD')} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary">
-            <option value="PEN">Soles (PEN)</option>
-            <option value="USD">Dolares (USD)</option>
-          </select>
-          {moneda === 'USD' && (
-            <p className="text-xs text-text-secondary">TC referencial: S/ {TC_PEN_USD} por US$</p>
-          )}
-        </div>
-        <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Forma de pago</p>
-          <select value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary">
-            {(moneda === 'USD' ? METODOS_PAGO_USD : METODOS_PAGO_PEN).map((m) => (
-              <option key={m.value} value={m.value}>{m.label}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <div className="rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-sm text-text-secondary space-y-1">
-        <div className="flex justify-between"><span>Subtotal</span><span className="font-medium text-text-primary">{simbolo} {subtotal.toFixed(2)}</span></div>
-        {aplicaIgv
-          ? <div className="flex justify-between"><span>IGV 18%</span><span className="text-text-primary">{simbolo} {igv.toFixed(2)}</span></div>
-          : <div className="flex justify-between"><span>IGV</span><span className="text-green-400 font-medium">Sin IGV</span></div>
-        }
-        <div className="flex justify-between border-t border-border-subtle pt-1 mt-1"><span className="font-bold text-text-primary">TOTAL</span><span className="font-bold text-lg text-text-primary">{simbolo} {total.toFixed(2)}</span></div>
-      </div>
-      <textarea value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} placeholder="Notas o condiciones comerciales" className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
-      {error && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
-      <div className="flex justify-end gap-3">
-        <button onClick={() => onClose()} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cancelar</button>
-        <button onClick={guardar} disabled={guardando} className="rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
-          {guardando ? 'Guardando...' : 'Crear cotizacion'}
-        </button>
-      </div>
-      </>
-      )}
-    </div>
-  );
-}
-
 export default function CRMView() {
+  const router = useRouter();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [total, setTotal] = useState(0);
   const [pagina, setPagina] = useState(1);
@@ -457,7 +215,7 @@ export default function CRMView() {
   const [error, setError] = useState('');
   const [mostrarModal, setMostrarModal] = useState(false);
   const [clienteAccion, setClienteAccion] = useState<Cliente | null>(null);
-  const [accion, setAccion] = useState<'detalle' | 'cotizacion' | 'opciones' | null>(null);
+  const [accion, setAccion] = useState<'detalle' | 'opciones' | null>(null);
   const [mensaje, setMensaje] = useState('');
   const [etapaFiltro, setEtapaFiltro] = useState<'TODAS' | EtapaComercial>('TODAS');
   const [conteo, setConteo] = useState<Record<EtapaComercial, number> | null>(null);
@@ -538,7 +296,7 @@ export default function CRMView() {
     }
   };
 
-  const abrirAccion = (cliente: Cliente, tipo: 'detalle' | 'cotizacion' | 'opciones') => {
+  const abrirAccion = (cliente: Cliente, tipo: 'detalle' | 'opciones') => {
     setClienteAccion(cliente);
     setAccion(tipo);
     setMensaje('');
@@ -647,7 +405,7 @@ export default function CRMView() {
                           onClick={() => { window.location.href = `mailto:${cliente.email}?subject=Seguimiento Hidrofluid`; }}
                           className="p-2 hover:bg-brand-copper/10 rounded-lg text-brand-copper transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                         ><Mail className="w-4 h-4" /></button>
-                        <button title="Nueva cotizacion" onClick={() => abrirAccion(cliente, 'cotizacion')} className="p-2 hover:bg-brand-verdigris/10 rounded-lg text-brand-verdigris transition-colors"><FileText className="w-4 h-4" /></button>
+                        <button title="Nueva cotizacion" onClick={() => router.push(`/cotizaciones/nueva?clienteId=${cliente.id}`)} className="p-2 hover:bg-brand-verdigris/10 rounded-lg text-brand-verdigris transition-colors"><FileText className="w-4 h-4" /></button>
                         <button title="Mas opciones" onClick={() => abrirAccion(cliente, 'opciones')} className="p-2 hover:bg-white/10 rounded-lg text-text-secondary transition-colors"><MoreHorizontal className="w-4 h-4" /></button>
                       </div>
                     </td>
@@ -677,7 +435,7 @@ export default function CRMView() {
           <div className="relative z-10 w-full max-w-lg rounded-2xl border border-border-subtle bg-bg-sidebar shadow-2xl">
             <div className="flex items-center justify-between border-b border-border-subtle p-6">
               <div>
-                <h2 className="text-lg font-bold text-text-primary">{accion === 'cotizacion' ? 'Nueva Cotizacion' : accion === 'opciones' ? 'Opciones del Cliente' : 'Detalle del Cliente'}</h2>
+                <h2 className="text-lg font-bold text-text-primary">{accion === 'opciones' ? 'Opciones del Cliente' : 'Detalle del Cliente'}</h2>
                 <p className="mt-1 text-xs text-text-secondary">{clienteAccion.nombre}</p>
               </div>
               <button onClick={() => setAccion(null)} className="rounded-lg p-2 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
@@ -708,7 +466,7 @@ export default function CRMView() {
               <div className="space-y-3 p-6">
                 {mensaje && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">{mensaje}</p>}
                 <button onClick={() => setAccion('detalle')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><Eye className="h-4 w-4 text-brand-copper" />Ver datos completos</button>
-                <button onClick={() => setAccion('cotizacion')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><FileText className="h-4 w-4 text-brand-verdigris" />Crear cotizacion</button>
+                <button onClick={() => clienteAccion && router.push(`/cotizaciones/nueva?clienteId=${clienteAccion.id}`)} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><FileText className="h-4 w-4 text-brand-verdigris" />Crear cotizacion</button>
                 <div className="rounded-xl border border-border-subtle p-3">
                   <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-secondary"><ArrowRight className="h-3.5 w-3.5" />Mover en el embudo</p>
                   <div className="flex flex-wrap gap-2">
@@ -722,7 +480,6 @@ export default function CRMView() {
                 <button onClick={() => void desactivar(clienteAccion)} className="w-full flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-left text-sm text-red-300 hover:bg-red-500/20"><Trash2 className="h-4 w-4" />Desactivar cliente</button>
               </div>
             )}
-            {accion === 'cotizacion' && <CotizacionRapida cliente={clienteAccion} onClose={(msg) => { if (msg) setMensaje(msg); setAccion(msg ? 'detalle' : null); }} />}
           </div>
         </div>
       )}

@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
 import PizZip = require('pizzip');
 
 interface ItemCotizacionDocx {
@@ -52,20 +50,6 @@ export class CotizacionDocxService {
     zip.file('word/document.xml', xml);
 
     return zip.generate({ type: 'nodebuffer', compression: 'DEFLATE' });
-  }
-
-  generarPdf(cotizacion: DatosCotizacionDocx): Buffer {
-    const workdir = mkdtempSync(join(tmpdir(), 'hidrofluid-cotizacion-'));
-    const docxPath = join(workdir, `${cotizacion.numero}.docx`);
-    const pdfPath = join(workdir, `${cotizacion.numero}.pdf`);
-
-    try {
-      writeFileSync(docxPath, this.generarDocx(cotizacion));
-      this.convertirConWord(docxPath, pdfPath);
-      return readFileSync(pdfPath);
-    } finally {
-      rmSync(workdir, { recursive: true, force: true });
-    }
   }
 
   private renderizarDocumento(xml: string, c: DatosCotizacionDocx) {
@@ -167,59 +151,6 @@ export class CotizacionDocxService {
     return rendered;
   }
 
-  private convertirConWord(docxPath: string, pdfPath: string) {
-    // Intentar LibreOffice primero (Linux/macOS, Railway)
-    const libreOffice = this.encontrarLibreOffice();
-    if (libreOffice) {
-      const outDir = join(docxPath, '..'); // mismo directorio que el docx
-      const result = spawnSync(
-        libreOffice,
-        ['--headless', '--convert-to', 'pdf', '--outdir', outDir, docxPath],
-        { stdio: 'pipe', timeout: 60000 },
-      );
-      if (result.status === 0) return; // éxito
-    }
-
-    // Fallback: Microsoft Word vía PowerShell (solo Windows)
-    if (process.platform === 'win32') {
-      const script = `
-$word = New-Object -ComObject Word.Application
-$word.Visible = $false
-$doc = $word.Documents.Open('${this.ps(docxPath)}')
-$doc.SaveAs([ref] '${this.ps(pdfPath)}', [ref] 17)
-$doc.Close()
-$word.Quit()
-`;
-      execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
-        stdio: 'pipe',
-        timeout: 60000,
-      });
-      return;
-    }
-
-    throw new Error(
-      'No se puede generar PDF: instala LibreOffice en el servidor (apt-get install libreoffice) o ejecuta en Windows con Microsoft Word.',
-    );
-  }
-
-  private encontrarLibreOffice(): string | null {
-    const candidatos = [
-      'libreoffice',
-      'soffice',
-      '/usr/bin/libreoffice',
-      '/usr/bin/soffice',
-      '/usr/local/bin/libreoffice',
-      'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
-    ];
-    for (const cmd of candidatos) {
-      try {
-        const check = spawnSync(cmd, ['--version'], { stdio: 'pipe', timeout: 5000 });
-        if (check.status === 0) return cmd;
-      } catch { /* no disponible */ }
-    }
-    return null;
-  }
-
   private fechaLarga(fecha: Date) {
     return new Intl.DateTimeFormat('es-PE', {
       weekday: 'long',
@@ -243,10 +174,6 @@ $word.Quit()
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-  }
-
-  private ps(value: string) {
-    return value.replace(/'/g, "''");
   }
 
   private assetPath(filename: string) {

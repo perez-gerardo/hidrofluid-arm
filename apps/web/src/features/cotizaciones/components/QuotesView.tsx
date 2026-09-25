@@ -546,7 +546,7 @@ export default function QuotesView() {
           </p>
         </div>
         <Link
-          href="/clientes"
+          href="/cotizaciones/nueva"
           className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main transition-all hover:bg-brand-copper-hover glow-copper"
         >
           <FileText className="h-4 w-4" />

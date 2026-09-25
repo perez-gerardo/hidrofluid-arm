@@ -18,6 +18,8 @@ import { CotizacionesService } from './cotizaciones.service';
 import { CreateCotizacionDto } from './dto/create-cotizacion.dto';
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
 import { CotizacionDocxService } from './docx/cotizacion-docx.service';
+import { CotizacionPdfService } from './pdf/cotizacion-pdf.service';
+import { VistaPreviaCotizacionDto } from './dto/vista-previa-cotizacion.dto';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
@@ -29,7 +31,17 @@ export class CotizacionesController {
   constructor(
     private readonly cotizacionesService: CotizacionesService,
     private readonly cotizacionDocxService: CotizacionDocxService,
+    private readonly cotizacionPdfService: CotizacionPdfService,
   ) {}
+
+  // POST /api/v1/cotizaciones/vista-previa — PDF del borrador sin guardar (vista previa en vivo)
+  @Post('vista-previa')
+  @HttpCode(HttpStatus.OK)
+  async vistaPrevia(@Body() dto: VistaPreviaCotizacionDto, @Res() res: Response) {
+    const buffer = await this.cotizacionPdfService.generar(await this.cotizacionesService.datosVistaPrevia(dto));
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="vista-previa.pdf"', 'Content-Length': buffer.length });
+    res.end(buffer);
+  }
 
   // POST /api/v1/cotizaciones
   @Post()
@@ -117,9 +129,8 @@ export class CotizacionesController {
   @Get(':id/pdf')
   async descargarPdf(@Param('id') id: string, @Res() res: Response) {
     const cotizacion = await this.cotizacionesService.buscarPorId(id);
-    const buffer = this.cotizacionDocxService.generarPdf(
-      this.cotizacionesService.mapearDatosDocumento(cotizacion),
-    );
+    // pdfmake: genera el PDF en el propio servidor, sin Word ni LibreOffice (funciona en Render)
+    const buffer = await this.cotizacionPdfService.generar(this.cotizacionesService.datosPdf(cotizacion));
 
     res.set({
       'Content-Type': 'application/pdf',

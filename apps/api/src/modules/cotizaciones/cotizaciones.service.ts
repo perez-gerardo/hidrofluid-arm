@@ -6,6 +6,8 @@ import {
 import { EstadoCotizacion, Prisma, TipoComprobante } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CreateCotizacionDto, ItemCotizacionDto } from './dto/create-cotizacion.dto';
+import { VistaPreviaCotizacionDto } from './dto/vista-previa-cotizacion.dto';
+import { DatosPdfCotizacion } from './pdf/cotizacion-pdf.service';
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
 import { CotizacionDocxService } from './docx/cotizacion-docx.service';
 
@@ -116,7 +118,7 @@ export class CotizacionesService {
         cliente: {
           select: {
             id: true, nombre: true, razonSocial: true,
-            ruc: true, dni: true, telefono: true, email: true, direccion: true,
+            ruc: true, dni: true, telefono: true, email: true, direccion: true, contactoPrincipal: true,
           },
         },
         orden: { select: { id: true, numero: true, estado: true } },
@@ -393,6 +395,53 @@ export class CotizacionesService {
         email: cliente.email,
         direccion: cliente.direccion,
       },
+    };
+  }
+
+  datosPdf(cotizacion: Awaited<ReturnType<CotizacionesService['buscarPorId']>>): DatosPdfCotizacion {
+    return {
+      numero: cotizacion.numero,
+      fechaEmision: cotizacion.createdAt,
+      validaHasta: cotizacion.validaHasta,
+      descripcion: cotizacion.descripcion,
+      items: cotizacion.items as unknown as DatosPdfCotizacion['items'],
+      subtotal: cotizacion.subtotal.toNumber(),
+      igv: cotizacion.igv.toNumber(),
+      total: cotizacion.total.toNumber(),
+      moneda: cotizacion.moneda ?? 'PEN',
+      metodoPago: cotizacion.metodoPago,
+      tipoComprobante: cotizacion.tipoComprobante,
+      notas: cotizacion.notas,
+      cliente: cotizacion.cliente,
+    };
+  }
+
+  /** Arma los datos del PDF sin guardar nada: la pantalla de creación los muestra en vivo */
+  async datosVistaPrevia(dto: VistaPreviaCotizacionDto): Promise<DatosPdfCotizacion> {
+    const cliente = dto.clienteId
+      ? await this.prisma.cliente.findUnique({
+          where: { id: dto.clienteId },
+          select: { nombre: true, razonSocial: true, ruc: true, dni: true, contactoPrincipal: true, telefono: true, email: true, direccion: true },
+        })
+      : null;
+    const items = (dto.items ?? []).filter((i) => i.concepto.trim());
+    const { items: calculados, subtotal, igv, total } = calcularTotales(items, dto.metodoPago);
+    const validaHasta = dto.validaHasta ? new Date(dto.validaHasta) : new Date(Date.now() + 15 * 86_400_000);
+    return {
+      numero: 'BORRADOR',
+      fechaEmision: new Date(),
+      validaHasta,
+      descripcion: dto.descripcion ?? '',
+      items: calculados,
+      subtotal,
+      igv,
+      total,
+      moneda: dto.moneda ?? 'PEN',
+      metodoPago: dto.metodoPago,
+      tipoComprobante: dto.tipoComprobante ?? (cliente?.ruc ? TipoComprobante.FACTURA : TipoComprobante.BOLETA),
+      notas: dto.notas,
+      cliente,
+      borrador: true,
     };
   }
 }

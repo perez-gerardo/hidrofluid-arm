@@ -15,7 +15,7 @@ describe('CotizacionesService — lógica de negocio pura (sin DB real)', () => 
       providers: [
         CotizacionesService,
         { provide: PrismaService, useValue: mockDeep<PrismaClient>() },
-        { provide: CotizacionDocxService, useValue: { generarDocx: jest.fn(), generarPdf: jest.fn() } },
+        { provide: CotizacionDocxService, useValue: { generarDocx: jest.fn() } },
       ],
     }).compile();
 
