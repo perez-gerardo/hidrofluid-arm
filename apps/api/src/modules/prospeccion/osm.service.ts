@@ -86,11 +86,32 @@ export class OsmService {
     return coordenadas;
   }
 
-  /** Busca negocios del rubro alrededor de un punto. Overpass primero; si falla, Nominatim. */
+  /** Nombre legible de unas coordenadas (ej. las del GPS del navegador) */
+  async nombreDeCoordenadas(lat: number, lng: number): Promise<string> {
+    const clave = `osm:rev:${lat.toFixed(4)},${lng.toFixed(4)}`;
+    const cacheado = await this.cache.obtener<string>(clave);
+    if (cacheado) return cacheado;
+    try {
+      const espera = this.ultimaLlamadaNominatim + 1_100 - Date.now();
+      if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+      this.ultimaLlamadaNominatim = Date.now();
+      const url = `https://nominatim.openstreetmap.org/reverse?${new URLSearchParams({ lat: String(lat), lon: String(lng), format: 'jsonv2', zoom: '16' })}`;
+      const res = await fetch(url, { headers: { 'User-Agent': this.userAgent, 'Accept-Language': 'es' }, signal: AbortSignal.timeout(10_000) });
+      const cuerpo = (await res.json()) as { display_name?: string };
+      const nombre = cuerpo.display_name ?? `Tu ubicación (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      await this.cache.guardar(clave, nombre, 24 * 3600);
+      return nombre;
+    } catch {
+      return `Tu ubicación (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+    }
+  }
+
+  /** Busca negocios del rubro alrededor de un punto. Overpass primero; si falla o no trae nada, Nominatim. */
   async buscarNegocios(centro: { lat: number; lng: number }, radioMetros: number, rubro: Rubro): Promise<{ lugares: LugarOsm[]; fuente: FuenteOsm }> {
     try {
       const lugares = await this.buscarConOverpass(centro, radioMetros, rubro);
-      return { lugares, fuente: 'OVERPASS' };
+      if (lugares.length > 0) return { lugares, fuente: 'OVERPASS' };
+      this.logger.warn('Overpass respondió sin resultados; se prueba Nominatim');
     } catch (error) {
       this.logger.warn(`Overpass no disponible (${(error as Error).message}); se usa Nominatim como respaldo`);
     }

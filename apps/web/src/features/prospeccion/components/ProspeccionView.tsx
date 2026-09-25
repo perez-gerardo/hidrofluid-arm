@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
-import { CheckSquare, Globe, Loader2, MapPin, Phone, Search, Send, Square, X } from 'lucide-react';
+import { CheckSquare, Crosshair, Globe, Loader2, MapPin, Phone, Search, Send, Square, X } from 'lucide-react';
 import api, { clearApiCache } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { ResultadoBusquedaGeo } from '@/types/domain';
@@ -20,7 +20,8 @@ interface RubroOpcion {
   id: string;
   nombre: string;
   motivo: string;
-  prioridad: 'ALTA' | 'MEDIA';
+  prioridad: 'ALTA' | 'MEDIA' | 'BAJA';
+  grupo: 'INDUSTRIAL' | 'COMERCIAL';
 }
 
 type Resultado = ResultadoBusquedaGeo & { fuente: 'OVERPASS' | 'NOMINATIM' };
@@ -43,7 +44,9 @@ export default function ProspeccionView() {
   const [rubros, setRubros] = useState<RubroOpcion[]>([]);
   const [ubicacion, setUbicacion] = useState('Santa Anita, Lima');
   const [rubro, setRubro] = useState('lavadero');
-  const [radioKm, setRadioKm] = useState(5);
+  const [radioKm, setRadioKm] = useState(3);
+  const [miUbicacion, setMiUbicacion] = useState<{ lat: number; lng: number } | null>(null);
+  const [localizando, setLocalizando] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [activoId, setActivoId] = useState<string | null>(null);
@@ -66,7 +69,8 @@ export default function ProspeccionView() {
     setError('');
     setMensaje('');
     try {
-      const { data } = await api.post<Resultado>('/api/v1/prospeccion/buscar', { ubicacion, rubro, radioKm });
+      const destino = miUbicacion ? { lat: miUbicacion.lat, lng: miUbicacion.lng } : { ubicacion };
+      const { data } = await api.post<Resultado>('/api/v1/prospeccion/buscar', { ...destino, rubro, radioKm });
       setResultado(data);
       setSeleccion(new Set(data.negocios.filter((n) => n.puntaje >= PUNTAJE_CALIFICADO && !n.yaEnCrm).map((n) => n.osmId)));
       setActivoId(null);
@@ -76,6 +80,31 @@ export default function ProspeccionView() {
     } finally {
       setBuscando(false);
     }
+  };
+
+  const usarMiUbicacion = () => {
+    if (!navigator.geolocation) {
+      setError('Tu navegador no permite obtener la ubicación. Escribe la dirección.');
+      return;
+    }
+    setLocalizando(true);
+    setError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setMiUbicacion({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setUbicacion('Mi ubicación actual');
+        setLocalizando(false);
+      },
+      (err) => {
+        setLocalizando(false);
+        setError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Permiso de ubicación denegado. Actívalo en el candado de la barra de direcciones o escribe la dirección.'
+            : 'No se pudo obtener tu ubicación. Escribe la dirección.',
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+    );
   };
 
   const alternar = (osmId: string) => {
@@ -125,12 +154,30 @@ export default function ProspeccionView() {
       <form onSubmit={buscar} className="glass-card grid grid-cols-1 gap-4 p-4 md:grid-cols-[1.4fr_1.2fr_1fr_auto] md:items-end">
         <label className="block space-y-1">
           <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Ubicación</span>
-          <input
-            value={ubicacion}
-            onChange={(e) => setUbicacion(e.target.value)}
-            placeholder="Ej. Ate, Lima"
-            className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2.5 text-sm text-text-primary"
-          />
+          <div className="flex gap-2">
+            <input
+              value={ubicacion}
+              onChange={(e) => { setUbicacion(e.target.value); setMiUbicacion(null); }}
+              placeholder="Ej. Ate, Lima"
+              className={cn(
+                'w-full rounded-xl border bg-white/5 px-3 py-2.5 text-sm text-text-primary',
+                miUbicacion ? 'border-red-400/60' : 'border-border-subtle',
+              )}
+            />
+            <button
+              type="button"
+              onClick={usarMiUbicacion}
+              disabled={localizando}
+              title="Usar mi ubicación actual (GPS)"
+              className={cn(
+                'flex shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold',
+                miUbicacion ? 'border-red-400/60 bg-red-500/10 text-red-400' : 'border-border-subtle text-text-secondary hover:bg-white/5',
+              )}
+            >
+              {localizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crosshair className="h-4 w-4" />}
+              <span className="hidden sm:inline">Cerca de mí</span>
+            </button>
+          </div>
         </label>
         <label className="block space-y-1">
           <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tipo de negocio</span>
@@ -139,10 +186,15 @@ export default function ProspeccionView() {
             onChange={(e) => setRubro(e.target.value)}
             className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2.5 text-sm text-text-primary"
           >
-            {(rubros.length ? rubros : [{ id: 'lavadero', nombre: 'Lavaderos de autos' } as RubroOpcion]).map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.nombre}
-              </option>
+            {rubros.length === 0 && <option value="lavadero">Lavaderos de autos</option>}
+            {(['INDUSTRIAL', 'COMERCIAL'] as const).map((grupo) => (
+              <optgroup key={grupo} label={grupo === 'INDUSTRIAL' ? 'Clientes industriales' : 'Negocios cerca'}>
+                {rubros.filter((r) => r.grupo === grupo).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.nombre}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
@@ -159,7 +211,7 @@ export default function ProspeccionView() {
         </label>
         <button
           type="submit"
-          disabled={buscando || ubicacion.trim().length < 2}
+          disabled={buscando || (!miUbicacion && ubicacion.trim().length < 2)}
           className="flex items-center justify-center gap-2 rounded-xl bg-brand-copper px-5 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
         >
           {buscando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
@@ -189,6 +241,7 @@ export default function ProspeccionView() {
         <div className="glass-card overflow-hidden lg:col-span-3" style={{ height: 520 }}>
           <MapaProspectos
             centro={resultado?.centro ?? null}
+            miUbicacion={miUbicacion}
             radioMetros={resultado?.radioMetros ?? radioKm * 1000}
             negocios={negocios}
             seleccion={seleccion}
@@ -199,12 +252,15 @@ export default function ProspeccionView() {
 
         <div className="glass-card flex flex-col lg:col-span-2" style={{ height: 520 }}>
           <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-bold text-text-primary">Resultados · {negocios.length} negocios</p>
               {resultado && (
-                <p className="text-xs text-text-secondary">
-                  Fuente: OpenStreetMap ({resultado.fuente === 'OVERPASS' ? 'Overpass' : 'Nominatim, respaldo'})
-                </p>
+                <>
+                  <p className="max-w-[260px] truncate text-xs text-text-secondary" title={resultado.ubicacion}>{resultado.ubicacion}</p>
+                  <p className="text-xs text-text-secondary">
+                    Fuente: OpenStreetMap ({resultado.fuente === 'OVERPASS' ? 'Overpass' : 'Nominatim, respaldo'})
+                  </p>
+                </>
               )}
             </div>
             {negocios.length > 0 && (
@@ -249,7 +305,7 @@ export default function ProspeccionView() {
                         </span>
                       </div>
                       <p className="text-xs text-text-secondary">
-                        {n.distrito ?? 'Distrito sin dato'} · {n.distanciaKm} km de la sede
+                        {n.distrito ?? 'Distrito sin dato'} · a {n.distanciaKm} km {resultado?.porGps ? 'de ti' : 'del punto'}
                         {n.yaEnCrm && <span className="ml-2 font-semibold text-emerald-500">En CRM</span>}
                       </p>
                       <div className="mt-1 flex flex-wrap gap-3 text-xs text-text-secondary">

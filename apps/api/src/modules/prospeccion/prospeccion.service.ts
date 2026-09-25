@@ -19,7 +19,10 @@ export interface NegocioEncontrado {
   telefono: string | null;
   sitioWeb: string | null;
   email: string | null;
+  /** Distancia al punto buscado (tu ubicación o la dirección escrita) */
   distanciaKm: number;
+  /** Distancia a la sede de Hidrofluid (usada en el puntaje) */
+  distanciaSedeKm: number;
   puntaje: number;
   razones: RazonPuntaje[];
   yaEnCrm: boolean;
@@ -34,14 +37,19 @@ export class ProspeccionService {
   ) {}
 
   rubros() {
-    return RUBROS.map(({ id, nombre, motivo, prioridad }) => ({ id, nombre, motivo, prioridad }));
+    return RUBROS.map(({ id, nombre, motivo, prioridad, grupo }) => ({ id, nombre, motivo, prioridad, grupo }));
   }
 
   async buscar(dto: BuscarProspectosDto, usuarioId: string) {
     const rubro = obtenerRubro(dto.rubro)!;
-    const radioMetros = (dto.radioKm ?? 5) * 1000;
-    const centro = await this.osm.geocodificar(dto.ubicacion);
-    const { lugares, fuente } = await this.osm.buscarNegocios(centro, radioMetros, rubro);
+    const radioMetros = (dto.radioKm ?? 3) * 1000;
+    const porGps = dto.lat !== undefined && dto.lng !== undefined;
+    const centro = porGps
+      ? { lat: dto.lat!, lng: dto.lng!, nombre: await this.osm.nombreDeCoordenadas(dto.lat!, dto.lng!) }
+      : await this.osm.geocodificar(dto.ubicacion!);
+    const { lugares: encontrados, fuente } = await this.osm.buscarNegocios(centro, radioMetros, rubro);
+    // El respaldo de Nominatim busca en un cuadrado: se descarta lo que cae fuera del círculo
+    const lugares = encontrados.filter((l) => distanciaKm(centro, l) * 1000 <= radioMetros);
 
     const enCrm = await this.prisma.cliente.findMany({
       where: { osmId: { in: lugares.map((l) => l.osmId) } },
@@ -57,13 +65,14 @@ export class ProspeccionService {
           ...l,
           telefono,
           rubro: rubro.nombre,
-          distanciaKm: Math.round(distanciaKm(SEDE_HIDROFLUID, l) * 10) / 10,
+          distanciaKm: Math.round(distanciaKm(centro, l) * 10) / 10,
+          distanciaSedeKm: Math.round(distanciaKm(SEDE_HIDROFLUID, l) * 10) / 10,
           puntaje,
           razones,
           yaEnCrm: idsEnCrm.has(l.osmId),
         };
       })
-      .sort((a, b) => b.puntaje - a.puntaje || a.distanciaKm - b.distanciaKm);
+      .sort((a, b) => (porGps ? a.distanciaKm - b.distanciaKm : b.puntaje - a.puntaje || a.distanciaKm - b.distanciaKm));
 
     const busqueda = await this.prisma.busquedaGeo.create({
       data: {
@@ -82,6 +91,7 @@ export class ProspeccionService {
     return {
       busquedaId: busqueda.id,
       ubicacion: centro.nombre,
+      porGps,
       centro: { lat: centro.lat, lng: centro.lng },
       radioMetros,
       fuente,

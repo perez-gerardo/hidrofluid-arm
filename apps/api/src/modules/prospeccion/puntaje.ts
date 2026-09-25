@@ -33,7 +33,7 @@ export function distanciaKm(a: { lat: number; lng: number }, b: { lat: number; l
 export function calcularPuntajeAjuste(negocio: DatosNegocio, rubro: Rubro): { puntaje: number; razones: RazonPuntaje[] } {
   const razones: RazonPuntaje[] = [];
 
-  const puntosRubro = rubro.prioridad === 'ALTA' ? 20 : 12;
+  const puntosRubro = rubro.prioridad === 'ALTA' ? 20 : rubro.prioridad === 'MEDIA' ? 12 : 8;
   razones.push({ regla: 'rubro_objetivo', puntos: puntosRubro, detalle: `${rubro.nombre}: ${rubro.motivo}` });
 
   const km = distanciaKm(SEDE_HIDROFLUID, negocio);

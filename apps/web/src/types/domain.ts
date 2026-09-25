@@ -129,7 +129,9 @@ export interface NegocioEncontrado {
   telefono: string | null;
   sitioWeb: string | null;
   email: string | null;
+  /** Distancia al punto buscado (tu ubicación o la dirección escrita) */
   distanciaKm: number;
+  distanciaSedeKm: number;
   puntaje: number;
   razones: RazonPuntaje[];
   yaEnCrm: boolean;
@@ -138,6 +140,7 @@ export interface NegocioEncontrado {
 export interface ResultadoBusquedaGeo {
   busquedaId: string;
   ubicacion: string;
+  porGps: boolean;
   centro: { lat: number; lng: number };
   radioMetros: number;
   negocios: NegocioEncontrado[];

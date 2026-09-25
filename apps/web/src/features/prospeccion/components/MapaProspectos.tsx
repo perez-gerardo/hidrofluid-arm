@@ -15,6 +15,8 @@ export function colorPuntaje(puntaje: number) {
 
 interface Props {
   centro: { lat: number; lng: number } | null;
+  /** Posición del GPS del usuario, si la compartió */
+  miUbicacion: { lat: number; lng: number } | null;
   radioMetros: number;
   negocios: NegocioEncontrado[];
   seleccion: Set<string>;
@@ -40,7 +42,7 @@ function EnfocarActivo({ negocio }: { negocio: NegocioEncontrado | undefined }) 
   return null;
 }
 
-export default function MapaProspectos({ centro, radioMetros, negocios, seleccion, activoId, onToggle }: Props) {
+export default function MapaProspectos({ centro, miUbicacion, radioMetros, negocios, seleccion, activoId, onToggle }: Props) {
   const activo = negocios.find((n) => n.osmId === activoId);
 
   return (
@@ -49,7 +51,7 @@ export default function MapaProspectos({ centro, radioMetros, negocios, seleccio
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <Encuadre centro={centro} radioMetros={radioMetros} />
+      <Encuadre centro={centro ?? miUbicacion} radioMetros={radioMetros} />
       <EnfocarActivo negocio={activo} />
 
       {centro && (
@@ -63,6 +65,12 @@ export default function MapaProspectos({ centro, radioMetros, negocios, seleccio
       <CircleMarker center={[SEDE.lat, SEDE.lng]} radius={9} pathOptions={{ color: '#1D4ED8', fillColor: '#3B82F6', fillOpacity: 1, weight: 3 }}>
         <Tooltip direction="top" permanent>Sede Hidrofluid</Tooltip>
       </CircleMarker>
+
+      {miUbicacion && (
+        <CircleMarker center={[miUbicacion.lat, miUbicacion.lng]} radius={10} pathOptions={{ color: '#FFFFFF', fillColor: '#EF4444', fillOpacity: 1, weight: 3 }}>
+          <Tooltip direction="top" permanent>Estás aquí</Tooltip>
+        </CircleMarker>
+      )}
 
       {negocios.map((n) => {
         const elegido = seleccion.has(n.osmId);
@@ -83,7 +91,7 @@ export default function MapaProspectos({ centro, radioMetros, negocios, seleccio
             <Popup>
               <strong>{n.nombre}</strong>
               <br />
-              {n.distrito ?? 'Distrito sin dato'} · {n.distanciaKm} km de la sede
+              {n.distrito ?? 'Distrito sin dato'} · a {n.distanciaKm} km
               <br />
               Puntaje: <strong>{n.puntaje}</strong>/50{n.yaEnCrm ? ' · ya está en el CRM' : ''}
               {n.telefono && (
