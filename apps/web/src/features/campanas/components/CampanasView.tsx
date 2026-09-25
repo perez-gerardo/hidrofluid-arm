@@ -100,7 +100,7 @@ export default function CampanasView() {
                 <th className="px-4 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-border-subtle text-sm">
+            <tbody className="divide-y divide-border-subtle text-sm [&_td]:whitespace-nowrap [&_td:first-child]:whitespace-normal">
               {filtradas.map((c) => {
                 const ctr = c.impresiones ? (c.clics / c.impresiones) * 100 : 0;
                 const cpc = c.clics ? c.gastado / c.clics : 0;

@@ -12,7 +12,9 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
   const mesAnterior = LEADS_POR_MES[LEADS_POR_MES.length - 2];
   const ingresos = INGRESOS_VS_ADS[INGRESOS_VS_ADS.length - 1];
   const activas = CAMPANAS.filter((c) => c.estado === 'ACTIVA').length;
-  const roi = Math.round(((ingresos.ingresos - ingresos.ads) / ingresos.ads) * 100);
+  // ROI de los anuncios sobre el margen bruto del servicio (~35%), no sobre la venta total
+  const MARGEN = 0.35;
+  const roi = Math.round(((ingresos.ingresos * MARGEN - ingresos.ads) / ingresos.ads) * 100);
   const conversion = ((mes.convertidos / mes.leads) * 100).toFixed(1);
   const recientes = [...LEADS].sort((a, b) => b.creado.localeCompare(a.creado)).slice(0, 5);
   const agentePorId = Object.fromEntries(AGENTES.map((a) => [a.id, a]));
@@ -34,7 +36,7 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         <StatCard titulo="Leads este mes" valor={String(mes.leads)} color="#A855F7" icono={Target} variacion={Math.round(((mes.leads - mesAnterior.leads) / mesAnterior.leads) * 100)} detalle="vs agosto" />
         <StatCard titulo="Campañas activas" valor={String(activas)} color="#3B82F6" icono={Megaphone} detalle="en Meta Ads" />
-        <StatCard titulo="ROI promedio" valor={`${roi}%`} color="#10B981" icono={TrendingUp} variacion={12} />
+        <StatCard titulo="ROI de anuncios" valor={`${roi}%`} color="#10B981" icono={TrendingUp} variacion={12} detalle="sobre margen 35%" />
         <StatCard titulo="Ingresos del mes" valor={soles(ingresos.ingresos)} color="#06B6D4" icono={Wallet} variacion={18} />
         <StatCard titulo="Tasa de conversión" valor={`${conversion}%`} color="#F97316" icono={Percent} variacion={3} detalle="lead → venta" />
       </div>
