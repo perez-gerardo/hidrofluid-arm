@@ -32,18 +32,22 @@ export interface DatosPdfCotizacion {
   borrador?: boolean;
 }
 
+// Datos tal como aparecen en la plantilla oficial de Hidrofluid (docx/assets/cotizacion_nuevo.docx)
 const EMPRESA = {
-  razonSocial: 'HIDROFLUID SERVICE S.A.C.',
+  razonSocial: 'HIDROFLUID SERVICE SAC',
+  lema: 'VENTA Y MANTENIMIENTO DE EQUIPOS INDUSTRIALES',
   ruc: '20556463680',
-  direccion: 'Av. Colectora Mz C Lt 01, Urb. Sucre, Santa Anita, Lima',
-  telefonos: '946 897 942 · 971 537 667',
+  direccion: 'AV. COLECTORA MZ C LT 01 URB. SUCRE SANTA ANITA',
   email: 'hidrofluid@hotmail.com',
+  telefonos: '944792027',
+  firmante: 'FRANCISCO HUACHACA',
+  area: 'DEPARTAMENTO DE VENTAS',
 };
 
-const COLOR = { primario: '#0B3B66', acento: '#0891B2', suave: '#EEF6FB', borde: '#D5E3EE', texto: '#1F2937', gris: '#6B7280' };
+const COLOR = { azul: '#0D4C92', celeste: '#EEF4FB', borde: '#C9D6E6', texto: '#1F2937', gris: '#6B7280' };
 
 const METODOS_PAGO: Record<string, string> = {
-  tarjeta: 'Tarjeta (incluye IGV)',
+  tarjeta: 'Tarjeta',
   efectivo: 'Efectivo',
   yape: 'Yape',
   plin: 'Plin',
@@ -55,9 +59,11 @@ const printer = new PdfPrinter({
   Helvetica: { normal: 'Helvetica', bold: 'Helvetica-Bold', italics: 'Helvetica-Oblique', bolditalics: 'Helvetica-BoldOblique' },
 });
 
+const ANCHO = 515; // ancho útil de un A4 con márgenes de 40
+
 @Injectable()
 export class CotizacionPdfService {
-  private logo: string | null = null;
+  private imagenes = new Map<string, string>();
 
   generar(datos: DatosPdfCotizacion): Promise<Buffer> {
     const doc = printer.createPdfKitDocument(this.definicion(datos));
@@ -70,16 +76,19 @@ export class CotizacionPdfService {
     });
   }
 
-  private logoBase64(): string | null {
-    if (this.logo !== null) return this.logo;
+  /** Imágenes de la plantilla oficial en base64 (icono del encabezado y robot de fondo) */
+  private imagen(archivo: string): string {
+    if (this.imagenes.has(archivo)) return this.imagenes.get(archivo)!;
     const candidatos = [
-      join(__dirname, 'assets', 'logo.png'),
-      join(process.cwd(), 'src', 'modules', 'cotizaciones', 'pdf', 'assets', 'logo.png'),
-      join(process.cwd(), 'apps', 'api', 'dist', 'modules', 'cotizaciones', 'pdf', 'assets', 'logo.png'),
+      join(__dirname, 'assets', archivo),
+      join(process.cwd(), 'src', 'modules', 'cotizaciones', 'pdf', 'assets', archivo),
+      join(process.cwd(), 'apps', 'api', 'dist', 'modules', 'cotizaciones', 'pdf', 'assets', archivo),
     ];
     const ruta = candidatos.find((c) => existsSync(c));
-    this.logo = ruta ? `data:image/png;base64,${readFileSync(ruta).toString('base64')}` : '';
-    return this.logo;
+    const tipo = archivo.endsWith('.png') ? 'png' : 'jpeg';
+    const datos = ruta ? `data:image/${tipo};base64,${readFileSync(ruta).toString('base64')}` : '';
+    this.imagenes.set(archivo, datos);
+    return datos;
   }
 
   private dinero(n: number, moneda: string) {
@@ -87,189 +96,209 @@ export class CotizacionPdfService {
     return `${simbolo} ${n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
-  private fecha(d: Date) {
-    return d.toLocaleDateString('es-PE', { day: '2-digit', month: 'long', year: 'numeric' });
-  }
-
-  private fechaCorta(d: Date) {
-    return d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  private fecha(d: Date, conDia = false) {
+    return d.toLocaleDateString('es-PE', { ...(conDia ? { weekday: 'long' as const } : {}), day: '2-digit', month: 'long', year: 'numeric' });
   }
 
   private definicion(d: DatosPdfCotizacion): TDocumentDefinitions {
-    const logo = this.logoBase64();
+    const icono = this.imagen('icono.jpg');
+    const fondo = this.imagen('fondo.jpg');
     const cliente = d.cliente;
-    const documentoCliente = cliente?.ruc ? `RUC ${cliente.ruc}` : cliente?.dni ? `DNI ${cliente.dni}` : '—';
-    const etiqueta = (t: string): Content => ({ text: t.toUpperCase(), fontSize: 7, bold: true, color: COLOR.gris, characterSpacing: 0.6 });
-    const valor = (t: string, extra: Record<string, unknown> = {}): Content => ({ text: t, fontSize: 9.5, color: COLOR.texto, margin: [0, 1, 0, 6], ...extra });
+    const conIgv = d.igv > 0;
+    const numero = d.borrador ? 'BORRADOR' : d.numero.replace(/^COT-(\d{4})-(\d+)$/, (_, anio: string, n: string) => `${anio}${n}`);
+    const documento = cliente?.ruc ? `RUC: ${cliente.ruc}` : cliente?.dni ? `DNI: ${cliente.dni}` : 'RUC/DNI: —';
+    const celda = { fontSize: 8.5, fillColor: 'white', margin: [4, 6, 4, 6] as [number, number, number, number] };
+    const cabecera = (text: string, alignment: 'left' | 'center' = 'center'): TableCell => ({
+      text, bold: true, color: 'white', fontSize: 8, fillColor: COLOR.azul, alignment, margin: [4, 6, 4, 6],
+    });
 
     const filas: TableCell[][] = [
-      ['#', 'Descripción', 'Cant.', 'P. unitario', 'Importe'].map((t, i) => ({
-        text: t, bold: true, color: 'white', fontSize: 8.5, fillColor: COLOR.primario, alignment: i >= 2 ? 'right' : 'left', margin: [4, 5, 4, 5],
-      })),
+      [cabecera('ITEM'), cabecera('DESCRIPCIÓN', 'left'), cabecera('cantidad'), cabecera('PRECIO\nunitario'), cabecera(`PRECIO TOTAL\n(${d.moneda === 'USD' ? 'USD' : 'PEN'})`)],
       ...(d.items.length
-        ? d.items.map((it, i) => {
-            const fill = i % 2 === 0 ? null : COLOR.suave;
-            return [
-              { text: String(i + 1).padStart(2, '0'), fontSize: 9, color: COLOR.gris, fillColor: fill, margin: [4, 5, 4, 5] },
-              { text: it.concepto, fontSize: 9, fillColor: fill, margin: [4, 5, 4, 5] },
-              { text: String(it.cantidad), fontSize: 9, alignment: 'right', fillColor: fill, margin: [4, 5, 4, 5] },
-              { text: this.dinero(it.precioUnit, d.moneda), fontSize: 9, alignment: 'right', fillColor: fill, margin: [4, 5, 4, 5] },
-              { text: this.dinero(it.subtotal, d.moneda), fontSize: 9, bold: true, alignment: 'right', fillColor: fill, margin: [4, 5, 4, 5] },
-            ] as TableCell[];
-          })
-        : [[{ text: 'Agrega ítems para ver el detalle', colSpan: 5, italics: true, color: COLOR.gris, alignment: 'center', margin: [0, 12, 0, 12] }, '', '', '', ''] as TableCell[]]),
+        ? d.items.map((it, i) => [
+            { ...celda, text: String(i + 1).padStart(2, '0'), bold: true, alignment: 'center' },
+            { ...celda, text: it.concepto },
+            { ...celda, text: String(it.cantidad), bold: true, alignment: 'center' },
+            { ...celda, text: this.dinero(it.precioUnit, d.moneda), bold: true, alignment: 'center' },
+            { ...celda, text: this.dinero(it.subtotal, d.moneda), bold: true, alignment: 'center' },
+          ] as TableCell[])
+        : [[{ text: 'Agrega ítems para ver el detalle', colSpan: 5, italics: true, color: COLOR.gris, fillColor: 'white', alignment: 'center', margin: [0, 12, 0, 12] }, '', '', '', ''] as TableCell[]]),
     ];
 
     const condiciones = [
       `Validez de la oferta: hasta el ${this.fecha(d.validaHasta)}.`,
-      `Forma de pago: ${METODOS_PAGO[d.metodoPago ?? ''] ?? 'a coordinar'}.`,
-      d.igv > 0 ? 'Los precios incluyen IGV (18%).' : 'Precios sin IGV; el IGV se aplica solo en pagos con tarjeta.',
+      `Forma de pago: ${METODOS_PAGO[d.metodoPago ?? ''] ?? 'a coordinar'}${conIgv ? ' (el pago con tarjeta incluye IGV 18%)' : ''}.`,
+      `Comprobante: se emitirá ${d.tipoComprobante === 'FACTURA' ? 'factura electrónica' : 'boleta de venta electrónica'} al aprobar el servicio.`,
       'Garantía de 90 días sobre la mano de obra. Repuestos según garantía del fabricante.',
-      `Se emitirá ${d.tipoComprobante === 'FACTURA' ? 'factura electrónica' : 'boleta de venta electrónica'} al aprobar el servicio.`,
+      ...(d.notas ? [d.notas] : []),
     ];
+
+    const recuadro = (contenido: Content, width: number) => ({
+      width,
+      table: { widths: ['*'], body: [[contenido as TableCell]] },
+      layout: {
+        fillColor: () => COLOR.celeste,
+        hLineColor: () => COLOR.borde,
+        vLineColor: () => COLOR.borde,
+        hLineWidth: () => 1,
+        vLineWidth: () => 1,
+      },
+    });
 
     return {
       pageSize: 'A4',
-      pageMargins: [40, 36, 40, 60],
-      defaultStyle: { font: 'Helvetica', fontSize: 9.5, color: COLOR.texto, lineHeight: 1.2 },
+      pageMargins: [40, 30, 40, 70],
+      defaultStyle: { font: 'Helvetica', fontSize: 9.5, color: COLOR.texto, lineHeight: 1.15 },
       info: { title: `Cotización ${d.numero}`, author: EMPRESA.razonSocial },
-      watermark: d.borrador ? { text: 'BORRADOR', color: COLOR.acento, opacity: 0.07, bold: true, fontSize: 110 } : undefined,
-      footer: (pagina, total) => ({
-        margin: [40, 20, 40, 0],
-        columns: [
-          { text: 'Este documento es una cotización y no constituye comprobante de pago.', fontSize: 7.5, color: COLOR.gris },
-          { text: `Página ${pagina} de ${total}`, fontSize: 7.5, color: COLOR.gris, alignment: 'right', width: 80 },
+      // Robot de fondo de la plantilla oficial (ya viene aclarado en la imagen)
+      background: () => (fondo ? { image: fondo, width: 300, absolutePosition: { x: 255, y: 190 } } : ''),
+      watermark: d.borrador ? { text: 'BORRADOR', color: COLOR.azul, opacity: 0.06, bold: true, fontSize: 110 } : undefined,
+      footer: () => ({
+        margin: [40, 10, 40, 0],
+        stack: [
+          { canvas: [{ type: 'line', x1: 0, y1: 0, x2: ANCHO, y2: 0, lineWidth: 1.5, lineColor: COLOR.azul }] },
+          { text: `DIRECCIÓN: ${EMPRESA.direccion}`, bold: true, fontSize: 7.5, color: '#4B5563', alignment: 'center', margin: [0, 8, 0, 2] },
+          { text: `E-MAIL: ${EMPRESA.email}     TELÉFONOS: ${EMPRESA.telefonos}`, fontSize: 7.5, color: COLOR.gris, alignment: 'center' },
         ],
       }),
       content: [
-        // ── Encabezado ──
+        // ── Encabezado: barra azul, icono y razón social ──
+        {
+          columns: [
+            { width: 5, canvas: [{ type: 'rect', x: 0, y: 0, w: 5, h: 72, color: COLOR.azul }] },
+            icono ? { width: 72, image: icono, fit: [72, 72], margin: [10, 0, 0, 0] } : { width: 72, text: '' },
+            {
+              width: '*',
+              margin: [24, 4, 0, 0],
+              stack: [
+                { text: EMPRESA.razonSocial, bold: true, fontSize: 17, color: COLOR.azul },
+                { text: EMPRESA.lema, bold: true, fontSize: 8.5, color: '#1E6BB8', margin: [0, 4, 0, 4] },
+                { text: `RUC: ${EMPRESA.ruc}`, bold: true, fontSize: 8.5, color: '#374151' },
+              ],
+            },
+          ],
+        },
+        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: ANCHO, y2: 0, lineWidth: 1.5, lineColor: COLOR.azul }], margin: [0, 8, 0, 14] },
+
+        // ── Señores / número de cotización ──
         {
           columns: [
             {
               width: '*',
               stack: [
-                logo ? { image: logo, width: 150, margin: [0, 0, 0, 8] } : { text: 'HIDROFLUID', fontSize: 22, bold: true, color: COLOR.primario },
-                { text: EMPRESA.razonSocial, bold: true, fontSize: 10, color: COLOR.primario },
-                { text: `RUC ${EMPRESA.ruc}`, fontSize: 8.5, color: COLOR.gris },
-                { text: EMPRESA.direccion, fontSize: 8.5, color: COLOR.gris },
-                { text: `${EMPRESA.telefonos} · ${EMPRESA.email}`, fontSize: 8.5, color: COLOR.gris },
+                { text: 'Señores:', fontSize: 10.5 },
+                { text: cliente ? (cliente.razonSocial || cliente.nombre).toUpperCase() : 'SELECCIONA UN CLIENTE', bold: true, fontSize: 10.5 },
+                { text: 'Presente.', fontSize: 10.5 },
               ],
             },
-            {
-              width: 190,
-              table: {
-                widths: ['*'],
-                body: [
-                  [{ text: 'COTIZACIÓN', bold: true, fontSize: 16, color: 'white', alignment: 'center', fillColor: COLOR.primario, margin: [0, 8, 0, 2] }],
-                  [{ text: d.borrador ? 'Borrador (sin número)' : `N.° ${d.numero}`, bold: true, fontSize: 11, color: 'white', alignment: 'center', fillColor: COLOR.primario, margin: [0, 0, 0, 8] }],
-                  [{
-                    stack: [
-                      { columns: [{ text: 'Emisión', color: COLOR.gris, fontSize: 8.5, width: 60 }, { text: this.fechaCorta(d.fechaEmision), alignment: 'right', fontSize: 8.5 }] },
-                      { columns: [{ text: 'Válida hasta', color: COLOR.gris, fontSize: 8.5, width: 60 }, { text: this.fechaCorta(d.validaHasta), alignment: 'right', fontSize: 8.5 }], margin: [0, 3, 0, 0] },
-                    ],
-                    margin: [8, 7, 8, 7],
-                  }],
+            recuadro(
+              {
+                stack: [
+                  { text: `cot No ${numero}`, bold: true, fontSize: 11.5, color: COLOR.azul, alignment: 'right' },
+                  { text: this.fecha(d.fechaEmision, true), fontSize: 8, color: COLOR.gris, alignment: 'right', margin: [0, 6, 0, 0] },
+                  { text: d.tipoComprobante === 'FACTURA' ? 'Comprobante: FACTURA' : 'Comprobante: BOLETA', bold: true, fontSize: 7.5, color: COLOR.azul, alignment: 'right', margin: [0, 3, 0, 0] },
                 ],
+                margin: [10, 8, 10, 8],
               },
-              layout: { hLineColor: () => COLOR.primario, vLineColor: () => COLOR.primario, hLineWidth: (i) => (i === 0 || i === 3 ? 1 : 0), vLineWidth: () => 1 },
-            },
+              180,
+            ),
           ],
-          columnGap: 20,
         },
-        { canvas: [{ type: 'rect', x: 0, y: 0, w: 515, h: 3, color: COLOR.acento }], margin: [0, 14, 0, 14] },
 
-        // ── Cliente ──
+        // ── Datos del cliente ──
         {
-          table: {
-            widths: ['*', '*'],
-            body: [[
-              {
-                stack: [
-                  etiqueta(d.tipoComprobante === 'FACTURA' ? 'Razón social' : 'Cliente'),
-                  valor(cliente ? cliente.razonSocial || cliente.nombre : 'Selecciona un cliente', { bold: true }),
-                  etiqueta('Documento de identidad'),
-                  valor(documentoCliente),
-                  etiqueta('Dirección'),
-                  valor(cliente?.direccion || '—'),
-                ],
-                margin: [10, 8, 10, 2],
-              },
-              {
-                stack: [
-                  etiqueta('Contacto'),
-                  valor([cliente?.contactoPrincipal, cliente?.telefono].filter(Boolean).join(' · ') || '—'),
-                  etiqueta('Email'),
-                  valor(cliente?.email || '—'),
-                  {
-                    columns: [
-                      { stack: [etiqueta('Comprobante'), valor(d.tipoComprobante === 'FACTURA' ? 'Factura' : 'Boleta', { bold: true, color: COLOR.acento })] },
-                      { stack: [etiqueta('Moneda'), valor(d.moneda === 'USD' ? 'Dólares (USD)' : 'Soles (PEN)')] },
-                    ],
-                  },
-                ],
-                margin: [10, 8, 10, 2],
-              },
-            ]],
-          },
-          layout: { fillColor: () => COLOR.suave, hLineWidth: () => 0, vLineWidth: (i) => (i === 1 ? 1 : 0), vLineColor: () => COLOR.borde },
+          margin: [0, 12, 0, 0],
+          columns: [
+            { width: 150, text: documento, fontSize: 7.5, color: COLOR.gris },
+            { width: 170, text: `Teléfono: ${cliente?.telefono || '—'}`, fontSize: 7.5, color: COLOR.gris },
+            { width: '*', text: `Email: ${cliente?.email || '—'}`, fontSize: 7.5, color: COLOR.gris },
+          ],
+        },
+        {
+          margin: [0, 3, 0, 0],
+          columns: [
+            { width: 320, text: `Dirección: ${cliente?.direccion || '—'}`, fontSize: 7.5, color: COLOR.gris },
+            { width: '*', text: cliente?.contactoPrincipal ? `Atención: ${cliente.contactoPrincipal}` : '', fontSize: 7.5, color: COLOR.gris },
+          ],
         },
 
-        // ── Servicio ──
-        { text: 'SERVICIO', fontSize: 8, bold: true, color: COLOR.acento, characterSpacing: 0.8, margin: [0, 16, 0, 3] },
-        { text: d.descripcion || 'Describe el servicio a cotizar', fontSize: 10.5, bold: true, color: COLOR.primario, margin: [0, 0, 0, 10] },
+        {
+          text: [
+            'Nos es grato dirigirnos a Ud. Mediante la presente para saludarlo y a la vez detallarle nuestra oferta comercial',
+            d.descripcion ? { text: ` por: ${d.descripcion}`, bold: true } : '',
+            '.',
+          ],
+          fontSize: 9.5,
+          margin: [0, 14, 0, 14],
+        },
 
         // ── Ítems ──
         {
-          table: { headerRows: 1, widths: [22, '*', 38, 78, 82], body: filas },
-          layout: { hLineWidth: (i, node) => (i === 0 || i === node.table.body.length ? 0 : 0.5), vLineWidth: () => 0, hLineColor: () => COLOR.borde },
+          table: { headerRows: 1, widths: [40, '*', 58, 72, 72], body: filas },
+          layout: {
+            hLineColor: () => COLOR.borde,
+            vLineColor: () => COLOR.borde,
+            hLineWidth: () => 0.8,
+            vLineWidth: () => 0.8,
+          },
         },
 
         // ── Totales ──
         {
+          margin: [0, 12, 0, 0],
           columns: [
-            {
-              width: '*',
-              stack: [
-                { text: 'SON:', fontSize: 7.5, bold: true, color: COLOR.gris, margin: [0, 10, 0, 1] },
-                { text: montoEnLetras(d.total, d.moneda), fontSize: 8.5, bold: true, color: COLOR.texto },
-              ],
-            },
-            {
-              width: 200,
-              margin: [0, 8, 0, 0],
-              table: {
-                widths: ['*', 90],
-                body: [
-                  [{ text: 'Subtotal', color: COLOR.gris, margin: [8, 4, 0, 2] }, { text: this.dinero(d.subtotal, d.moneda), alignment: 'right', margin: [0, 4, 8, 2] }],
-                  [{ text: 'IGV (18%)', color: COLOR.gris, margin: [8, 2, 0, 4] }, { text: d.igv > 0 ? this.dinero(d.igv, d.moneda) : 'No aplica', alignment: 'right', margin: [0, 2, 8, 4], color: d.igv > 0 ? COLOR.texto : COLOR.gris }],
-                  [
-                    { text: 'TOTAL', bold: true, color: 'white', fillColor: COLOR.primario, fontSize: 11, margin: [8, 6, 0, 6] },
-                    { text: this.dinero(d.total, d.moneda), bold: true, color: 'white', fillColor: COLOR.primario, fontSize: 11, alignment: 'right', margin: [0, 6, 8, 6] },
-                  ],
+            { width: '*', text: '' },
+            recuadro(
+              {
+                columns: [
+                  { text: conIgv ? 'Precio incluye IGV 18%' : 'Precio no incluye IGV 18%', bold: true, fontSize: 9 },
+                  { text: this.dinero(d.total, d.moneda), bold: true, fontSize: 12, color: COLOR.azul, alignment: 'right' },
                 ],
+                margin: [10, 9, 10, 9],
               },
-              layout: 'noBorders',
-            },
+              295,
+            ),
           ],
         },
-
-        // ── Condiciones ──
-        { text: 'CONDICIONES COMERCIALES', fontSize: 8, bold: true, color: COLOR.acento, characterSpacing: 0.8, margin: [0, 22, 0, 4] },
-        { ul: condiciones, fontSize: 8.5, color: COLOR.texto, lineHeight: 1.3 },
-        ...(d.notas ? [{ text: 'NOTAS', fontSize: 8, bold: true, color: COLOR.acento, characterSpacing: 0.8, margin: [0, 12, 0, 3] } as Content, { text: d.notas, fontSize: 8.5 } as Content] : []),
-
-        // ── Firma ──
         {
           columns: [
             { width: '*', text: '' },
             {
-              width: 200,
+              width: 295,
+              margin: [14, 6, 0, 0],
+              stack: conIgv
+                ? [
+                    { text: `Subtotal: ${this.dinero(d.subtotal, d.moneda)}`, fontSize: 7.5, color: COLOR.gris },
+                    { text: `IGV (18%): ${this.dinero(d.igv, d.moneda)}`, fontSize: 7.5, color: COLOR.gris },
+                    { text: `SON: ${montoEnLetras(d.total, d.moneda)}`, fontSize: 7.5, bold: true, color: '#374151', margin: [0, 4, 0, 0] },
+                  ]
+                : [
+                    { text: `IGV referencial: ${this.dinero(Math.round(d.subtotal * 18) / 100, d.moneda)} (solo pago con tarjeta)`, fontSize: 7.5, color: COLOR.gris },
+                    { text: `Total con IGV: ${this.dinero(Math.round(d.subtotal * 118) / 100, d.moneda)}`, fontSize: 7.5, color: COLOR.gris },
+                    { text: `SON: ${montoEnLetras(d.total, d.moneda)}`, fontSize: 7.5, bold: true, color: '#374151', margin: [0, 4, 0, 0] },
+                  ],
+            },
+          ],
+        },
+
+        // ── Notas y condiciones ──
+        { text: 'Notas y condiciones', bold: true, fontSize: 9, color: COLOR.azul, margin: [0, 18, 0, 4] },
+        { ul: condiciones, fontSize: 8, color: '#4B5563', lineHeight: 1.3 },
+
+        // ── Firma ──
+        {
+          unbreakable: true,
+          margin: [0, 50, 0, 0],
+          columns: [
+            {
+              width: 210,
               stack: [
-                { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 200, y2: 0, lineWidth: 0.8, lineColor: COLOR.borde }], margin: [0, 40, 0, 4] },
-                { text: 'Área Comercial', alignment: 'center', fontSize: 8.5, bold: true },
-                { text: EMPRESA.razonSocial, alignment: 'center', fontSize: 7.5, color: COLOR.gris },
+                { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 210, y2: 0, lineWidth: 1, lineColor: COLOR.borde }] },
+                { text: EMPRESA.firmante, bold: true, fontSize: 8.5, color: COLOR.azul, alignment: 'center', margin: [0, 8, 0, 2] },
+                { text: EMPRESA.area, fontSize: 7.5, color: COLOR.gris, alignment: 'center' },
               ],
             },
+            { width: '*', text: '' },
           ],
         },
       ],
