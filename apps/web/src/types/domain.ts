@@ -9,6 +9,7 @@ export type TipoActividad = 'LLAMADA' | 'VISITA' | 'SEGUIMIENTO' | 'REUNION';
 export type EstadoActividad = 'PENDIENTE' | 'HECHA' | 'CANCELADA';
 export type EstadoAgente = 'CONECTADO' | 'ERROR' | 'NO_CONFIGURADO' | 'INACTIVO';
 export type Moneda = 'PEN' | 'USD';
+export type TipoComprobante = 'FACTURA' | 'BOLETA';
 
 export interface User {
   id: string;
@@ -26,6 +27,7 @@ export interface Cliente {
   nombre: string;
   razonSocial?: string;
   ruc?: string;
+  dni?: string | null;
   contactoPrincipal?: string;
   telefono?: string | null;
   email?: string;
@@ -64,6 +66,7 @@ export interface Cotizacion {
   total: number;
   moneda: Moneda;
   metodoPago?: string | null;
+  tipoComprobante: TipoComprobante;
   estado: EstadoCotizacion;
   validaHasta: string;
   notas?: string;

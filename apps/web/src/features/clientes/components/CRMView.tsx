@@ -37,6 +37,7 @@ type ClienteForm = {
   nombre: string;
   razonSocial: string;
   ruc: string;
+  dni: string;
   contactoPrincipal: string;
   telefono: string;
   email: string;
@@ -49,6 +50,7 @@ const clienteInicial: ClienteForm = {
   nombre: '',
   razonSocial: '',
   ruc: '',
+  dni: '',
   contactoPrincipal: '',
   telefono: '',
   email: '',
@@ -95,8 +97,20 @@ function ModalNuevoCliente({
       setError('El telefono debe tener exactamente 9 digitos.');
       return;
     }
-    if (form.tipoCliente === 'EMPRESA' && form.ruc && !/^\d{11}$/.test(form.ruc)) {
+    if (form.ruc && !/^\d{11}$/.test(form.ruc)) {
       setError('El RUC debe tener 11 digitos.');
+      return;
+    }
+    if (form.tipoCliente === 'EMPRESA' && form.ruc && !form.ruc.startsWith('20')) {
+      setError('El RUC de una empresa empieza con 20.');
+      return;
+    }
+    if (form.tipoCliente === 'PERSONA_NATURAL' && form.ruc && !form.ruc.startsWith('10')) {
+      setError('El RUC de una persona natural empieza con 10.');
+      return;
+    }
+    if (form.dni && !/^\d{8}$/.test(form.dni)) {
+      setError('El DNI debe tener 8 digitos.');
       return;
     }
     if (form.email && !emailValido(form.email)) {
@@ -107,13 +121,14 @@ function ModalNuevoCliente({
     setGuardando(true);
     try {
       const payload = Object.fromEntries(
-        Object.entries(form).filter(([, value]) => value !== '')
+        Object.entries(form).filter(([campo, value]) => value !== '' && !(campo === 'dni' && form.tipoCliente === 'EMPRESA'))
       );
       const { data } = await api.post<Cliente>('/api/v1/clientes', payload);
       onCreado(data);
       onClose();
-    } catch {
-      setError('No se pudo crear el cliente. Revisa si el RUC ya existe.');
+    } catch (err: unknown) {
+      const m = (err as { response?: { data?: { mensaje?: string | string[] } } })?.response?.data?.mensaje;
+      setError(Array.isArray(m) ? m.join('. ') : (m ?? 'No se pudo crear el cliente. Revisa si el RUC o DNI ya existe.'));
     } finally {
       setGuardando(false);
     }
@@ -156,6 +171,12 @@ function ModalNuevoCliente({
               <input value={form.ruc} onChange={(e) => setField('ruc', e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="RUC de 11 digitos" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
               <input value={form.contactoPrincipal} onChange={(e) => setField('contactoPrincipal', e.target.value)} placeholder="Persona de contacto" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
             </>
+          )}
+          {form.tipoCliente === 'PERSONA_NATURAL' && (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <input inputMode="numeric" value={form.dni} onChange={(e) => setField('dni', e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="DNI (8 dígitos) · boleta" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+              <input inputMode="numeric" value={form.ruc} onChange={(e) => setField('ruc', e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="RUC 10… (si pide factura)" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+            </div>
           )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <input inputMode="numeric" maxLength={9} value={form.telefono} onChange={(e) => setField('telefono', e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="Telefono de 9 digitos" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
@@ -204,6 +225,7 @@ function CotizacionRapida({
   const [items, setItems] = useState([{ concepto: '', cantidad: 1, precioUnit: 0 }]);
   const [moneda, setMoneda] = useState<'PEN' | 'USD'>('PEN');
   const [metodoPago, setMetodoPago] = useState('efectivo');
+  const [comprobante, setComprobante] = useState<'FACTURA' | 'BOLETA'>(cliente.ruc ? 'FACTURA' : 'BOLETA');
   const [notas, setNotas] = useState('');
   const [cotizacionCreada, setCotizacionCreada] = useState<Cotizacion | null>(null);
   const [error, setError] = useState('');
@@ -265,6 +287,7 @@ function CotizacionRapida({
         descripcion,
         moneda,
         metodoPago,
+        tipoComprobante: comprobante,
         validaHasta: validaHasta.toISOString(),
         notas,
         items: itemsValidos,
@@ -356,6 +379,28 @@ function CotizacionRapida({
           <Plus className="h-4 w-4" />
           Agregar item
         </button>
+      </div>
+      <div className="space-y-1">
+        <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Comprobante</p>
+        <div className="grid grid-cols-2 gap-2">
+          {(['FACTURA', 'BOLETA'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              disabled={t === 'FACTURA' && !cliente.ruc}
+              onClick={() => setComprobante(t)}
+              className={cn(
+                'rounded-xl border px-3 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40',
+                comprobante === t ? 'border-brand-copper bg-brand-copper/10 text-brand-copper' : 'border-border-subtle text-text-secondary hover:bg-white/5',
+              )}
+            >
+              {t === 'FACTURA' ? 'Factura' : 'Boleta'}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-text-secondary">
+          {cliente.ruc ? `RUC ${cliente.ruc}` : cliente.dni ? `DNI ${cliente.dni} · sin RUC solo se emite boleta` : 'Sin RUC: solo se emite boleta'}
+        </p>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="space-y-1">
@@ -647,7 +692,7 @@ export default function CRMView() {
                 )}
                 <p><span className="font-bold text-text-primary">Telefono:</span> {clienteAccion.telefono ?? 'Sin teléfono'}</p>
                 <p><span className="font-bold text-text-primary">Email:</span> {clienteAccion.email ?? 'Sin email'}</p>
-                <p><span className="font-bold text-text-primary">RUC:</span> {clienteAccion.ruc ?? 'No registrado'}</p>
+                <p><span className="font-bold text-text-primary">RUC:</span> {clienteAccion.ruc ?? 'No registrado'}{clienteAccion.dni ? ` · DNI ${clienteAccion.dni}` : ''}</p>
                 <p><span className="font-bold text-text-primary">Direccion:</span> {clienteAccion.direccion ?? 'No registrada'}</p>
                 {clienteAccion.puntajeRazones && clienteAccion.puntajeRazones.length > 0 && (
                   <div className="rounded-xl border border-border-subtle p-3">

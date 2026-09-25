@@ -4,7 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { EtapaComercial, Prisma } from '@prisma/client';
+import { EtapaComercial, Prisma, TipoCliente } from '@prisma/client';
+import { rucValido } from '@/common/documentos';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CacheService } from '@/modules/cache/cache.service';
 import { CreateClienteDto } from './dto/create-cliente.dto';
@@ -20,6 +21,7 @@ const CLIENTE_SELECT = {
   nombre: true,
   razonSocial: true,
   ruc: true,
+  dni: true,
   contactoPrincipal: true,
   telefono: true,
   email: true,
@@ -51,7 +53,8 @@ export class ClientesService {
   ) {}
 
   async crear(dto: CreateClienteDto) {
-    // Validar unicidad de RUC solo si se provee
+    this.validarDocumentos(dto.tipoCliente, dto.ruc, dto.dni);
+    // Validar unicidad de RUC y DNI solo si se proveen
     if (dto.ruc) {
       const existe = await this.prisma.cliente.findUnique({
         where: { ruc: dto.ruc },
@@ -59,6 +62,10 @@ export class ClientesService {
       if (existe) {
         throw new BadRequestException(`Ya existe un cliente con el RUC ${dto.ruc}`);
       }
+    }
+    if (dto.dni) {
+      const existe = await this.prisma.cliente.findUnique({ where: { dni: dto.dni } });
+      if (existe) throw new BadRequestException(`Ya existe un cliente con el DNI ${dto.dni}`);
     }
 
     const cliente = await this.prisma.cliente.create({
@@ -148,7 +155,16 @@ export class ClientesService {
   }
 
   async actualizar(id: string, dto: UpdateClienteDto) {
-    await this.buscarPorId(id);
+    const actual = await this.buscarPorId(id);
+    this.validarDocumentos(
+      dto.tipoCliente ?? actual.tipoCliente,
+      dto.ruc !== undefined ? dto.ruc : actual.ruc,
+      dto.dni !== undefined ? dto.dni : actual.dni,
+    );
+    if (dto.dni) {
+      const conMismoDni = await this.prisma.cliente.findFirst({ where: { dni: dto.dni, id: { not: id } } });
+      if (conMismoDni) throw new BadRequestException(`Ya existe otro cliente con el DNI ${dto.dni}`);
+    }
 
     // Verificar unicidad de RUC si se está actualizando
     if (dto.ruc) {
@@ -208,6 +224,19 @@ export class ClientesService {
     });
     await this.invalidarCache();
     return actualizado;
+  }
+
+  /** RUC 20 para empresas, RUC 10 (opcional) y DNI para personas naturales, con dígito verificador de SUNAT */
+  private validarDocumentos(tipo: TipoCliente, ruc?: string | null, dni?: string | null) {
+    if (ruc && !rucValido(ruc)) {
+      throw new BadRequestException(`El RUC ${ruc} no es válido (dígito verificador incorrecto)`);
+    }
+    if (tipo === TipoCliente.EMPRESA) {
+      if (ruc && !ruc.startsWith('20')) throw new BadRequestException('El RUC de una empresa debe empezar con 20');
+      if (dni) throw new BadRequestException('Una empresa se identifica con RUC, no con DNI');
+    } else if (ruc && !ruc.startsWith('10')) {
+      throw new BadRequestException('El RUC de una persona natural debe empezar con 10');
+    }
   }
 
   private async invalidarCache() {

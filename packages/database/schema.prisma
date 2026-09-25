@@ -20,6 +20,12 @@ enum TipoCliente {
   PERSONA_NATURAL
 }
 
+/// Comprobante de pago SUNAT: factura exige RUC; boleta basta con DNI
+enum TipoComprobante {
+  FACTURA
+  BOLETA
+}
+
 enum EstadoCotizacion {
   BORRADOR
   ENVIADA
@@ -111,8 +117,10 @@ model Cliente {
   nombre           String
   /// Solo para EMPRESA
   razonSocial      String?
-  /// Solo para EMPRESA — validar unicidad si se provee
+  /// EMPRESA: RUC 20… · PERSONA_NATURAL con negocio: RUC 10… (necesario para emitir factura)
   ruc              String?     @unique
+  /// Solo PERSONA_NATURAL: 8 dígitos (para boleta)
+  dni              String?     @unique
   /// Persona de contacto dentro de la empresa
   contactoPrincipal String?
   /// Opcional: los prospectos importados del geo-scraper pueden no tener teléfono
@@ -237,6 +245,8 @@ model Cotizacion {
   moneda      String           @default("PEN")
   /// Forma de pago: tarjeta (cobra IGV 18%), efectivo, yape, plin, transferencia (sin IGV)
   metodoPago  String?          @map("metodo_pago")
+  /// FACTURA si el cliente tiene RUC; BOLETA para personas sin RUC
+  tipoComprobante TipoComprobante @default(FACTURA) @map("tipo_comprobante")
   validaHasta DateTime
   notas       String?
   createdAt   DateTime         @default(now())

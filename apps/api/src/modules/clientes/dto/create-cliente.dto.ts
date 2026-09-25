@@ -26,6 +26,12 @@ export class CreateClienteDto {
   @Matches(/^\d{11}$/, { message: 'El RUC debe tener exactamente 11 digitos' })
   ruc?: string;
 
+  /** Solo persona natural: se usa para emitir boleta */
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{8}$/, { message: 'El DNI debe tener exactamente 8 digitos' })
+  dni?: string;
+
   @IsOptional()
   @IsString()
   contactoPrincipal?: string;

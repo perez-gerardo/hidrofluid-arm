@@ -21,12 +21,14 @@ interface DatosCotizacionDocx {
   total: number;
   moneda: string;
   metodoPago?: string | null;
+  tipoComprobante?: 'FACTURA' | 'BOLETA';
   validaHasta: Date;
   notas?: string | null;
   cliente: {
     nombre: string;
     razonSocial?: string | null;
     ruc?: string | null;
+    dni?: string | null;
     telefono: string;
     email?: string | null;
     direccion?: string | null;
@@ -67,7 +69,9 @@ export class CotizacionDocxService {
   }
 
   private renderizarDocumento(xml: string, c: DatosCotizacionDocx) {
-    const cliente = c.cliente.razonSocial || c.cliente.nombre;
+    const documento = c.cliente.ruc ? ` · RUC ${c.cliente.ruc}` : c.cliente.dni ? ` · DNI ${c.cliente.dni}` : '';
+    const comprobante = c.tipoComprobante ? ` · ${c.tipoComprobante === 'FACTURA' ? 'Factura' : 'Boleta'}` : '';
+    const cliente = `${c.cliente.razonSocial || c.cliente.nombre}${documento}${comprobante}`;
     let result = xml
       .replaceAll('JCH COMERCIAL SA.', this.escape(cliente))
       .replaceAll('cot No 250715M', this.escape(`Cotizacion No ${c.numero}`))

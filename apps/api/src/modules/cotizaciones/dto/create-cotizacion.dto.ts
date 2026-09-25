@@ -1,6 +1,7 @@
 import {
   ArrayMinSize,
   IsArray,
+  IsEnum,
   IsDateString,
   IsIn,
   IsNumber,
@@ -11,6 +12,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { TipoComprobante } from '@prisma/client';
 
 // Ítem individual dentro de la cotización
 export class ItemCotizacionDto {
@@ -54,6 +56,11 @@ export class CreateCotizacionDto {
   @IsOptional()
   @IsIn(['tarjeta', 'efectivo', 'yape', 'plin', 'transferencia'])
   metodoPago?: string;
+
+  /** Si no se envía: FACTURA cuando el cliente tiene RUC, BOLETA cuando no */
+  @IsOptional()
+  @IsEnum(TipoComprobante, { message: 'El comprobante debe ser FACTURA o BOLETA' })
+  tipoComprobante?: TipoComprobante;
 
   @IsOptional()
   @IsString()

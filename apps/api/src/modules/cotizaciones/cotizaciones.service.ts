@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EstadoCotizacion, Prisma } from '@prisma/client';
+import { EstadoCotizacion, Prisma, TipoComprobante } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CreateCotizacionDto, ItemCotizacionDto } from './dto/create-cotizacion.dto';
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
@@ -38,6 +38,15 @@ function calcularTotales(items: ItemCotizacionDto[], metodoPago?: string): Total
 
 
 // El logo lo sirve la propia web (apps/web/public), sin depender de un CDN externo
+/** Factura exige RUC (SUNAT); boleta se emite a quien no lo tiene */
+function resolverComprobante(pedido: TipoComprobante | undefined, ruc: string | null): TipoComprobante {
+  const tipo = pedido ?? (ruc ? TipoComprobante.FACTURA : TipoComprobante.BOLETA);
+  if (tipo === TipoComprobante.FACTURA && !ruc) {
+    throw new BadRequestException('Para emitir factura el cliente debe tener RUC. Registra su RUC o emite boleta.');
+  }
+  return tipo;
+}
+
 const logoUrl = () => `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/hidrofluid-logo-v2.png`;
 
 @Injectable()
@@ -51,6 +60,7 @@ export class CotizacionesService {
     return this.prisma.$transaction(async (tx) => {
       const cliente = await tx.cliente.findUnique({ where: { id: dto.clienteId } });
       if (!cliente) throw new NotFoundException(`Cliente con id ${dto.clienteId} no encontrado`);
+      const tipoComprobante = resolverComprobante(dto.tipoComprobante, cliente.ruc);
 
       const { items, subtotal, igv, total } = calcularTotales(dto.items, dto.metodoPago);
 
@@ -74,11 +84,12 @@ export class CotizacionesService {
           total,
           moneda: dto.moneda ?? 'PEN',
           metodoPago: dto.metodoPago,
+          tipoComprobante,
           validaHasta: new Date(dto.validaHasta),
           notas: dto.notas,
         },
         include: {
-          cliente: { select: { id: true, nombre: true, ruc: true } },
+          cliente: { select: { id: true, nombre: true, ruc: true, dni: true, tipoCliente: true } },
         },
       });
     });
@@ -90,7 +101,7 @@ export class CotizacionesService {
     return this.prisma.cotizacion.findMany({
       where,
       include: {
-        cliente: { select: { id: true, nombre: true, ruc: true } },
+        cliente: { select: { id: true, nombre: true, ruc: true, dni: true, tipoCliente: true } },
         // OT vinculada — permite mostrar el número de OT en cotizaciones convertidas
         orden: { select: { id: true, numero: true, estado: true } },
       },
@@ -105,7 +116,7 @@ export class CotizacionesService {
         cliente: {
           select: {
             id: true, nombre: true, razonSocial: true,
-            ruc: true, telefono: true, email: true, direccion: true,
+            ruc: true, dni: true, telefono: true, email: true, direccion: true,
           },
         },
         orden: { select: { id: true, numero: true, estado: true } },
@@ -148,7 +159,7 @@ export class CotizacionesService {
       where: { id },
       data: datosActualizacion,
       include: {
-        cliente: { select: { id: true, nombre: true, ruc: true } },
+        cliente: { select: { id: true, nombre: true, ruc: true, dni: true, tipoCliente: true } },
       },
     });
   }
@@ -355,7 +366,7 @@ export class CotizacionesService {
 
   mapearDatosDocumento(cotizacion: Awaited<ReturnType<CotizacionesService['buscarPorId']>>) {
     const cliente = cotizacion.cliente as {
-      nombre: string; razonSocial?: string | null; ruc?: string | null;
+      nombre: string; razonSocial?: string | null; ruc?: string | null; dni?: string | null;
       telefono: string; email?: string | null; direccion?: string | null;
     };
 
@@ -370,12 +381,14 @@ export class CotizacionesService {
       total: cotizacion.total.toNumber(),
       moneda: cotizacion.moneda ?? 'PEN',
       metodoPago: cotizacion.metodoPago ?? null,
+      tipoComprobante: cotizacion.tipoComprobante,
       validaHasta: cotizacion.validaHasta,
       notas: cotizacion.notas,
       cliente: {
         nombre: cliente.nombre,
         razonSocial: cliente.razonSocial,
         ruc: cliente.ruc,
+        dni: cliente.dni,
         telefono: cliente.telefono,
         email: cliente.email,
         direccion: cliente.direccion,

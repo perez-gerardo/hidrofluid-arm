@@ -23,11 +23,11 @@ describe('CotizacionesService — lógica de negocio pura (sin DB real)', () => 
     prisma = module.get(PrismaService);
   });
 
-  function mockTransaccion(clienteId = 'cliente-1') {
+  function mockTransaccion(clienteId = 'cliente-1', ruc: string | null = null) {
     prisma.$transaction.mockImplementation(async (cb: any) =>
       cb({
         $executeRaw: jest.fn().mockResolvedValue(undefined), // advisory lock — no-op en el mock
-        cliente: { findUnique: jest.fn().mockResolvedValue({ id: clienteId }) },
+        cliente: { findUnique: jest.fn().mockResolvedValue({ id: clienteId, ruc }) },
         cotizacion: {
           count: jest.fn().mockResolvedValue(0),
           create: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'cot-1', ...data })),
@@ -35,6 +35,27 @@ describe('CotizacionesService — lógica de negocio pura (sin DB real)', () => 
       }),
     );
   }
+
+  describe('comprobante de pago (factura / boleta)', () => {
+    const base = { clienteId: 'cliente-1', descripcion: 'x', items: [{ concepto: 'A', cantidad: 1, precioUnit: 100 }], validaHasta: new Date().toISOString() };
+
+    it('cliente con RUC → factura por defecto', async () => {
+      mockTransaccion('cliente-1', '20556463680');
+      const res = await service.crear(base as any);
+      expect(res.tipoComprobante).toBe('FACTURA');
+    });
+
+    it('cliente sin RUC → boleta por defecto', async () => {
+      mockTransaccion('cliente-1', null);
+      const res = await service.crear(base as any);
+      expect(res.tipoComprobante).toBe('BOLETA');
+    });
+
+    it('pedir factura para un cliente sin RUC devuelve 400', async () => {
+      mockTransaccion('cliente-1', null);
+      await expect(service.crear({ ...base, tipoComprobante: 'FACTURA' } as any)).rejects.toThrow(/RUC/);
+    });
+  });
 
   describe('cálculo de IGV (18% solo con tarjeta) y total', () => {
     it('un ítem simple: 1 x S/100 → subtotal 100, igv 18, total 118', async () => {

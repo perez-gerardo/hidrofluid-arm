@@ -240,7 +240,12 @@ function CotizacionCard({
       <p className="line-clamp-2 text-sm text-text-secondary">{cotizacion.descripcion}</p>
 
       <div className="flex items-center justify-between text-xs text-text-secondary">
-        <span className="text-base font-bold text-text-primary">{formatoMoneda(cotizacion.total, cotizacion.moneda)}</span>
+        <span className="flex items-center gap-2 text-base font-bold text-text-primary">
+          {formatoMoneda(cotizacion.total, cotizacion.moneda)}
+          <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase', cotizacion.tipoComprobante === 'BOLETA' ? 'bg-purple-500/15 text-purple-400' : 'bg-cyan-500/15 text-cyan-400')}>
+            {cotizacion.tipoComprobante === 'BOLETA' ? 'Boleta' : 'Factura'}
+          </span>
+        </span>
         <span className={cn(vencida && 'text-orange-400')}>
           Válida hasta {formatoFecha(cotizacion.validaHasta)}
         </span>
