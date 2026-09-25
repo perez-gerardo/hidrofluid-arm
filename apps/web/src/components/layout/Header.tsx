@@ -12,6 +12,12 @@ const rutasBusqueda = [
   { keys: ['prospecto', 'prospeccion', 'mapa', 'geo', 'buscar negocios', 'lead'], href: '/prospeccion', label: 'Prospeccion' },
   { keys: ['calendario', 'agenda', 'visita', 'llamada', 'actividad'], href: '/calendario', label: 'Calendario' },
   { keys: ['tecnico', 'usuario', 'personal', 'staff'], href: '/staff', label: 'Usuarios' },
+  { keys: ['agente', 'arm', 'ia', 'decision'], href: '/agentes', label: 'Centro de Agentes' },
+  { keys: ['campana', 'campaña', 'anuncio', 'presupuesto'], href: '/campanas', label: 'Campanas' },
+  { keys: ['meta', 'facebook', 'instagram', 'ads', 'ctr', 'cpc'], href: '/meta-ads', label: 'Meta Ads' },
+  { keys: ['lead', 'pipeline', 'kanban', 'embudo'], href: '/leads', label: 'Leads' },
+  { keys: ['whatsapp', 'chat', 'mensaje', 'conversacion'], href: '/whatsapp', label: 'WhatsApp' },
+  { keys: ['configuracion', 'integracion', 'empresa', 'api'], href: '/configuracion', label: 'Configuracion' },
 ];
 
 export default function Header() {

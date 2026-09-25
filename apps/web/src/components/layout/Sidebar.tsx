@@ -6,14 +6,20 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import {
+  Bot,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   FileText,
+  Kanban,
   LayoutDashboard,
   LogOut,
   MapPinned,
+  Megaphone,
+  MessageCircle,
+  Settings,
+  TrendingUp,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -23,24 +29,33 @@ import type { Rol } from '@/types/domain';
 
 type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; roles: Rol[] };
 
+const GESTION: Rol[] = ['ADMIN', 'GERENTE'];
+const TODOS: Rol[] = ['ADMIN', 'GERENTE', 'TECNICO'];
+
 // Agrupado por los pilares del sistema ARM: captar → convertir → operar
 const secciones: { titulo: string | null; items: NavItem[] }[] = [
   { titulo: null, items: [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'GERENTE'] },
+    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: GESTION },
+    { href: '/agentes', label: 'Centro de Agentes', icon: Bot, roles: GESTION },
   ] },
   { titulo: 'Captar', items: [
-    { href: '/prospeccion', label: 'Prospección', icon: MapPinned, roles: ['ADMIN', 'GERENTE'] },
+    { href: '/prospeccion', label: 'GeoScraper', icon: MapPinned, roles: GESTION },
+    { href: '/campanas', label: 'Campañas', icon: Megaphone, roles: GESTION },
+    { href: '/meta-ads', label: 'Meta Ads', icon: TrendingUp, roles: GESTION },
   ] },
   { titulo: 'Convertir', items: [
-    { href: '/clientes', label: 'Clientes y leads', icon: Users, roles: ['ADMIN', 'GERENTE'] },
-    { href: '/cotizaciones', label: 'Cotizaciones', icon: FileText, roles: ['ADMIN', 'GERENTE'] },
+    { href: '/leads', label: 'Leads', icon: Kanban, roles: GESTION },
+    { href: '/whatsapp', label: 'WhatsApp', icon: MessageCircle, roles: GESTION },
+    { href: '/clientes', label: 'Clientes', icon: Users, roles: GESTION },
+    { href: '/cotizaciones', label: 'Cotizaciones', icon: FileText, roles: GESTION },
   ] },
   { titulo: 'Operar', items: [
-    { href: '/ordenes', label: 'Órdenes de trabajo', icon: ClipboardList, roles: ['ADMIN', 'GERENTE', 'TECNICO'] },
-    { href: '/calendario', label: 'Calendario', icon: CalendarDays, roles: ['ADMIN', 'GERENTE', 'TECNICO'] },
+    { href: '/ordenes', label: 'Órdenes de trabajo', icon: ClipboardList, roles: TODOS },
+    { href: '/calendario', label: 'Calendario', icon: CalendarDays, roles: TODOS },
   ] },
-  { titulo: 'Configuración', items: [
-    { href: '/staff', label: 'Usuarios', icon: UserCog, roles: ['ADMIN', 'GERENTE'] },
+  { titulo: 'Sistema', items: [
+    { href: '/configuracion', label: 'Configuración', icon: Settings, roles: GESTION },
+    { href: '/staff', label: 'Usuarios', icon: UserCog, roles: GESTION },
   ] },
 ];
 
