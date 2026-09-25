@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
 import { PrismaClient } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
-import { RedisCacheService } from '@/modules/cache/redis-cache.service';
+import { CacheService } from '@/modules/cache/cache.service';
 import { DashboardService } from './dashboard.service';
 
 describe('DashboardService — cálculo de KPIs (sin DB real)', () => {
@@ -17,7 +17,7 @@ describe('DashboardService — cálculo de KPIs (sin DB real)', () => {
       providers: [
         DashboardService,
         { provide: PrismaService, useValue: mockDeep<PrismaClient>() },
-        { provide: RedisCacheService, useValue: cache },
+        { provide: CacheService, useValue: cache },
       ],
     }).compile();
 

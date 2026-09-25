@@ -1,4 +1,13 @@
-import { EstadoCotizacion, EstadoOT, EstadoContenido, PrismaClient, Rol, TipoCliente } from '@prisma/client';
+import {
+  EstadoCotizacion,
+  EstadoOT,
+  EtapaComercial,
+  OrigenContacto,
+  PrismaClient,
+  Rol,
+  TipoActividad,
+  TipoCliente,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -223,22 +232,63 @@ async function crearDatosDeEjemplo(tecnicoId: string) {
     },
   });
 
-  await prisma.contenidoMarketing.create({
+  await crearPipelineDeEjemplo(tecnicoId);
+
+  console.log('✅ Datos de ejemplo creados: 4 clientes, 4 cotizaciones (BORRADOR/ENVIADA/APROBADA/CONVERTIDA_OT), 2 OTs (EN_PROCESO/COMPLETADA), 3 prospectos, 1 lead y 2 actividades.');
+}
+
+// Prospectos como los que traería el geo-scraper (OpenStreetMap) y un lead que ya escribió.
+async function crearPipelineDeEjemplo(responsableId: string) {
+  const prospectos = [
+    { osmId: 'demo/node/1', nombre: 'Lavadero El Rápido', rubro: 'lavadero de autos', distrito: 'Ate', lat: -12.0453, lng: -76.9312, puntaje: 45 },
+    { osmId: 'demo/node/2', nombre: 'Taller Mecánico Los Andes', rubro: 'taller mecánico', distrito: 'Santa Anita', lat: -12.0431, lng: -76.9718, puntaje: 40 },
+    { osmId: 'demo/way/3', nombre: 'Frigorífico Industrial Ceres', rubro: 'refrigeración industrial', distrito: 'Ate', lat: -12.0512, lng: -76.9485, puntaje: 50 },
+  ];
+  for (const p of prospectos) {
+    await prisma.cliente.upsert({
+      where: { osmId: p.osmId },
+      update: {},
+      create: {
+        tipoCliente: TipoCliente.EMPRESA,
+        nombre: p.nombre,
+        rubro: p.rubro,
+        distrito: p.distrito,
+        lat: p.lat,
+        lng: p.lng,
+        osmId: p.osmId,
+        etapa: EtapaComercial.PROSPECTO,
+        origen: OrigenContacto.GEO,
+        puntaje: p.puntaje,
+        puntajeRazones: [{ regla: 'rubro_objetivo', puntos: 20, detalle: `Rubro "${p.rubro}" usa equipos que Hidrofluid atiende` }],
+      },
+    });
+  }
+
+  const lead = await prisma.cliente.create({
     data: {
-      ordenId: otCompletada.id,
-      titulo: `Servicio tecnico finalizado - ${otCompletada.numero}`,
-      texto:
-        'Trabajo tecnico realizado por HIDROFLUID SERVICE S.A.C. para Avícola San Fernando del Centro S.A.\n\n' +
-        'Diagnostico: Rodajes desgastados y correa de transmision floja, generando vibracion y ruido.\n\n' +
-        'Servicio ejecutado: Se reemplazaron los rodajes del motor, se ajusto la tension de la correa y se balanceo el conjunto.\n\n' +
-        'Atencion especializada en mantenimiento, reparacion y soporte tecnico industrial.',
-      hashtags: ['#Hidrofluid', '#ServicioTecnico', '#MantenimientoIndustrial', '#Peru'],
-      plataforma: ['FACEBOOK', 'INSTAGRAM'],
-      estado: EstadoContenido.BORRADOR,
+      tipoCliente: TipoCliente.PERSONA_NATURAL,
+      nombre: 'Rosa Huamán',
+      telefono: '944556677',
+      whatsapp: '51944556677',
+      whatsappOptIn: true,
+      optInAt: new Date(),
+      rubro: 'lavadero de autos',
+      distrito: 'La Molina',
+      etapa: EtapaComercial.LEAD,
+      origen: OrigenContacto.WHATSAPP,
+      puntaje: 68,
+      primerContactoAt: new Date(Date.now() - 2 * 3_600_000),
     },
   });
 
-  console.log('✅ Datos de ejemplo creados: 4 clientes, 4 cotizaciones (BORRADOR/ENVIADA/APROBADA/CONVERTIDA_OT), 2 OTs (EN_PROCESO/COMPLETADA), 1 contenido de marketing.');
+  const manana = new Date(Date.now() + 86_400_000);
+  manana.setHours(10, 0, 0, 0);
+  await prisma.actividad.createMany({
+    data: [
+      { tipo: TipoActividad.LLAMADA, titulo: 'Llamar para cotizar mantenimiento de hidrolavadora', clienteId: lead.id, responsableId, inicio: manana },
+      { tipo: TipoActividad.VISITA, titulo: 'Visita técnica de diagnóstico', clienteId: lead.id, responsableId, inicio: new Date(manana.getTime() + 2 * 86_400_000) },
+    ],
+  });
 }
 
 async function main(): Promise<void> {

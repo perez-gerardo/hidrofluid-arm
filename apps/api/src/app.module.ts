@@ -5,16 +5,13 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { CacheModule } from './modules/cache/cache.module';
+import { CryptoModule } from './common/crypto/crypto.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ClientesModule } from './modules/clientes/clientes.module';
 import { CotizacionesModule } from './modules/cotizaciones/cotizaciones.module';
 import { OrdenesModule } from './modules/ordenes/ordenes.module';
 import { UsersModule } from './modules/users/users.module';
-import { MarketingModule } from './modules/marketing/marketing.module';
-import { IaModule } from './modules/ia/ia.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
-import { AgentesModule } from './modules/agentes/agentes.module';
-import { AutomationsModule } from './modules/automations/automations.module';
 import { MetaModule } from './modules/meta/meta.module';
 
 @Module({
@@ -39,8 +36,9 @@ import { MetaModule } from './modules/meta/meta.module';
     // Módulo de base de datos Prisma (global)
     PrismaModule,
 
-    // Caché en Redis (global) — vive en el proceso de Redis, sobrevive a restarts del backend
+    // Caché en memoria (global) y cifrado AES-256-GCM de credenciales (global)
     CacheModule,
+    CryptoModule,
 
     // Módulos de dominio
     AuthModule,
@@ -48,11 +46,7 @@ import { MetaModule } from './modules/meta/meta.module';
     CotizacionesModule,
     OrdenesModule,
     UsersModule,
-    MarketingModule,
-    IaModule,
     DashboardModule,
-    AgentesModule,
-    AutomationsModule,
     MetaModule,
   ],
   providers: [

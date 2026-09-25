@@ -3,10 +3,10 @@ export type TipoCliente = 'EMPRESA' | 'PERSONA_NATURAL';
 export type EstadoCotizacion = 'BORRADOR' | 'ENVIADA' | 'APROBADA' | 'RECHAZADA' | 'VENCIDA' | 'CONVERTIDA_OT';
 export type EstadoOT = 'PENDIENTE' | 'EN_PROCESO' | 'COMPLETADA' | 'CANCELADA';
 export type Prioridad = 'BAJA' | 'MEDIA' | 'ALTA' | 'URGENTE';
-export type TipoImagen = 'ANTES' | 'DURANTE' | 'DESPUES' | 'EVIDENCIA_GENERAL';
-export type Plataforma = 'FACEBOOK' | 'INSTAGRAM' | 'THREADS';
-export type EstadoContenido = 'BORRADOR' | 'APROBADO' | 'PUBLICADO' | 'RECHAZADO';
-export type TipoProveedorIa = 'GEMINI' | 'CLOUDINARY' | 'OLLAMA';
+export type EtapaComercial = 'PROSPECTO' | 'LEAD' | 'CALIFICADO' | 'CLIENTE' | 'PERDIDO';
+export type OrigenContacto = 'GEO' | 'META_LEAD' | 'WHATSAPP' | 'REFERIDO' | 'MANUAL';
+export type TipoActividad = 'LLAMADA' | 'VISITA' | 'SEGUIMIENTO' | 'REUNION';
+export type EstadoActividad = 'PENDIENTE' | 'HECHA' | 'CANCELADA';
 export type EstadoAgente = 'CONECTADO' | 'ERROR' | 'NO_CONFIGURADO' | 'INACTIVO';
 export type Moneda = 'PEN' | 'USD';
 
@@ -27,12 +27,29 @@ export interface Cliente {
   razonSocial?: string;
   ruc?: string;
   contactoPrincipal?: string;
-  telefono: string;
+  telefono?: string | null;
   email?: string;
   direccion?: string;
   notas?: string;
   activo: boolean;
+  etapa: EtapaComercial;
+  origen: OrigenContacto;
+  rubro?: string | null;
+  distrito?: string | null;
+  lat?: number | string | null;
+  lng?: number | string | null;
+  sitioWeb?: string | null;
+  whatsapp?: string | null;
+  whatsappOptIn?: boolean;
+  puntaje: number;
+  puntajeRazones?: RazonPuntaje[] | null;
   createdAt: string;
+}
+
+export interface RazonPuntaje {
+  regla: string;
+  puntos: number;
+  detalle: string;
 }
 
 export interface Cotizacion {
@@ -83,44 +100,6 @@ export interface OrdenTrabajo {
   costoEjecutado?: number;
   fechaInicio: string;
   fechaFin?: string;
-  imagenes?: Imagen[];
-  createdAt: string;
-}
-
-export interface Imagen {
-  id: string;
-  ordenId: string;
-  url: string;
-  publicId: string;
-  tipo: TipoImagen;
-  nombre?: string;
-}
-
-export interface PublicacionRedSocial {
-  id: string;
-  contenidoId: string;
-  plataforma: Plataforma;
-  /** Reusa EstadoAgente: NO_CONFIGURADO=pendiente, CONECTADO=publicado, ERROR=fallo */
-  estado: EstadoAgente;
-  postId?: string;
-  postUrl?: string;
-  ultimoError?: string;
-  publicadoAt?: string;
-}
-
-export interface ContenidoMarketing {
-  id: string;
-  ordenId?: string;
-  titulo: string;
-  texto: string;
-  hashtags: string[];
-  imagenUrl?: string;
-  plataforma: Plataforma[];
-  estado: EstadoContenido;
-  publicadoAt?: string;
-  postId?: string;
-  postUrl?: string;
-  publicaciones?: PublicacionRedSocial[];
   createdAt: string;
 }
 
@@ -138,22 +117,56 @@ export interface ConfiguracionMeta {
   configurado: boolean;
 }
 
-export interface AgenteIa {
-  id: string;
-  tipo: TipoProveedorIa;
+/** Negocio encontrado por el geo-scraper (todavía no está en el CRM) */
+export interface NegocioEncontrado {
+  osmId: string;
   nombre: string;
-  modelo: string;
-  activo: boolean;
-  estado: EstadoAgente;
-  apiKeyEnmascarada: string | null;
-  cloudName: string | null;
-  baseUrl: string | null;
-  tokensEntrada: number;
-  tokensSalida: number;
-  tokensTotal: number;
-  solicitudes: number;
-  ultimoError: string | null;
-  ultimaPruebaAt: string | null;
-  configurado: boolean;
-  usadoPor: string[];
+  rubro: string;
+  lat: number;
+  lng: number;
+  direccion: string | null;
+  distrito: string | null;
+  telefono: string | null;
+  sitioWeb: string | null;
+  email: string | null;
+  distanciaKm: number;
+  puntaje: number;
+  razones: RazonPuntaje[];
+  yaEnCrm: boolean;
+}
+
+export interface ResultadoBusquedaGeo {
+  busquedaId: string;
+  ubicacion: string;
+  centro: { lat: number; lng: number };
+  radioMetros: number;
+  negocios: NegocioEncontrado[];
+}
+
+export interface Actividad {
+  id: string;
+  tipo: TipoActividad;
+  titulo: string;
+  clienteId?: string | null;
+  cliente?: Pick<Cliente, 'id' | 'nombre'> | null;
+  responsableId: string;
+  responsable?: Pick<User, 'id' | 'nombre' | 'apellido'>;
+  inicio: string;
+  fin?: string | null;
+  estado: EstadoActividad;
+  notas?: string | null;
+}
+
+/** Evento unificado del calendario: actividades comerciales + órdenes de trabajo */
+export interface EventoCalendario {
+  id: string;
+  origen: 'ACTIVIDAD' | 'ORDEN';
+  tipo: TipoActividad | 'ORDEN';
+  titulo: string;
+  inicio: string;
+  fin?: string | null;
+  estado: string;
+  clienteNombre?: string | null;
+  responsable?: string | null;
+  enlace: string;
 }

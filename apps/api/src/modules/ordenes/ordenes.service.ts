@@ -4,10 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EstadoCotizacion, EstadoOT, Prisma, Rol, TipoImagen } from '@prisma/client';
+import { EstadoCotizacion, EstadoOT, Prisma, Rol } from '@prisma/client';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '@/modules/prisma/prisma.service';
-import { CloudinaryService } from '@/modules/cloudinary/cloudinary.service';
 import { UsuarioAutenticado } from '@/modules/auth/interfaces/jwt-payload.interface';
 import { CreateOrdenDto } from './dto/create-orden.dto';
 import { UpdateOrdenDto } from './dto/update-orden.dto';
@@ -18,8 +17,6 @@ const ORDEN_INCLUDE = {
   tecnico: { select: { id: true, nombre: true, apellido: true } },
   cotizacion: { select: { id: true, numero: true, total: true } },
   equipo: { select: { id: true, nombre: true, marca: true, modelo: true } },
-  imagenes: { select: { id: true, url: true, tipo: true, nombre: true } },
-  _count: { select: { imagenes: true, contenidos: true } },
 } satisfies Prisma.OrdenTrabajoInclude;
 
 // Genera número correlativo formato OT-YYYY-NNN
@@ -41,7 +38,6 @@ export class OrdenesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
-    private readonly cloudinary: CloudinaryService,
   ) {}
 
   async crear(dto: CreateOrdenDto) {
@@ -218,48 +214,5 @@ export class OrdenesService {
       include: ORDEN_INCLUDE,
       orderBy: [{ prioridad: 'desc' }, { fechaInicio: 'asc' }],
     });
-  }
-
-  async subirImagen(id: string, file: Express.Multer.File, tipo: TipoImagen, usuario?: UsuarioAutenticado) {
-    await this.buscarPorId(id, usuario);
-
-    if (!file) {
-      throw new BadRequestException('Se requiere un archivo de imagen');
-    }
-
-    const permitidos = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!permitidos.includes(file.mimetype)) {
-      throw new BadRequestException('Formato de imagen no soportado. Usa JPG, PNG o WebP');
-    }
-
-    const { url, publicId } = await this.cloudinary.subirImagen(
-      file.buffer,
-      file.mimetype,
-      `hidrofluid/ordenes/${id}`,
-    );
-
-    return this.prisma.imagen.create({
-      data: {
-        ordenId: id,
-        url,
-        publicId,
-        tipo,
-        nombre: file.originalname,
-      },
-    });
-  }
-
-  async eliminarImagen(ordenId: string, imagenId: string) {
-    const imagen = await this.prisma.imagen.findUnique({
-      where: { id: imagenId },
-    });
-
-    if (!imagen || imagen.ordenId !== ordenId) {
-      throw new NotFoundException('Imagen no encontrada en esta orden de trabajo');
-    }
-
-    await this.cloudinary.eliminarImagen(imagen.publicId);
-
-    return this.prisma.imagen.delete({ where: { id: imagenId } });
   }
 }

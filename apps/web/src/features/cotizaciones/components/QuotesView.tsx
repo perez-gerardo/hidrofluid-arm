@@ -67,7 +67,7 @@ function ModalAprobarYCrearOT({
 
   const confirmar = async () => {
     if (!tecnicoId) {
-      setError('Selecciona el técnico responsable. Si no hay técnicos, crea uno en Personal / RRHH.');
+      setError('Selecciona el técnico responsable. Si no hay técnicos, crea uno en Configuración → Usuarios.');
       return;
     }
     if (!problemaReportado.trim()) {
@@ -124,7 +124,7 @@ function ModalAprobarYCrearOT({
         <div className="space-y-4 p-6">
           {tecnicos.length === 0 && (
             <div className="rounded-xl border border-orange-500/20 bg-orange-500/10 p-4 text-sm text-orange-300">
-              No hay técnicos activos. Crea un trabajador con rol TECNICO en Personal / RRHH antes de aprobar.
+              No hay técnicos activos. Crea un trabajador con rol TECNICO en Configuración → Usuarios antes de aprobar.
             </div>
           )}
 

@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { Prisma, Rol } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '@/modules/prisma/prisma.service';
-import { RedisCacheService } from '@/modules/cache/redis-cache.service';
+import { CacheService } from '@/modules/cache/cache.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
@@ -27,7 +27,7 @@ const USER_SELECT = {
 export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly cache: RedisCacheService,
+    private readonly cache: CacheService,
   ) {}
 
   async listar(rol?: Rol, activo?: boolean) {

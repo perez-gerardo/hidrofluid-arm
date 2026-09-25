@@ -3,16 +3,13 @@ import { NextResponse } from 'next/server';
 
 // Mismo mapeo de permisos por módulo que apps/web/src/components/layout/Sidebar.tsx — el
 // Sidebar solo oculta el link, no impide navegar directo por URL. Cualquier ruta no listada
-// aquí (ej. /ordenes) es accesible para todos los roles autenticados.
+// aquí (ej. /ordenes, /calendario) es accesible para todos los roles autenticados.
 const RUTAS_RESTRINGIDAS: Record<string, string[]> = {
   '/dashboard': ['ADMIN', 'GERENTE'],
   '/clientes': ['ADMIN', 'GERENTE'],
   '/cotizaciones': ['ADMIN', 'GERENTE'],
   '/staff': ['ADMIN', 'GERENTE'],
-  '/agentes': ['ADMIN', 'GERENTE'],
-  '/contenido': ['ADMIN', 'GERENTE'],
-  '/automatizaciones': ['ADMIN', 'GERENTE'],
-  '/reportes': ['ADMIN', 'GERENTE'],
+  '/prospeccion': ['ADMIN', 'GERENTE'],
 };
 
 export default auth((req) => {

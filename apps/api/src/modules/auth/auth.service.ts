@@ -8,7 +8,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Rol } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '@/modules/prisma/prisma.service';
-import { RedisCacheService } from '@/modules/cache/redis-cache.service';
+import { CacheService } from '@/modules/cache/cache.service';
 import { LoginDto } from './dto/login.dto';
 import { RegistroDto } from './dto/registro.dto';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto';
@@ -22,7 +22,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
-    private readonly cache: RedisCacheService,
+    private readonly cache: CacheService,
   ) {}
 
   async login(dto: LoginDto): Promise<RespuestaLogin> {

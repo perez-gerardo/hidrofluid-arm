@@ -36,7 +36,7 @@ describe('CotizacionesService — lógica de negocio pura (sin DB real)', () => 
     );
   }
 
-  describe('cálculo de IGV (18%) y total', () => {
+  describe('cálculo de IGV (18% solo con tarjeta) y total', () => {
     it('un ítem simple: 1 x S/100 → subtotal 100, igv 18, total 118', async () => {
       mockTransaccion();
       const res = await service.crear({
@@ -44,6 +44,7 @@ describe('CotizacionesService — lógica de negocio pura (sin DB real)', () => 
         descripcion: 'x',
         items: [{ concepto: 'Servicio', cantidad: 1, precioUnit: 100 }],
         validaHasta: new Date().toISOString(),
+        metodoPago: 'tarjeta',
       } as any);
       expect(res.subtotal).toBe(100);
       expect(res.igv).toBe(18);
@@ -60,6 +61,7 @@ describe('CotizacionesService — lógica de negocio pura (sin DB real)', () => 
           { concepto: 'B', cantidad: 3, precioUnit: 10 }, // 30
         ],
         validaHasta: new Date().toISOString(),
+        metodoPago: 'tarjeta',
       } as any);
       expect(res.subtotal).toBe(130);
       expect(res.igv).toBe(23.4);
@@ -73,10 +75,24 @@ describe('CotizacionesService — lógica de negocio pura (sin DB real)', () => 
         descripcion: 'x',
         items: [{ concepto: 'A', cantidad: 3, precioUnit: 33.33 }], // subtotal 99.99
         validaHasta: new Date().toISOString(),
+        metodoPago: 'tarjeta',
       } as any);
       expect(res.subtotal).toBe(99.99);
       expect(res.igv).toBe(18); // 99.99 * 0.18 = 17.9982 → redondeado a 18.00
       expect(Number.isInteger(Number(res.igv) * 100)).toBe(true); // sin residuo de punto flotante
+    });
+
+    it('sin pago con tarjeta no se cobra IGV (efectivo, yape, plin, transferencia)', async () => {
+      mockTransaccion();
+      const res = await service.crear({
+        clienteId: 'cliente-1',
+        descripcion: 'x',
+        items: [{ concepto: 'Servicio', cantidad: 1, precioUnit: 100 }],
+        validaHasta: new Date().toISOString(),
+        metodoPago: 'efectivo',
+      } as any);
+      expect(res.igv).toBe(0);
+      expect(res.total).toBe(100);
     });
 
     it('el subtotal de cada ítem es cantidad × precioUnit, calculado por el servicio (no confía en el cliente)', async () => {

@@ -195,7 +195,7 @@ export default function LoginPage() {
               Control operativo para servicios tecnicos de campo.
             </h2>
             <p className="mt-3 max-w-lg text-sm leading-6 text-white/70">
-              Gestion operativa, cotizaciones y automatizacion de marketing tecnico con IA.
+              Captacion de clientes, cotizaciones y trabajos en un solo sistema, con agentes de IA supervisados.
             </p>
           </div>
         </div>

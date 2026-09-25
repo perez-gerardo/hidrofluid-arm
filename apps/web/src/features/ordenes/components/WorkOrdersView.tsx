@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { AlertCircle, Camera, CheckCircle2, Clock, LayoutGrid, List, Loader2, MoreVertical, Plus, Save, Sparkles, Upload, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, LayoutGrid, List, Loader2, MoreVertical, Plus, Save, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api, { cachedGet } from '@/lib/api';
-import type { Cotizacion, EstadoOT, OrdenTrabajo, Prioridad, TipoImagen, User } from '@/types/domain';
+import type { Cotizacion, EstadoOT, OrdenTrabajo, Prioridad, User } from '@/types/domain';
 
 const estadoConfig: Record<EstadoOT, { label: string; icon: React.ElementType; color: string }> = {
   COMPLETADA: { label: 'Completada', icon: CheckCircle2, color: 'text-brand-verdigris' },
@@ -159,129 +159,18 @@ function NuevaOrdenModal({
   );
 }
 
-// ─── Modal subir imagen ────────────────────────────────────────────────────────
-
-function ModalSubirImagen({ orden, onClose, onSubida }: {
-  orden: OrdenTrabajo;
-  onClose: () => void;
-  onSubida: () => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [tipo, setTipo] = useState<TipoImagen>('EVIDENCIA_GENERAL');
-  const [subiendo, setSubiendo] = useState(false);
-  const [error, setError] = useState('');
-  const [preview, setPreview] = useState<string | null>(null);
-
-  const subir = async () => {
-    if (!file) { setError('Selecciona una imagen'); return; }
-    setSubiendo(true);
-    try {
-      const form = new FormData();
-      form.append('file', file);
-      await api.post(`/api/v1/ordenes/${orden.id}/imagenes?tipo=${tipo}`, form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      onSubida();
-      onClose();
-    } catch {
-      setError('Error al subir imagen. Verifica las credenciales de Cloudinary en el .env del backend.');
-    } finally {
-      setSubiendo(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md rounded-2xl border border-border-subtle bg-bg-sidebar shadow-2xl">
-        <div className="flex items-center justify-between border-b border-border-subtle p-6">
-          <div className="flex items-center gap-2">
-            <Camera className="h-5 w-5 text-brand-copper" />
-            <h2 className="text-lg font-bold text-text-primary">Subir foto — {orden.numero}</h2>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
-        </div>
-
-        <div className="space-y-4 p-6">
-          <div
-            onClick={() => inputRef.current?.click()}
-            className="flex h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-subtle hover:border-brand-copper/50 transition-colors overflow-hidden"
-          >
-            {preview ? (
-              <img src={preview} alt="preview" className="h-full w-full object-cover" />
-            ) : (
-              <>
-                <Upload className="mb-2 h-8 w-8 text-text-secondary opacity-40" />
-                <p className="text-sm text-text-secondary">Haz clic para seleccionar una imagen</p>
-                <p className="text-xs text-text-secondary opacity-60">JPG, PNG, WebP — max 10 MB</p>
-              </>
-            )}
-          </div>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) { setFile(f); setPreview(URL.createObjectURL(f)); setError(''); }
-            }}
-          />
-
-          <div>
-            <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-text-secondary">Tipo de foto</p>
-            <div className="grid grid-cols-2 gap-2">
-              {(['ANTES', 'DURANTE', 'DESPUES', 'EVIDENCIA_GENERAL'] as TipoImagen[]).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setTipo(t)}
-                  className={cn(
-                    'rounded-xl border py-2 text-xs font-semibold transition-all',
-                    tipo === t ? 'border-brand-copper bg-brand-copper/10 text-brand-copper' : 'border-border-subtle text-text-secondary hover:border-brand-copper/30',
-                  )}
-                >
-                  {t === 'EVIDENCIA_GENERAL' ? 'Evidencia' : t.charAt(0) + t.slice(1).toLowerCase()}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
-        </div>
-
-        <div className="flex justify-end gap-3 border-t border-border-subtle p-6">
-          <button onClick={onClose} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cancelar</button>
-          <button
-            onClick={subir}
-            disabled={subiendo || !file}
-            className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main hover:opacity-90 disabled:opacity-50 glow-copper"
-          >
-            {subiendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            {subiendo ? 'Subiendo...' : 'Subir a Cloudinary'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function OrdenDetalleModal({
   orden,
   tecnicos,
   esTecnico,
   onClose,
   onUpdated,
-  onSubirFoto,
-  onGenerarIA,
 }: {
   orden: OrdenTrabajo;
   tecnicos: User[];
   esTecnico: boolean;
   onClose: () => void;
   onUpdated: (orden: OrdenTrabajo) => void;
-  onSubirFoto: (orden: OrdenTrabajo) => void;
-  onGenerarIA: (orden: OrdenTrabajo) => void;
 }) {
   const [estado, setEstado] = useState<EstadoOT>(orden.estado);
   const [prioridad, setPrioridad] = useState<Prioridad>(orden.prioridad);
@@ -344,39 +233,9 @@ function OrdenDetalleModal({
             <p className="mt-1 text-xs text-text-secondary">{orden.cliente?.nombre ?? orden.clienteId}</p>
           </div>
           <div className="flex items-center gap-2">
-            {/* Botón subir foto */}
-            <button
-              onClick={() => { onClose(); onSubirFoto(orden); }}
-              className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-3 py-1.5 text-xs text-text-secondary hover:bg-white/5 hover:text-text-primary"
-            >
-              <Camera className="h-3.5 w-3.5" />
-              Subir foto
-            </button>
-            {/* Botón IA solo si está COMPLETADA */}
-            {orden.estado === 'COMPLETADA' && (
-              <button
-                onClick={() => { onClose(); onGenerarIA(orden); }}
-                className="flex items-center gap-1.5 rounded-lg border border-brand-verdigris/30 bg-brand-verdigris/10 px-3 py-1.5 text-xs font-semibold text-brand-verdigris hover:bg-brand-verdigris/20"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Generar IA
-              </button>
-            )}
             <button onClick={onClose} className="rounded-lg p-2 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
           </div>
         </div>
-
-        {/* Fotos existentes */}
-        {orden.imagenes && orden.imagenes.length > 0 && (
-          <div className="border-b border-border-subtle px-6 py-4">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-text-secondary">Fotos ({orden.imagenes.length})</p>
-            <div className="flex gap-2 overflow-x-auto">
-              {orden.imagenes.map((img) => (
-                <img key={img.id} src={img.url} alt={img.tipo} className="h-16 w-16 flex-shrink-0 rounded-lg object-cover" />
-              ))}
-            </div>
-          </div>
-        )}
 
         <div className="space-y-4 p-6">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -504,9 +363,7 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
   const [mostrarModal, setMostrarModal] = useState(false);
   const [estadoFiltro, setEstadoFiltro] = useState<EstadoOT | 'TODAS'>('TODAS');
   const [ordenSeleccionada, setOrdenSeleccionada] = useState<OrdenTrabajo | null>(null);
-  const [ordenSubirFoto, setOrdenSubirFoto] = useState<OrdenTrabajo | null>(null);
   const [mensaje, setMensaje] = useState('');
-  const [generandoIA, setGenerandoIA] = useState(false);
 
   // GET /api/v1/ordenes y /cotizaciones y /users/tecnicos son ADMIN/GERENTE — un TECNICO siempre
   // recibía 403 en las tres y la página quedaba permanentemente en "no se pudo cargar". Un técnico
@@ -569,30 +426,6 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
     });
   };
 
-  const generarContenidoIA = async (orden: OrdenTrabajo) => {
-    setGenerandoIA(true);
-    try {
-      const iaRes = await api.post('/api/v1/ia/generate-post', {
-        ordenId: orden.id,
-        plataforma: ['INSTAGRAM'],
-      });
-      const ia = iaRes.data;
-      await api.post('/api/v1/marketing', {
-        ordenId: orden.id,
-        titulo: ia.titulo,
-        texto: ia.caption,
-        hashtags: ia.hashtags,
-        plataforma: ['INSTAGRAM'],
-        imagenUrl: orden.imagenes?.[0]?.url,
-      });
-      setMensaje(`Contenido generado para ${orden.numero}. Revisalo en Banco de Contenido.`);
-    } catch {
-      setMensaje(`Error al generar contenido para ${orden.numero}.`);
-    } finally {
-      setGenerandoIA(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -629,13 +462,6 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
         <div className="flex items-center justify-between rounded-xl border border-brand-copper/20 bg-brand-copper/10 p-3 text-sm text-brand-copper">
           <span>{mensaje}</span>
           <button onClick={() => setMensaje('')}><X className="h-4 w-4" /></button>
-        </div>
-      )}
-
-      {generandoIA && (
-        <div className="flex items-center gap-3 rounded-xl border border-brand-verdigris/20 bg-brand-verdigris/5 px-4 py-3 text-sm text-brand-verdigris">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Generando contenido con Gemini AI...
         </div>
       )}
 
@@ -721,15 +547,6 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
           esTecnico={esTecnico}
           onClose={() => setOrdenSeleccionada(null)}
           onUpdated={upsertOrden}
-          onSubirFoto={(o) => { setOrdenSeleccionada(null); setOrdenSubirFoto(o); }}
-          onGenerarIA={(o) => { setOrdenSeleccionada(null); void generarContenidoIA(o); }}
-        />
-      )}
-      {ordenSubirFoto && (
-        <ModalSubirImagen
-          orden={ordenSubirFoto}
-          onClose={() => setOrdenSubirFoto(null)}
-          onSubida={() => { void cargar(); }}
         />
       )}
     </div>

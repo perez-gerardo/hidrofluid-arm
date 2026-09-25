@@ -6,7 +6,7 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
-import { RedisCacheService } from '@/modules/cache/redis-cache.service';
+import { CacheService } from '@/modules/cache/cache.service';
 import { CreateClienteDto } from './dto/create-cliente.dto';
 import { UpdateClienteDto } from './dto/update-cliente.dto';
 import { QueryClienteDto } from './dto/query-cliente.dto';
@@ -35,7 +35,7 @@ export class ClientesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
-    private readonly cache: RedisCacheService,
+    private readonly cache: CacheService,
   ) {}
 
   async crear(dto: CreateClienteDto) {

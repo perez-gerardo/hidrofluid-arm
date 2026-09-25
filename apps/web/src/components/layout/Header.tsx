@@ -9,9 +9,9 @@ import api from '@/lib/api';
 const rutasBusqueda = [
   { keys: ['cliente', 'clientes', 'crm', 'ruc'], href: '/clientes', label: 'Clientes' },
   { keys: ['orden', 'ot', 'trabajo', 'servicio'], href: '/ordenes', label: 'Ordenes de trabajo' },
-  { keys: ['tecnico', 'personal', 'staff'], href: '/staff', label: 'Personal tecnico' },
-  { keys: ['ia', 'post', 'gemini', 'marketing', 'publicacion', 'contenido'], href: '/contenido', label: 'Banco de Contenido' },
-  { keys: ['reporte', 'ingreso', 'estadistica'], href: '/reportes', label: 'Reportes' },
+  { keys: ['prospecto', 'prospeccion', 'mapa', 'geo', 'buscar negocios', 'lead'], href: '/prospeccion', label: 'Prospeccion' },
+  { keys: ['calendario', 'agenda', 'visita', 'llamada', 'actividad'], href: '/calendario', label: 'Calendario' },
+  { keys: ['tecnico', 'usuario', 'personal', 'staff'], href: '/staff', label: 'Usuarios' },
 ];
 
 export default function Header() {

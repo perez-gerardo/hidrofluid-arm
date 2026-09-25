@@ -43,32 +43,37 @@ enum Prioridad {
   URGENTE
 }
 
-enum TipoImagen {
-  ANTES
-  DURANTE
-  DESPUES
-  EVIDENCIA_GENERAL
+/// Pipeline comercial ARM: prospecto (geo-scraper) → lead (mostró interés) → calificado → cliente
+enum EtapaComercial {
+  PROSPECTO
+  LEAD
+  CALIFICADO
+  CLIENTE
+  PERDIDO
 }
 
-enum Plataforma {
-  FACEBOOK
-  INSTAGRAM
-  THREADS
+enum OrigenContacto {
+  GEO
+  META_LEAD
+  WHATSAPP
+  REFERIDO
+  MANUAL
 }
 
-enum EstadoContenido {
-  BORRADOR
-  APROBADO
-  PUBLICADO
-  RECHAZADO
+enum TipoActividad {
+  LLAMADA
+  VISITA
+  SEGUIMIENTO
+  REUNION
 }
 
-enum TipoProveedorIa {
-  GEMINI
-  CLOUDINARY
-  OLLAMA
+enum EstadoActividad {
+  PENDIENTE
+  HECHA
+  CANCELADA
 }
 
+/// Estado de una integración externa (hoy: Meta)
 enum EstadoAgente {
   CONECTADO
   ERROR
@@ -92,6 +97,8 @@ model User {
   updatedAt DateTime @updatedAt
 
   ordenesComoTecnico OrdenTrabajo[] @relation("TecnicoOrdenes")
+  actividades        Actividad[]    @relation("ResponsableActividades")
+  busquedasGeo       BusquedaGeo[]
 
   @@map("users")
 }
@@ -108,20 +115,88 @@ model Cliente {
   ruc              String?     @unique
   /// Persona de contacto dentro de la empresa
   contactoPrincipal String?
-  telefono         String
+  /// Opcional: los prospectos importados del geo-scraper pueden no tener teléfono
+  telefono         String?
   email            String?
   direccion        String?
   notas            String?
   activo           Boolean     @default(true)
+
+  etapa            EtapaComercial @default(CLIENTE)
+  origen           OrigenContacto @default(MANUAL)
+  /// Rubro del negocio: "lavadero de autos", "taller mecánico", "industria"…
+  rubro            String?
+  distrito         String?
+  lat              Decimal?    @db.Decimal(9, 6)
+  lng              Decimal?    @db.Decimal(9, 6)
+  /// Id del elemento en OpenStreetMap ("node/123") — evita importar dos veces el mismo negocio
+  osmId            String?     @unique
+  sitioWeb         String?
+  /// Número en formato internacional (51XXXXXXXXX) para WhatsApp Cloud API
+  whatsapp         String?
+  /// La política de WhatsApp Business exige consentimiento antes de escribirle
+  whatsappOptIn    Boolean     @default(false)
+  optInAt          DateTime?
+  /// 0–100: ajuste al cliente ideal (reglas) + intención (conversaciones)
+  puntaje          Int         @default(0)
+  /// [{ regla, puntos, detalle }] — por qué tiene ese puntaje
+  puntajeRazones   Json?
+  primerContactoAt DateTime?
+  ultimaRespuestaAt DateTime?
+
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
   cotizaciones Cotizacion[]
   equipos      Equipo[]
   ordenes      OrdenTrabajo[]
+  actividades  Actividad[]
 
   @@index([activo])
+  @@index([etapa])
   @@map("clientes")
+}
+
+/// Búsqueda del geo-scraper — guarda los resultados crudos; solo los elegidos pasan al CRM
+model BusquedaGeo {
+  id          String   @id @default(cuid())
+  ubicacion   String
+  rubro       String
+  lat         Decimal  @db.Decimal(9, 6)
+  lng         Decimal  @db.Decimal(9, 6)
+  radioMetros Int
+  proveedor   String   @default("OSM")
+  total       Int
+  resultados  Json
+  creadoPorId String
+  createdAt   DateTime @default(now())
+
+  creadoPor User @relation(fields: [creadoPorId], references: [id])
+
+  @@index([createdAt])
+  @@map("busquedas_geo")
+}
+
+/// Llamadas, visitas, seguimientos y reuniones — alimentan el Calendario
+model Actividad {
+  id            String          @id @default(cuid())
+  tipo          TipoActividad
+  titulo        String
+  clienteId     String?
+  responsableId String
+  inicio        DateTime
+  fin           DateTime?
+  estado        EstadoActividad @default(PENDIENTE)
+  notas         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  cliente     Cliente? @relation(fields: [clienteId], references: [id])
+  responsable User     @relation("ResponsableActividades", fields: [responsableId], references: [id])
+
+  @@index([inicio])
+  @@index([responsableId])
+  @@map("actividades")
 }
 
 /// Equipos del cliente con historial de reparaciones
@@ -214,108 +289,12 @@ model OrdenTrabajo {
   cliente    Cliente              @relation(fields: [clienteId], references: [id])
   equipo     Equipo?              @relation(fields: [equipoId], references: [id])
   tecnico    User                 @relation("TecnicoOrdenes", fields: [tecnicoId], references: [id])
-  imagenes   Imagen[]
-  contenidos ContenidoMarketing[]
 
   @@index([clienteId])
   @@index([tecnicoId])
   @@index([estado])
   @@index([createdAt])
   @@map("ordenes_trabajo")
-}
-
-/// Fotografías del trabajo (antes, durante, después, evidencia general)
-model Imagen {
-  id       String     @id @default(cuid())
-  ordenId  String
-  url      String     // URL pública de Cloudinary
-  publicId String     // ID en Cloudinary para gestión (delete, transform)
-  tipo     TipoImagen @default(EVIDENCIA_GENERAL)
-  nombre   String?
-  createdAt DateTime  @default(now())
-
-  orden OrdenTrabajo @relation(fields: [ordenId], references: [id], onDelete: Cascade)
-
-  @@map("imagenes")
-}
-
-/// Contenido de marketing generado por IA (Gemini)
-/// Flujo: BORRADOR → APROBADO → PUBLICADO (o RECHAZADO)
-model ContenidoMarketing {
-  id          String          @id @default(cuid())
-  /// OT que originó este contenido (opcional — puede crearse manualmente)
-  ordenId     String?
-  titulo      String
-  /// Caption generado por Gemini
-  texto       String
-  hashtags    String[]
-  imagenUrl   String?
-  plataforma  Plataforma[]
-  estado      EstadoContenido @default(BORRADOR)
-  /// Fecha en que se publicó en redes
-  publicadoAt DateTime?
-  /// ID del post retornado por Meta Graph API
-  postId      String?
-  /// URL pública del post en FB/IG
-  postUrl     String?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-
-  orden         OrdenTrabajo?          @relation(fields: [ordenId], references: [id])
-  publicaciones PublicacionRedSocial[]
-
-  @@index([estado])
-  @@index([ordenId])
-  @@map("contenido_marketing")
-}
-
-/// Resultado real de publicar un ContenidoMarketing en una red social — una fila por
-/// plataforma porque Meta Graph API devuelve un postId/postUrl distinto por cada una,
-/// y permite publicación parcial (ej. Facebook exitoso, Instagram con error).
-model PublicacionRedSocial {
-  id          String       @id @default(cuid())
-  contenidoId String
-  plataforma  Plataforma
-  /// Reusa EstadoAgente: NO_CONFIGURADO=pendiente, CONECTADO=publicado, ERROR=fallo
-  estado      EstadoAgente @default(NO_CONFIGURADO)
-  /// post id devuelto por Graph API (FB: id de /photos; IG: id del media object)
-  postId      String?
-  /// permalink público del post
-  postUrl     String?
-  ultimoError String?
-  intentos    Int          @default(0)
-  publicadoAt DateTime?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-
-  contenido ContenidoMarketing @relation(fields: [contenidoId], references: [id], onDelete: Cascade)
-
-  @@unique([contenidoId, plataforma])
-  @@map("publicaciones_red_social")
-}
-
-/// Configuración de proveedores IA (Gemini, Cloudinary, Ollama)
-/// Las API keys se almacenan cifradas — el admin las gestiona desde Agentes (IA)
-model ConfiguracionAgente {
-  id               String          @id @default(cuid())
-  tipo             TipoProveedorIa @unique
-  nombre           String
-  modelo           String          @default("")
-  apiKeyCifrada    String?
-  apiSecretCifrada String?
-  cloudName        String?
-  baseUrl          String?
-  activo           Boolean         @default(true)
-  tokensEntrada    Int             @default(0)
-  tokensSalida     Int             @default(0)
-  solicitudes      Int             @default(0)
-  estado           EstadoAgente    @default(NO_CONFIGURADO)
-  ultimoError      String?
-  ultimaPruebaAt   DateTime?
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-
-  @@map("configuracion_agentes")
 }
 
 /// Credenciales de la integración Meta Graph API (Facebook + Instagram) — singleton,

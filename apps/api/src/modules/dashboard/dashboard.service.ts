@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EstadoCotizacion, EstadoOT } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
-import { RedisCacheService } from '@/modules/cache/redis-cache.service';
+import { CacheService } from '@/modules/cache/cache.service';
 
 export interface DashboardKpis {
   ordenesDelDia: number;
@@ -27,7 +27,7 @@ const KPIS_CACHE_TTL_SEGUNDOS = 20;
 export class DashboardService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly cache: RedisCacheService,
+    private readonly cache: CacheService,
   ) {}
 
   async obtenerKpis(rangoDias = 7): Promise<DashboardKpis> {

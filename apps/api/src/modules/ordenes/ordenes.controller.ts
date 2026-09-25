@@ -1,18 +1,14 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   Patch,
   Post,
   Query,
-  UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { EstadoOT, Rol, TipoImagen } from '@prisma/client';
+import { EstadoOT, Rol } from '@prisma/client';
 import { OrdenesService } from './ordenes.service';
 import { CreateOrdenDto } from './dto/create-orden.dto';
 import { UpdateOrdenDto } from './dto/update-orden.dto';
@@ -69,29 +65,5 @@ export class OrdenesController {
     @CurrentUser() usuario: UsuarioAutenticado,
   ) {
     return this.ordenesService.actualizar(id, dto, usuario);
-  }
-
-  // POST /api/v1/ordenes/:id/imagenes — subir foto a Cloudinary y registrar en DB
-  // ADMIN/GERENTE suben a cualquier OT; TECNICO solo a las suyas (mismo guard que buscarPorId)
-  @Post(':id/imagenes')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
-  subirImagen(
-    @Param('id') id: string,
-    @UploadedFile() file: Express.Multer.File,
-    @CurrentUser() usuario: UsuarioAutenticado,
-    @Query('tipo') tipo?: TipoImagen,
-  ) {
-    return this.ordenesService.subirImagen(id, file, tipo ?? TipoImagen.EVIDENCIA_GENERAL, usuario);
-  }
-
-  // DELETE /api/v1/ordenes/:id/imagenes/:imagenId — eliminar imagen de OT y Cloudinary
-  @Delete(':id/imagenes/:imagenId')
-  @UseGuards(RolesGuard)
-  @Roles(Rol.ADMIN, Rol.GERENTE)
-  eliminarImagen(
-    @Param('id') id: string,
-    @Param('imagenId') imagenId: string,
-  ) {
-    return this.ordenesService.eliminarImagen(id, imagenId);
   }
 }

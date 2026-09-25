@@ -37,7 +37,8 @@ function calcularTotales(items: ItemCotizacionDto[], metodoPago?: string): Total
 }
 
 
-const LOGO_CLOUDINARY_URL = 'https://res.cloudinary.com/dv5xr5pyk/image/upload/v1783383891/brand/hidrofluid-logo.png';
+// El logo lo sirve la propia web (apps/web/public), sin depender de un CDN externo
+const logoUrl = () => `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/hidrofluid-logo-v2.png`;
 
 @Injectable()
 export class CotizacionesService {
@@ -250,7 +251,7 @@ export class CotizacionesService {
 <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;border-radius:16px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.12);">
   <tr>
     <td style="background:#ffffff;padding:32px 40px 24px;text-align:center;border-bottom:3px solid #1565c0;">
-      <img src="${LOGO_CLOUDINARY_URL}" alt="Hidrofluid Service S.A.C." style="height:90px;max-width:300px;object-fit:contain;display:block;margin:0 auto;" />
+      <img src="${logoUrl()}" alt="Hidrofluid Service S.A.C." style="height:90px;max-width:300px;object-fit:contain;display:block;margin:0 auto;" />
     </td>
   </tr>
   <tr>

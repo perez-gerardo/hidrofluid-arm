@@ -12,13 +12,13 @@ import type { Rol, User } from '@/types/domain';
 const ROL_CONFIG: Record<Rol, { label: string; descripcion: string; color: string; badge: string }> = {
   ADMIN: {
     label: 'Administrador',
-    descripcion: 'Acceso total: usuarios, configuracion, reportes y todo el sistema.',
+    descripcion: 'Acceso total: usuarios, configuración y todo el sistema.',
     color: 'text-amber-400',
     badge: 'bg-amber-400/10 text-amber-400 border-amber-400/20',
   },
   GERENTE: {
     label: 'Gerente',
-    descripcion: 'Gestiona clientes, cotizaciones, OTs y marketing. Sin acceso a usuarios.',
+    descripcion: 'Gestiona prospectos, clientes, cotizaciones, OTs y calendario. Sin acceso a usuarios.',
     color: 'text-cyan-400',
     badge: 'bg-cyan-400/10 text-cyan-400 border-cyan-400/20',
   },
@@ -491,7 +491,7 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-text-primary tracking-tight">Personal</h1>
+          <h1 className="text-3xl font-bold text-text-primary tracking-tight">Usuarios</h1>
           <p className="text-text-secondary mt-1">
             Gestiona usuarios, roles y accesos al sistema.
           </p>
