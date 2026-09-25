@@ -6,33 +6,42 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import {
-  BarChart3,
-  Bot,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   FileText,
-  Image as ImageIcon,
   LayoutDashboard,
   LogOut,
+  MapPinned,
   UserCog,
   Users,
-  Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ThemeColorPicker from '@/components/settings/ThemeColorPicker';
 import type { Rol } from '@/types/domain';
 
-const navItems: { href: string; label: string; icon: typeof LayoutDashboard; roles: Rol[] }[] = [
-  { href: '/dashboard',        label: 'Dashboard',           icon: LayoutDashboard, roles: ['ADMIN', 'GERENTE'] },
-  { href: '/clientes',         label: 'Clientes (CRM)',       icon: Users,           roles: ['ADMIN', 'GERENTE'] },
-  { href: '/cotizaciones',     label: 'Cotizaciones',         icon: FileText,        roles: ['ADMIN', 'GERENTE'] },
-  { href: '/ordenes',          label: 'Órdenes de Trabajo',   icon: ClipboardList,   roles: ['ADMIN', 'GERENTE', 'TECNICO'] },
-  { href: '/staff',            label: 'Personal / RRHH',      icon: UserCog,         roles: ['ADMIN', 'GERENTE'] },
-  { href: '/agentes',          label: 'Agentes (IA)',          icon: Bot,             roles: ['ADMIN', 'GERENTE'] },
-  { href: '/contenido',        label: 'Banco de Contenido',   icon: ImageIcon,       roles: ['ADMIN', 'GERENTE'] },
-  { href: '/automatizaciones', label: 'Automatizaciones',     icon: Zap,             roles: ['ADMIN', 'GERENTE'] },
-  { href: '/reportes',         label: 'Reportes',             icon: BarChart3,       roles: ['ADMIN', 'GERENTE'] },
+type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; roles: Rol[] };
+
+// Agrupado por los pilares del sistema ARM: captar → convertir → operar
+const secciones: { titulo: string | null; items: NavItem[] }[] = [
+  { titulo: null, items: [
+    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'GERENTE'] },
+  ] },
+  { titulo: 'Captar', items: [
+    { href: '/prospeccion', label: 'Prospección', icon: MapPinned, roles: ['ADMIN', 'GERENTE'] },
+  ] },
+  { titulo: 'Convertir', items: [
+    { href: '/clientes', label: 'Clientes y leads', icon: Users, roles: ['ADMIN', 'GERENTE'] },
+    { href: '/cotizaciones', label: 'Cotizaciones', icon: FileText, roles: ['ADMIN', 'GERENTE'] },
+  ] },
+  { titulo: 'Operar', items: [
+    { href: '/ordenes', label: 'Órdenes de trabajo', icon: ClipboardList, roles: ['ADMIN', 'GERENTE', 'TECNICO'] },
+    { href: '/calendario', label: 'Calendario', icon: CalendarDays, roles: ['ADMIN', 'GERENTE', 'TECNICO'] },
+  ] },
+  { titulo: 'Configuración', items: [
+    { href: '/staff', label: 'Usuarios', icon: UserCog, roles: ['ADMIN', 'GERENTE'] },
+  ] },
 ];
 
 export default function Sidebar() {
@@ -41,8 +50,11 @@ export default function Sidebar() {
   const { data: session } = useSession();
   const rol = (session?.user as { rol?: Rol })?.rol;
 
-  const itemsVisibles = useMemo(
-    () => (rol ? navItems.filter((item) => item.roles.includes(rol)) : navItems),
+  const seccionesVisibles = useMemo(
+    () =>
+      secciones
+        .map((sec) => ({ ...sec, items: rol ? sec.items.filter((item) => item.roles.includes(rol)) : sec.items }))
+        .filter((sec) => sec.items.length > 0),
     [rol],
   );
 
@@ -84,8 +96,12 @@ export default function Sidebar() {
 
       {/* Navegación */}
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-3">
-        <div className={cn('space-y-0.5', open ? 'px-2' : 'px-1.5')}>
-          {itemsVisibles.map((item) => {
+        {seccionesVisibles.map((sec) => (
+        <div key={sec.titulo ?? 'inicio'} className={cn('space-y-0.5 pb-2', open ? 'px-2' : 'px-1.5')}>
+          {sec.titulo && open && (
+            <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-widest text-text-secondary/70">{sec.titulo}</p>
+          )}
+          {sec.items.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
             return (
               <Link
@@ -114,6 +130,7 @@ export default function Sidebar() {
             );
           })}
         </div>
+        ))}
       </nav>
 
       {/* Footer */}

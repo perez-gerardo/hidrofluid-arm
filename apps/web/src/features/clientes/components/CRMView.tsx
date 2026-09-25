@@ -1,10 +1,31 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Building2, Download, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Printer, Search, Trash2, User, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Building2, Download, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Printer, Search, Trash2, User, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import api, { cachedGet } from '@/lib/api';
-import type { Cliente, Cotizacion, TipoCliente } from '@/types/domain';
+import api, { cachedGet, clearApiCache } from '@/lib/api';
+import type { Cliente, Cotizacion, EtapaComercial, TipoCliente } from '@/types/domain';
+
+const ETAPAS: { valor: EtapaComercial; etiqueta: string; singular: string; clase: string }[] = [
+  { valor: 'PROSPECTO', etiqueta: 'Prospectos', singular: 'Prospecto', clase: 'bg-slate-500/15 text-slate-400' },
+  { valor: 'LEAD', etiqueta: 'Leads', singular: 'Lead', clase: 'bg-amber-500/15 text-amber-500' },
+  { valor: 'CALIFICADO', etiqueta: 'Calificados', singular: 'Calificado', clase: 'bg-violet-500/15 text-violet-500' },
+  { valor: 'CLIENTE', etiqueta: 'Clientes', singular: 'Cliente', clase: 'bg-emerald-500/15 text-emerald-500' },
+  { valor: 'PERDIDO', etiqueta: 'Perdidos', singular: 'Perdido', clase: 'bg-red-500/15 text-red-400' },
+];
+
+const ORIGEN: Record<string, string> = {
+  GEO: 'Prospección geográfica',
+  META_LEAD: 'Formulario de Meta',
+  WHATSAPP: 'WhatsApp',
+  REFERIDO: 'Referido',
+  MANUAL: 'Registro manual',
+};
+
+function BadgeEtapa({ etapa }: { etapa: EtapaComercial }) {
+  const e = ETAPAS.find((x) => x.valor === etapa);
+  return <span className={cn('rounded-full px-2 py-0.5 text-xs font-bold', e?.clase)}>{e?.singular ?? etapa}</span>;
+}
 
 interface ListaClientes {
   datos: Cliente[];
@@ -393,6 +414,37 @@ export default function CRMView() {
   const [clienteAccion, setClienteAccion] = useState<Cliente | null>(null);
   const [accion, setAccion] = useState<'detalle' | 'cotizacion' | 'opciones' | null>(null);
   const [mensaje, setMensaje] = useState('');
+  const [etapaFiltro, setEtapaFiltro] = useState<'TODAS' | EtapaComercial>('TODAS');
+  const [conteo, setConteo] = useState<Record<EtapaComercial, number> | null>(null);
+
+  const cargarConteo = useCallback(async () => {
+    try {
+      const { data } = await api.get<Record<EtapaComercial, number>>('/api/v1/clientes/pipeline');
+      setConteo(data);
+    } catch {
+      setConteo(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void cargarConteo();
+  }, [cargarConteo]);
+
+  const cambiarEtapa = async (cliente: Cliente, etapa: EtapaComercial) => {
+    try {
+      const { data } = await api.patch<Cliente>(`/api/v1/clientes/${cliente.id}/etapa`, { etapa });
+      clearApiCache('/api/v1/clientes');
+      setClientes((actuales) =>
+        etapaFiltro === 'TODAS' ? actuales.map((c) => (c.id === cliente.id ? data : c)) : actuales.filter((c) => c.id !== cliente.id),
+      );
+      setClienteAccion(data);
+      setMensaje(`${cliente.nombre} ahora está en la etapa ${etapa.toLowerCase()}.`);
+      setAccion('detalle');
+      void cargarConteo();
+    } catch {
+      setMensaje('No se pudo cambiar la etapa.');
+    }
+  };
 
   const cargarClientes = useCallback(async () => {
     setCargando(true);
@@ -401,6 +453,7 @@ export default function CRMView() {
       const params = new URLSearchParams();
       if (buscar) params.set('buscar', buscar);
       if (tipoFiltro !== 'TODOS') params.set('tipoCliente', tipoFiltro);
+      if (etapaFiltro !== 'TODAS') params.set('etapa', etapaFiltro);
       params.set('pagina', String(pagina));
       params.set('limite', '20');
       const { data } = await cachedGet<ListaClientes>(`/api/v1/clientes?${params}`, {
@@ -414,7 +467,7 @@ export default function CRMView() {
     } finally {
       setCargando(false);
     }
-  }, [buscar, pagina, tipoFiltro]);
+  }, [buscar, pagina, tipoFiltro, etapaFiltro]);
 
   useEffect(() => {
     cargarClientes();
@@ -450,8 +503,9 @@ export default function CRMView() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-text-primary tracking-tight">Gestion de Clientes</h1>
-          <p className="text-text-secondary mt-1">{cargando ? 'Cargando...' : `${total} clientes registrados`}</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">Convertir · CRM</p>
+          <h1 className="text-3xl font-bold text-text-primary tracking-tight">Clientes y leads</h1>
+          <p className="text-text-secondary mt-1">{cargando ? 'Cargando...' : `${total} contactos en esta vista`}</p>
         </div>
         <button onClick={() => setMostrarModal(true)} className="flex items-center gap-2 bg-brand-copper hover:bg-brand-copper-hover text-bg-main px-4 py-2 rounded-xl transition-all glow-copper font-bold text-sm">
           <Plus className="w-4 h-4" />
@@ -459,11 +513,31 @@ export default function CRMView() {
         </button>
       </div>
 
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+        <button
+          onClick={() => { setEtapaFiltro('TODAS'); setPagina(1); }}
+          className={cn('glass-card p-3 text-left transition-colors', etapaFiltro === 'TODAS' && 'ring-2 ring-brand-copper')}
+        >
+          <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Todos</p>
+          <p className="text-2xl font-bold text-text-primary">{conteo ? Object.values(conteo).reduce((a, b) => a + b, 0) : '–'}</p>
+        </button>
+        {ETAPAS.map((e) => (
+          <button
+            key={e.valor}
+            onClick={() => { setEtapaFiltro(e.valor); setPagina(1); }}
+            className={cn('glass-card p-3 text-left transition-colors', etapaFiltro === e.valor && 'ring-2 ring-brand-copper')}
+          >
+            <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">{e.etiqueta}</p>
+            <p className="text-2xl font-bold text-text-primary">{conteo?.[e.valor] ?? '–'}</p>
+          </button>
+        ))}
+      </div>
+
       <div className="glass-card overflow-hidden">
         <div className="p-4 border-b border-border-subtle flex items-center gap-4 bg-white/5">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary" />
-            <input type="text" value={buscandoInput} onChange={(e) => setBuscandoInput(e.target.value)} placeholder="Buscar por nombre, RUC, email..." className="w-full bg-bg-main border border-border-subtle rounded-lg py-1.5 pl-10 pr-4 text-sm focus:outline-none focus:border-brand-copper/50 transition-colors" />
+            <input type="text" value={buscandoInput} onChange={(e) => setBuscandoInput(e.target.value)} placeholder="Buscar por nombre, RUC, rubro, distrito..." className="w-full bg-bg-main border border-border-subtle rounded-lg py-1.5 pl-10 pr-4 text-sm focus:outline-none focus:border-brand-copper/50 transition-colors" />
           </div>
           <button onClick={() => setMostrarFiltros((actual) => !actual)} className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-subtle text-sm text-text-secondary hover:bg-white/5 transition-colors">
             <Filter className="w-4 h-4" />
@@ -493,16 +567,17 @@ export default function CRMView() {
               <tr className="bg-white/5">
                 <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Cliente</th>
                 <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Tipo</th>
-                <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">RUC</th>
+                <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Etapa</th>
+                <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Puntaje</th>
                 <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Telefono</th>
                 <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
               {cargando ? (
-                <tr><td colSpan={5} className="px-6 py-16 text-center"><Loader2 className="w-6 h-6 animate-spin text-brand-copper mx-auto" /></td></tr>
+                <tr><td colSpan={6} className="px-6 py-16 text-center"><Loader2 className="w-6 h-6 animate-spin text-brand-copper mx-auto" /></td></tr>
               ) : clientes.length === 0 ? (
-                <tr><td colSpan={5} className="px-6 py-16 text-center text-text-secondary text-sm">{buscar ? `Sin resultados para "${buscar}"` : 'Sin clientes registrados. Crea el primero.'}</td></tr>
+                <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary text-sm">{buscar ? `Sin resultados para "${buscar}"` : 'Sin clientes registrados. Crea el primero.'}</td></tr>
               ) : (
                 clientes.map((cliente) => (
                   <tr key={cliente.id} className="hover:bg-white/5 transition-colors group">
@@ -511,13 +586,14 @@ export default function CRMView() {
                         <div className="w-10 h-10 rounded-lg bg-brand-copper/10 flex items-center justify-center text-brand-copper font-bold text-sm shrink-0">{cliente.nombre.charAt(0).toUpperCase()}</div>
                         <div>
                           <p className="text-sm font-semibold text-text-primary">{cliente.nombre}</p>
-                          <p className="text-xs text-text-secondary">{cliente.email ?? '-'}</p>
+                          <p className="text-xs text-text-secondary">{[cliente.rubro, cliente.distrito].filter(Boolean).join(' · ') || cliente.email || '-'}</p>
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4"><BadgeTipo tipo={cliente.tipoCliente} /></td>
-                    <td className="px-6 py-4 text-sm text-text-secondary font-mono">{cliente.ruc ?? '-'}</td>
-                    <td className="px-6 py-4 text-sm text-text-secondary">{cliente.telefono}</td>
+                    <td className="px-6 py-4"><BadgeEtapa etapa={cliente.etapa} /></td>
+                    <td className="px-6 py-4 text-sm font-bold text-text-primary">{cliente.etapa === 'CLIENTE' && !cliente.puntaje ? '–' : cliente.puntaje}</td>
+                    <td className="px-6 py-4 text-sm text-text-secondary">{cliente.telefono ?? '-'}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1 opacity-100 transition-opacity">
                         <button
@@ -565,10 +641,22 @@ export default function CRMView() {
               <div className="space-y-3 p-6 text-sm text-text-secondary">
                 {mensaje && <p className="rounded-xl border border-brand-copper/20 bg-brand-copper/10 p-3 text-brand-copper">{mensaje}</p>}
                 <p><span className="font-bold text-text-primary">Tipo:</span> {clienteAccion.tipoCliente === 'EMPRESA' ? 'Empresa' : 'Persona natural'}</p>
-                <p><span className="font-bold text-text-primary">Telefono:</span> {clienteAccion.telefono}</p>
+                <p><span className="font-bold text-text-primary">Etapa:</span> <BadgeEtapa etapa={clienteAccion.etapa} /> · <span className="font-bold text-text-primary">Origen:</span> {ORIGEN[clienteAccion.origen] ?? clienteAccion.origen}</p>
+                {(clienteAccion.rubro || clienteAccion.distrito) && (
+                  <p><span className="font-bold text-text-primary">Rubro / distrito:</span> {[clienteAccion.rubro, clienteAccion.distrito].filter(Boolean).join(' · ')}</p>
+                )}
+                <p><span className="font-bold text-text-primary">Telefono:</span> {clienteAccion.telefono ?? 'Sin teléfono'}</p>
                 <p><span className="font-bold text-text-primary">Email:</span> {clienteAccion.email ?? 'Sin email'}</p>
                 <p><span className="font-bold text-text-primary">RUC:</span> {clienteAccion.ruc ?? 'No registrado'}</p>
                 <p><span className="font-bold text-text-primary">Direccion:</span> {clienteAccion.direccion ?? 'No registrada'}</p>
+                {clienteAccion.puntajeRazones && clienteAccion.puntajeRazones.length > 0 && (
+                  <div className="rounded-xl border border-border-subtle p-3">
+                    <p className="mb-1 font-bold text-text-primary">Puntaje {clienteAccion.puntaje}: por qué</p>
+                    {clienteAccion.puntajeRazones.map((r) => (
+                      <p key={r.regla} className="text-xs"><span className="font-semibold text-text-primary">+{r.puntos}</span> {r.detalle}</p>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {accion === 'opciones' && (
@@ -576,6 +664,16 @@ export default function CRMView() {
                 {mensaje && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">{mensaje}</p>}
                 <button onClick={() => setAccion('detalle')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><Eye className="h-4 w-4 text-brand-copper" />Ver datos completos</button>
                 <button onClick={() => setAccion('cotizacion')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><FileText className="h-4 w-4 text-brand-verdigris" />Crear cotizacion</button>
+                <div className="rounded-xl border border-border-subtle p-3">
+                  <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-secondary"><ArrowRight className="h-3.5 w-3.5" />Mover en el embudo</p>
+                  <div className="flex flex-wrap gap-2">
+                    {ETAPAS.filter((e) => e.valor !== clienteAccion.etapa).map((e) => (
+                      <button key={e.valor} onClick={() => void cambiarEtapa(clienteAccion, e.valor)} className={cn('rounded-lg px-3 py-1.5 text-xs font-bold', e.clase)}>
+                        {e.singular}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <button onClick={() => void desactivar(clienteAccion)} className="w-full flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-left text-sm text-red-300 hover:bg-red-500/20"><Trash2 className="h-4 w-4" />Desactivar cliente</button>
               </div>
             )}

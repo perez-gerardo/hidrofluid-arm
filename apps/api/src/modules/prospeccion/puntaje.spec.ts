@@ -36,6 +36,7 @@ describe('Puntaje de ajuste de prospectos (reglas explicables)', () => {
   it('normaliza teléfonos peruanos: quita +51, espacios y toma el primero de una lista', () => {
     expect(normalizarTelefono('+51 987 654 321')).toBe('987654321');
     expect(normalizarTelefono('01 3365182; 999888777')).toBe('013365182');
+    expect(normalizarTelefono('+51 1 3540275')).toBe('013540275');
     expect(normalizarTelefono('123')).toBeNull();
     expect(normalizarTelefono(undefined)).toBeNull();
   });

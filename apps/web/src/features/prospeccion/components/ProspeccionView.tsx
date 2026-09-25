@@ -1,0 +1,302 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckSquare, Globe, Loader2, MapPin, Phone, Search, Send, Square, X } from 'lucide-react';
+import api, { clearApiCache } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import type { ResultadoBusquedaGeo } from '@/types/domain';
+
+const MapaProspectos = dynamic(() => import('./MapaProspectos'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full min-h-[420px] items-center justify-center text-text-secondary">
+      <Loader2 className="h-6 w-6 animate-spin" />
+    </div>
+  ),
+});
+
+interface RubroOpcion {
+  id: string;
+  nombre: string;
+  motivo: string;
+  prioridad: 'ALTA' | 'MEDIA';
+}
+
+type Resultado = ResultadoBusquedaGeo & { fuente: 'OVERPASS' | 'NOMINATIM' };
+
+// Rubro objetivo + cercanía ya dan ~35; 40 exige además un dato de contacto para llamar
+const PUNTAJE_CALIFICADO = 40;
+
+function colorBadge(puntaje: number) {
+  if (puntaje >= PUNTAJE_CALIFICADO) return 'bg-emerald-500/15 text-emerald-500';
+  if (puntaje >= 30) return 'bg-amber-500/15 text-amber-500';
+  return 'bg-white/10 text-text-secondary';
+}
+
+function mensajeError(err: unknown, porDefecto: string) {
+  const m = (err as { response?: { data?: { mensaje?: string | string[] } } })?.response?.data?.mensaje;
+  return Array.isArray(m) ? m.join('. ') : (m ?? porDefecto);
+}
+
+export default function ProspeccionView() {
+  const [rubros, setRubros] = useState<RubroOpcion[]>([]);
+  const [ubicacion, setUbicacion] = useState('Santa Anita, Lima');
+  const [rubro, setRubro] = useState('lavadero');
+  const [radioKm, setRadioKm] = useState(5);
+  const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  const [activoId, setActivoId] = useState<string | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  const [importando, setImportando] = useState(false);
+  const [error, setError] = useState('');
+  const [mensaje, setMensaje] = useState('');
+
+  useEffect(() => {
+    api.get<RubroOpcion[]>('/api/v1/prospeccion/rubros').then((r) => setRubros(r.data)).catch(() => setRubros([]));
+  }, []);
+
+  const negocios = useMemo(() => resultado?.negocios ?? [], [resultado]);
+  const calificados = negocios.filter((n) => n.puntaje >= PUNTAJE_CALIFICADO && !n.yaEnCrm);
+  const rubroActual = rubros.find((r) => r.id === rubro);
+
+  const buscar = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setBuscando(true);
+    setError('');
+    setMensaje('');
+    try {
+      const { data } = await api.post<Resultado>('/api/v1/prospeccion/buscar', { ubicacion, rubro, radioKm });
+      setResultado(data);
+      setSeleccion(new Set(data.negocios.filter((n) => n.puntaje >= PUNTAJE_CALIFICADO && !n.yaEnCrm).map((n) => n.osmId)));
+      setActivoId(null);
+      if (data.negocios.length === 0) setMensaje('No se encontraron negocios de ese rubro en la zona. Prueba ampliando el radio.');
+    } catch (err) {
+      setError(mensajeError(err, 'No se pudo completar la búsqueda.'));
+    } finally {
+      setBuscando(false);
+    }
+  };
+
+  const alternar = (osmId: string) => {
+    setSeleccion((prev) => {
+      const nueva = new Set(prev);
+      if (nueva.has(osmId)) nueva.delete(osmId);
+      else nueva.add(osmId);
+      return nueva;
+    });
+  };
+
+  const importar = async () => {
+    if (!resultado || seleccion.size === 0) return;
+    setImportando(true);
+    setError('');
+    try {
+      const { data } = await api.post<{ importados: number; omitidos: number }>('/api/v1/prospeccion/importar', {
+        busquedaId: resultado.busquedaId,
+        osmIds: [...seleccion],
+      });
+      setResultado({
+        ...resultado,
+        negocios: resultado.negocios.map((n) => (seleccion.has(n.osmId) ? { ...n, yaEnCrm: true } : n)),
+      });
+      setSeleccion(new Set());
+      clearApiCache('/api/v1/clientes');
+      setMensaje(
+        `${data.importados} prospecto(s) enviados al CRM${data.omitidos ? ` (${data.omitidos} ya estaban registrados)` : ''}. Los verás en Clientes → Prospectos.`,
+      );
+    } catch (err) {
+      setError(mensajeError(err, 'No se pudieron enviar los prospectos al CRM.'));
+    } finally {
+      setImportando(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">Captar · Geo-scraper</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-text-primary">Búsqueda de negocios por ubicación</h1>
+        <p className="mt-1 text-text-secondary">
+          Encuentra empresas de la zona que usan los equipos que Hidrofluid atiende y envía las mejor puntuadas al CRM.
+        </p>
+      </div>
+
+      <form onSubmit={buscar} className="glass-card grid grid-cols-1 gap-4 p-4 md:grid-cols-[1.4fr_1.2fr_1fr_auto] md:items-end">
+        <label className="block space-y-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Ubicación</span>
+          <input
+            value={ubicacion}
+            onChange={(e) => setUbicacion(e.target.value)}
+            placeholder="Ej. Ate, Lima"
+            className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2.5 text-sm text-text-primary"
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tipo de negocio</span>
+          <select
+            value={rubro}
+            onChange={(e) => setRubro(e.target.value)}
+            className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2.5 text-sm text-text-primary"
+          >
+            {(rubros.length ? rubros : [{ id: 'lavadero', nombre: 'Lavaderos de autos' } as RubroOpcion]).map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Radio: {radioKm} km</span>
+          <input
+            type="range"
+            min={1}
+            max={20}
+            value={radioKm}
+            onChange={(e) => setRadioKm(Number(e.target.value))}
+            className="w-full accent-[var(--accent-primary)]"
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={buscando || ubicacion.trim().length < 2}
+          className="flex items-center justify-center gap-2 rounded-xl bg-brand-copper px-5 py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
+        >
+          {buscando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+          {buscando ? 'Buscando…' : 'Buscar'}
+        </button>
+        {rubroActual && (
+          <p className="text-xs text-text-secondary md:col-span-4">
+            Por qué es cliente potencial: <span className="text-text-primary">{rubroActual.motivo}</span>
+          </p>
+        )}
+      </form>
+
+      {error && (
+        <div className="flex items-center justify-between rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+          <span>{error}</span>
+          <button onClick={() => setError('')}><X className="h-4 w-4" /></button>
+        </div>
+      )}
+      {mensaje && (
+        <div className="flex items-center justify-between rounded-xl border border-brand-copper/20 bg-brand-copper/10 p-3 text-sm text-brand-copper">
+          <span>{mensaje}</span>
+          <button onClick={() => setMensaje('')}><X className="h-4 w-4" /></button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <div className="glass-card overflow-hidden lg:col-span-3" style={{ height: 520 }}>
+          <MapaProspectos
+            centro={resultado?.centro ?? null}
+            radioMetros={resultado?.radioMetros ?? radioKm * 1000}
+            negocios={negocios}
+            seleccion={seleccion}
+            activoId={activoId}
+            onToggle={alternar}
+          />
+        </div>
+
+        <div className="glass-card flex flex-col lg:col-span-2" style={{ height: 520 }}>
+          <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+            <div>
+              <p className="text-sm font-bold text-text-primary">Resultados · {negocios.length} negocios</p>
+              {resultado && (
+                <p className="text-xs text-text-secondary">
+                  Fuente: OpenStreetMap ({resultado.fuente === 'OVERPASS' ? 'Overpass' : 'Nominatim, respaldo'})
+                </p>
+              )}
+            </div>
+            {negocios.length > 0 && (
+              <button
+                onClick={() => setSeleccion(new Set(calificados.map((n) => n.osmId)))}
+                className="rounded-lg border border-border-subtle px-2.5 py-1 text-xs text-text-secondary hover:bg-white/5"
+              >
+                Marcar calificados ({calificados.length})
+              </button>
+            )}
+          </div>
+
+          <ul className="flex-1 divide-y divide-border-subtle overflow-y-auto">
+            {!resultado && (
+              <li className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-sm text-text-secondary">
+                <MapPin className="h-8 w-8 opacity-40" />
+                Elige una ubicación y un tipo de negocio para empezar.
+              </li>
+            )}
+            {negocios.map((n) => {
+              const elegido = seleccion.has(n.osmId);
+              return (
+                <li
+                  key={n.osmId}
+                  onMouseEnter={() => setActivoId(n.osmId)}
+                  className={cn('px-4 py-3 transition-colors', n.osmId === activoId && 'bg-white/5')}
+                >
+                  <div className="flex items-start gap-3">
+                    <button
+                      disabled={n.yaEnCrm}
+                      onClick={() => alternar(n.osmId)}
+                      title={n.yaEnCrm ? 'Ya está en el CRM' : elegido ? 'Quitar de la selección' : 'Seleccionar'}
+                      className="mt-0.5 text-text-secondary disabled:opacity-30"
+                    >
+                      {elegido ? <CheckSquare className="h-4 w-4 text-brand-copper" /> : <Square className="h-4 w-4" />}
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-semibold text-text-primary">{n.nombre}</p>
+                        <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-bold', colorBadge(n.puntaje))}>
+                          {n.puntaje}/50
+                        </span>
+                      </div>
+                      <p className="text-xs text-text-secondary">
+                        {n.distrito ?? 'Distrito sin dato'} · {n.distanciaKm} km de la sede
+                        {n.yaEnCrm && <span className="ml-2 font-semibold text-emerald-500">En CRM</span>}
+                      </p>
+                      <div className="mt-1 flex flex-wrap gap-3 text-xs text-text-secondary">
+                        {n.telefono && (
+                          <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{n.telefono}</span>
+                        )}
+                        {n.sitioWeb && (
+                          <a href={n.sitioWeb} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-text-primary">
+                            <Globe className="h-3 w-3" />Web
+                          </a>
+                        )}
+                      </div>
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-xs text-brand-copper">¿Por qué este puntaje?</summary>
+                        <ul className="mt-1 space-y-0.5">
+                          {n.razones.map((r) => (
+                            <li key={r.regla} className="text-xs text-text-secondary">
+                              <span className="font-semibold text-text-primary">+{r.puntos}</span> {r.detalle}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="flex items-center justify-between gap-3 border-t border-border-subtle px-4 py-3">
+            <p className="text-xs text-text-secondary">{seleccion.size} seleccionado(s)</p>
+            <button
+              onClick={importar}
+              disabled={importando || seleccion.size === 0}
+              className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {importando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              Enviar calificados al CRM
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p className="text-xs text-text-secondary">
+        Primer contacto: llamada, correo o visita. La política de WhatsApp Business no permite escribir por WhatsApp a quien no dio su
+        consentimiento; esos contactos se captan con anuncios de Meta que invitan a escribir.
+      </p>
+    </div>
+  );
+}

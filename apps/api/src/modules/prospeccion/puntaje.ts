@@ -58,5 +58,7 @@ export function normalizarTelefono(valor?: string | null): string | null {
   const primero = valor.split(/[;,/]/)[0];
   let digitos = primero.replace(/\D/g, '');
   if (digitos.startsWith('51') && digitos.length > 9) digitos = digitos.slice(2);
+  // Fijo de Lima guardado como +51 1 XXXXXXX: se devuelve con su prefijo 01
+  if (digitos.length === 8 && digitos.startsWith('1')) digitos = `0${digitos}`;
   return digitos.length >= 7 ? digitos : null;
 }
