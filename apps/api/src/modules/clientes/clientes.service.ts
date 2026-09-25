@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Prisma } from '@prisma/client';
+import { EtapaComercial, Prisma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CacheService } from '@/modules/cache/cache.service';
 import { CreateClienteDto } from './dto/create-cliente.dto';
@@ -26,6 +26,18 @@ const CLIENTE_SELECT = {
   direccion: true,
   notas: true,
   activo: true,
+  etapa: true,
+  origen: true,
+  rubro: true,
+  distrito: true,
+  lat: true,
+  lng: true,
+  sitioWeb: true,
+  whatsapp: true,
+  whatsappOptIn: true,
+  puntaje: true,
+  puntajeRazones: true,
+  primerContactoAt: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.ClienteSelect;
@@ -60,10 +72,10 @@ export class ClientesService {
   }
 
   async listar(query: QueryClienteDto) {
-    const { buscar, tipoCliente, activo = true, pagina = 1, limite = 20 } = query;
+    const { buscar, tipoCliente, etapa, activo = true, pagina = 1, limite = 20 } = query;
 
     // Solo cachear la consulta por defecto (sin filtros de búsqueda) — la más frecuente
-    const esQueryBase = !buscar && !tipoCliente && pagina === 1;
+    const esQueryBase = !buscar && !tipoCliente && !etapa && pagina === 1;
     const clave = `clientes:lista:${activo}:${limite}`;
     if (esQueryBase) {
       const cacheado = await this.cache.obtener<{ datos: unknown[]; meta: unknown }>(clave);
@@ -73,6 +85,7 @@ export class ClientesService {
     const where: Prisma.ClienteWhereInput = {
       activo,
       ...(tipoCliente && { tipoCliente }),
+      ...(etapa && { etapa }),
       ...(buscar && {
         OR: [
           { nombre: { contains: buscar, mode: 'insensitive' } },
@@ -80,6 +93,8 @@ export class ClientesService {
           { ruc: { contains: buscar } },
           { email: { contains: buscar, mode: 'insensitive' } },
           { telefono: { contains: buscar } },
+          { rubro: { contains: buscar, mode: 'insensitive' } },
+          { distrito: { contains: buscar, mode: 'insensitive' } },
         ],
       }),
     };
@@ -89,7 +104,7 @@ export class ClientesService {
       this.prisma.cliente.findMany({
         where,
         select: CLIENTE_SELECT,
-        orderBy: { createdAt: 'desc' },
+        orderBy: etapa && etapa !== EtapaComercial.CLIENTE ? [{ puntaje: 'desc' }, { createdAt: 'desc' }] : { createdAt: 'desc' },
         skip: (pagina - 1) * limite,
         take: limite,
       }),
@@ -166,11 +181,36 @@ export class ClientesService {
     return actualizado;
   }
 
+  /** Cantidad de contactos activos por etapa del embudo comercial */
+  async pipeline() {
+    const grupos = await this.prisma.cliente.groupBy({
+      by: ['etapa'],
+      where: { activo: true },
+      _count: { _all: true },
+    });
+    const conteo = Object.fromEntries(Object.values(EtapaComercial).map((e) => [e, 0])) as Record<EtapaComercial, number>;
+    for (const g of grupos) conteo[g.etapa] = g._count._all;
+    return conteo;
+  }
+
+  async cambiarEtapa(id: string, etapa: EtapaComercial) {
+    const actual = await this.buscarPorId(id);
+    const actualizado = await this.prisma.cliente.update({
+      where: { id },
+      data: {
+        etapa,
+        // El primer paso fuera de PROSPECTO marca el primer contacto (métrica de tiempo de respuesta)
+        ...(actual.etapa === EtapaComercial.PROSPECTO && etapa !== EtapaComercial.PROSPECTO && !actual.primerContactoAt
+          ? { primerContactoAt: new Date() }
+          : {}),
+      },
+      select: CLIENTE_SELECT,
+    });
+    await this.invalidarCache();
+    return actualizado;
+  }
+
   private async invalidarCache() {
-    await this.cache.eliminar(
-      'clientes:lista:true:20',
-      'clientes:lista:false:20',
-      'clientes:lista:undefined:20',
-    );
+    await this.cache.eliminarPrefijo('clientes:');
   }
 }

@@ -13,6 +13,8 @@ import { OrdenesModule } from './modules/ordenes/ordenes.module';
 import { UsersModule } from './modules/users/users.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { MetaModule } from './modules/meta/meta.module';
+import { ProspeccionModule } from './modules/prospeccion/prospeccion.module';
+import { ActividadesModule } from './modules/actividades/actividades.module';
 
 @Module({
   imports: [
@@ -48,6 +50,8 @@ import { MetaModule } from './modules/meta/meta.module';
     UsersModule,
     DashboardModule,
     MetaModule,
+    ProspeccionModule,
+    ActividadesModule,
   ],
   providers: [
     // ThrottlerModule.forRoot() solo registra la configuración — sin este guard global,

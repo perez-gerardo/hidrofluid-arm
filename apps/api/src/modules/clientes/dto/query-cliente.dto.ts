@@ -1,6 +1,6 @@
 import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { TipoCliente } from '@prisma/client';
+import { EtapaComercial, TipoCliente } from '@prisma/client';
 
 export class QueryClienteDto {
   @IsOptional()
@@ -10,6 +10,10 @@ export class QueryClienteDto {
   @IsOptional()
   @IsEnum(TipoCliente)
   tipoCliente?: TipoCliente;
+
+  @IsOptional()
+  @IsEnum(EtapaComercial)
+  etapa?: EtapaComercial;
 
   // @Type(() => Boolean) NO sirve para query strings: Boolean("false") es true (string no vacío),
   // así que ?activo=false terminaba filtrando por activos en vez de inactivos. Se compara contra

@@ -34,4 +34,10 @@ export class CacheService {
   async eliminar(...claves: string[]): Promise<void> {
     for (const clave of claves) this.entradas.delete(clave);
   }
+
+  async eliminarPrefijo(prefijo: string): Promise<void> {
+    for (const clave of this.entradas.keys()) {
+      if (clave.startsWith(prefijo)) this.entradas.delete(clave);
+    }
+  }
 }

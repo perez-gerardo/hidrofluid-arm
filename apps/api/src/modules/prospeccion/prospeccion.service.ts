@@ -1,0 +1,132 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { EtapaComercial, OrigenContacto, Prisma, TipoCliente } from '@prisma/client';
+import { PrismaService } from '@/modules/prisma/prisma.service';
+import { CacheService } from '@/modules/cache/cache.service';
+import { OsmService } from './osm.service';
+import { RUBROS, obtenerRubro } from './rubros';
+import { RazonPuntaje, SEDE_HIDROFLUID, calcularPuntajeAjuste, distanciaKm, normalizarTelefono } from './puntaje';
+import { BuscarProspectosDto } from './dto/buscar-prospectos.dto';
+import { ImportarProspectosDto } from './dto/importar-prospectos.dto';
+
+export interface NegocioEncontrado {
+  osmId: string;
+  nombre: string;
+  rubro: string;
+  lat: number;
+  lng: number;
+  direccion: string | null;
+  distrito: string | null;
+  telefono: string | null;
+  sitioWeb: string | null;
+  email: string | null;
+  distanciaKm: number;
+  puntaje: number;
+  razones: RazonPuntaje[];
+  yaEnCrm: boolean;
+}
+
+@Injectable()
+export class ProspeccionService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly osm: OsmService,
+    private readonly cache: CacheService,
+  ) {}
+
+  rubros() {
+    return RUBROS.map(({ id, nombre, motivo, prioridad }) => ({ id, nombre, motivo, prioridad }));
+  }
+
+  async buscar(dto: BuscarProspectosDto, usuarioId: string) {
+    const rubro = obtenerRubro(dto.rubro)!;
+    const radioMetros = (dto.radioKm ?? 5) * 1000;
+    const centro = await this.osm.geocodificar(dto.ubicacion);
+    const { lugares, fuente } = await this.osm.buscarNegocios(centro, radioMetros, rubro);
+
+    const enCrm = await this.prisma.cliente.findMany({
+      where: { osmId: { in: lugares.map((l) => l.osmId) } },
+      select: { osmId: true },
+    });
+    const idsEnCrm = new Set(enCrm.map((c) => c.osmId));
+
+    const negocios: NegocioEncontrado[] = lugares
+      .map((l) => {
+        const telefono = normalizarTelefono(l.telefono);
+        const { puntaje, razones } = calcularPuntajeAjuste({ ...l, telefono }, rubro);
+        return {
+          ...l,
+          telefono,
+          rubro: rubro.nombre,
+          distanciaKm: Math.round(distanciaKm(SEDE_HIDROFLUID, l) * 10) / 10,
+          puntaje,
+          razones,
+          yaEnCrm: idsEnCrm.has(l.osmId),
+        };
+      })
+      .sort((a, b) => b.puntaje - a.puntaje || a.distanciaKm - b.distanciaKm);
+
+    const busqueda = await this.prisma.busquedaGeo.create({
+      data: {
+        ubicacion: centro.nombre,
+        rubro: rubro.id,
+        lat: centro.lat,
+        lng: centro.lng,
+        radioMetros,
+        proveedor: fuente,
+        total: negocios.length,
+        resultados: negocios as unknown as Prisma.InputJsonValue,
+        creadoPorId: usuarioId,
+      },
+    });
+
+    return {
+      busquedaId: busqueda.id,
+      ubicacion: centro.nombre,
+      centro: { lat: centro.lat, lng: centro.lng },
+      radioMetros,
+      fuente,
+      negocios,
+    };
+  }
+
+  /** Pasa al CRM, como PROSPECTO, los negocios elegidos de una búsqueda ya guardada */
+  async importar(dto: ImportarProspectosDto) {
+    const busqueda = await this.prisma.busquedaGeo.findUnique({ where: { id: dto.busquedaId } });
+    if (!busqueda) throw new NotFoundException('Búsqueda no encontrada');
+
+    // Se importa desde lo que guardó el servidor, no desde lo que envía el navegador
+    const elegidos = (busqueda.resultados as unknown as NegocioEncontrado[]).filter((n) => dto.osmIds.includes(n.osmId));
+
+    const { count } = await this.prisma.cliente.createMany({
+      data: elegidos.map((n) => ({
+        tipoCliente: TipoCliente.EMPRESA,
+        nombre: n.nombre,
+        telefono: n.telefono,
+        email: n.email,
+        direccion: n.direccion,
+        sitioWeb: n.sitioWeb,
+        rubro: n.rubro,
+        distrito: n.distrito,
+        lat: n.lat,
+        lng: n.lng,
+        osmId: n.osmId,
+        etapa: EtapaComercial.PROSPECTO,
+        origen: OrigenContacto.GEO,
+        puntaje: n.puntaje,
+        puntajeRazones: n.razones as unknown as Prisma.InputJsonValue,
+      })),
+      skipDuplicates: true,
+    });
+
+    await this.cache.eliminarPrefijo('clientes:');
+    return { importados: count, omitidos: elegidos.length - count };
+  }
+
+  historial() {
+    return this.prisma.busquedaGeo.findMany({
+      select: { id: true, ubicacion: true, rubro: true, radioMetros: true, proveedor: true, total: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+  }
+}

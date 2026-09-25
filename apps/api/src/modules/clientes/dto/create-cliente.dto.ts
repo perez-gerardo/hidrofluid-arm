@@ -6,7 +6,7 @@ import {
   Length,
   Matches,
 } from 'class-validator';
-import { TipoCliente } from '@prisma/client';
+import { EtapaComercial, TipoCliente } from '@prisma/client';
 
 export class CreateClienteDto {
   @IsEnum(TipoCliente, { message: 'El tipo debe ser EMPRESA o PERSONA_NATURAL' })
@@ -45,4 +45,16 @@ export class CreateClienteDto {
   @IsOptional()
   @IsString()
   notas?: string;
+
+  @IsOptional()
+  @IsEnum(EtapaComercial, { message: 'Etapa inválida' })
+  etapa?: EtapaComercial;
+
+  @IsOptional()
+  @IsString()
+  rubro?: string;
+
+  @IsOptional()
+  @IsString()
+  distrito?: string;
 }
