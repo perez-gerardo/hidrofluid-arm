@@ -53,3 +53,5 @@ docker-compose.override.yml
 .claude/scheduled_tasks.lock
 # Archivos temporales de Word
 ~$*
+.runtime-logs/
+.playwright/

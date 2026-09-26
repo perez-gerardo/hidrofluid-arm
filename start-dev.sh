@@ -1,26 +1,19 @@
 #!/bin/bash
-# start-dev.sh — arrancar todo el entorno de desarrollo en Mac con un solo comando
-# Uso: ./start-dev.sh
+# Arranca el entorno de desarrollo en Mac
+# Uso: ./start-dev.sh   (requiere Docker Desktop encendido y apps/api/.env configurado)
 
 set -e
-
-# Asegura que Homebrew y Node estén en el PATH
+RAIZ="$(cd "$(dirname "$0")" && pwd)"
 eval "$(/opt/homebrew/bin/brew shellenv zsh)" 2>/dev/null || true
 
-echo "🐳  Levantando PostgreSQL y Redis..."
-docker compose up -d postgres redis
-sleep 2
+echo "Levantando PostgreSQL (Docker)..."
+docker compose up -d postgres
 
-echo "✅  Contenedores listos"
-echo ""
-echo "🚀  Iniciando Backend NestJS (puerto 3001)..."
-osascript -e 'tell app "Terminal" to do script "cd ~/Desktop/hidrofluid-service-ai/apps/api && eval \"$(/opt/homebrew/bin/brew shellenv zsh)\" && npm run start:dev"'
+echo "Iniciando API NestJS en http://localhost:3001/api/v1 ..."
+osascript -e "tell app \"Terminal\" to do script \"cd '$RAIZ/apps/api' && npm run start:dev\""
 
-sleep 2
-
-echo "🌐  Iniciando Frontend Next.js (puerto 3000)..."
-osascript -e 'tell app "Terminal" to do script "cd ~/Desktop/hidrofluid-service-ai/apps/web && eval \"$(/opt/homebrew/bin/brew shellenv zsh)\" && npm run dev"'
+echo "Iniciando web Next.js en http://localhost:3000 ..."
+osascript -e "tell app \"Terminal\" to do script \"cd '$RAIZ/apps/web' && npm run dev\""
 
 echo ""
-echo "✅  Abre http://localhost:3000 en tu navegador"
-echo "   admin@hidrofluid.com  /  Admin123!"
+echo "Listo. Usuario: admin@hidrofluid.com / Admin123!"

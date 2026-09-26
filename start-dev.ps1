@@ -1,36 +1,14 @@
-# Script de inicio para desarrollo local
-# Uso: .\start-dev.ps1
-# Requiere: Docker Desktop corriendo
+# Arranca el entorno de desarrollo en Windows
+# Uso: .\start-dev.ps1   (requiere Docker Desktop encendido y apps/api/.env configurado)
 
-Write-Host "🐳 Levantando contenedores..." -ForegroundColor Cyan
-docker-compose up -d postgres redis
-Start-Sleep -Seconds 3
+Write-Host "Levantando PostgreSQL (Docker)..." -ForegroundColor Cyan
+docker compose up -d postgres
 
-# Variables de entorno para el backend
-$env:DATABASE_URL = "postgresql://hidrofluid:hidrofluid_secret@127.0.0.1:5433/hidrofluid_dev?schema=public"
-$env:PORT         = "3002"
-$env:JWT_SECRET   = "hidrofluid_dev_secret_cambia_esto_en_produccion_2026"
-$env:JWT_EXPIRES_IN = "7d"
-$env:FRONTEND_URL = "http://localhost:3000"
-$env:NODE_ENV     = "development"
+Write-Host "Iniciando API NestJS en http://localhost:3001/api/v1 ..." -ForegroundColor Green
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd apps\api; npm run start:dev"
 
-Write-Host "🚀 Iniciando backend NestJS en puerto 3002..." -ForegroundColor Green
-Set-Location apps\api
-Start-Process powershell -ArgumentList "-NoExit", "-Command", `
-  "`$env:DATABASE_URL='postgresql://hidrofluid:hidrofluid_secret@127.0.0.1:5433/hidrofluid_dev?schema=public'; `$env:PORT='3002'; `$env:JWT_SECRET='hidrofluid_dev_secret_cambia_esto_en_produccion_2026'; `$env:JWT_EXPIRES_IN='7d'; `$env:FRONTEND_URL='http://localhost:3000'; `$env:NODE_ENV='development'; npm run start:dev"
-
-Set-Location ..\..\
-Write-Host "🌐 Iniciando frontend Next.js en puerto 3000..." -ForegroundColor Blue
+Write-Host "Iniciando web Next.js en http://localhost:3000 ..." -ForegroundColor Blue
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd apps\web; npm run dev"
 
 Write-Host ""
-Write-Host "✅ Entorno de desarrollo iniciado:" -ForegroundColor Green
-Write-Host "   Frontend:  http://localhost:3000" -ForegroundColor White
-Write-Host "   Backend:   http://localhost:3002/api/v1" -ForegroundColor White
-Write-Host "   DB:        postgresql://127.0.0.1:5433/hidrofluid_dev" -ForegroundColor White
-Write-Host ""
-Write-Host "📧 Credenciales de prueba:" -ForegroundColor Yellow
-Write-Host "   admin@hidrofluid.com    / Admin123!" -ForegroundColor White
-Write-Host "   hidrofluid@hotmail.com  / Hidrofluid2026!" -ForegroundColor White
-Write-Host "   gerente@hidrofluid.com  / Gerente123!" -ForegroundColor White
-Write-Host "   tecnico@hidrofluid.com  / Tecnico123!" -ForegroundColor White
+Write-Host "Listo. Usuario: admin@hidrofluid.com / Admin123!" -ForegroundColor White
