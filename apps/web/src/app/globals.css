@@ -69,6 +69,18 @@
     color-scheme: inherit;
   }
 
+  /* La lista desplegable de un <select> la pinta el navegador con fondo propio:
+     sin esto hereda el texto claro del tema oscuro sobre fondo blanco y no se lee */
+  select option,
+  select optgroup {
+    background-color: var(--theme-bg-main);
+    color: var(--theme-text-primary);
+  }
+  select optgroup {
+    color: var(--theme-text-secondary);
+    font-weight: 700;
+  }
+
   /* ─── Light mode — inputs más limpios ──────────────────────────────── */
   :root[data-theme="light"] input,
   :root[data-theme="light"] textarea,

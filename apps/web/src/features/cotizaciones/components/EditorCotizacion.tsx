@@ -56,9 +56,9 @@ function mensajeError(err: unknown, porDefecto: string) {
 
 // ─── Piezas de UI ───
 
-function Seccion({ paso, titulo, detalle, children }: { paso: number; titulo: string; detalle?: string; children: React.ReactNode }) {
+function Seccion({ paso, titulo, detalle, children, className }: { paso: number; titulo: string; detalle?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className="glass-card p-5">
+    <section className={cn('glass-card p-5', className)}>
       <div className="mb-4 flex items-center gap-3">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-copper/15 text-xs font-extrabold text-brand-copper">{paso}</span>
         <div>
@@ -135,7 +135,7 @@ function SelectorCliente({ clientes, seleccionado, onSelect }: { clientes: Clien
         <ChevronDown className="h-4 w-4 shrink-0 text-text-secondary" />
       </button>
       {abierto && (
-        <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-xl border border-border-subtle bg-bg-card shadow-2xl">
+        <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-xl border border-border-subtle bg-bg-main shadow-2xl">
           <div className="flex items-center gap-2 border-b border-border-subtle px-3">
             <Search className="h-4 w-4 text-text-secondary" />
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, RUC o DNI" className="w-full bg-transparent py-2.5 text-sm text-text-primary focus:outline-none" />
@@ -334,7 +334,7 @@ export default function EditorCotizacion({ clienteInicial }: { clienteInicial?: 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
         {/* ── Formulario ── */}
         <div className="space-y-5">
-          <Seccion paso={1} titulo="Cliente y comprobante" detalle="La factura exige RUC; sin RUC se emite boleta.">
+          <Seccion paso={1} className="relative z-20" titulo="Cliente y comprobante" detalle="La factura exige RUC; sin RUC se emite boleta.">
             <SelectorCliente clientes={clientes} seleccionado={cliente} onSelect={elegirCliente} />
             <div className="mt-4">
               <span className={etiqueta}>Comprobante</span>
