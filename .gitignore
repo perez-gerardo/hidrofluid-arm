@@ -17,6 +17,9 @@ build/
 .env.*.local
 !.env.example
 
+# Respaldo local de .env y de la base de datos (claves y datos de clientes)
+respaldo/
+
 # Turbo
 .turbo/
 

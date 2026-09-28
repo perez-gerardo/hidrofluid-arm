@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { Check, ChevronLeft, ChevronRight, Loader2, Plus, Trash2, X } from 'lucide-react';
 import api from '@/lib/api';
+import { useTiempoReal } from '@/lib/tiempo-real';
 import { cn } from '@/lib/utils';
 import type { Cliente, EventoCalendario, TipoActividad } from '@/types/domain';
 
@@ -58,8 +59,8 @@ export default function CalendarioView() {
 
   const dias = useMemo(() => diasDeLaGrilla(mes), [mes]);
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
+  const cargar = useCallback(async (opciones?: { silencioso?: boolean }) => {
+    if (!opciones?.silencioso) setCargando(true);
     setError('');
     const desde = dias[0];
     const hasta = new Date(dias[41]);
@@ -79,6 +80,8 @@ export default function CalendarioView() {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  useTiempoReal(['calendario'], () => void cargar({ silencioso: true }));
 
   const porDia = useMemo(() => {
     const mapa = new Map<string, EventoCalendario[]>();

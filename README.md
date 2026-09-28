@@ -80,7 +80,7 @@ cd apps/api && npx jest                 # pruebas unitarias
 
 Next.js 15 · React 19 · Tailwind 4 · Leaflet · Recharts · NestJS 11 · Prisma · PostgreSQL 16 · pdfmake · OpenStreetMap · Brevo · Render.
 
-**Planificado:** Meta Marketing API, WhatsApp Cloud API, Conversions API, Anthropic Claude y Higgsfield.
+**Planificado:** Meta Marketing API, WhatsApp Cloud API, Conversions API y Anthropic Claude.
 
 ## Equipo
 

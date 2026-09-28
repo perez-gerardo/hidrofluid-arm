@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowRight, Building2, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Search, Trash2, User, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api, { cachedGet, clearApiCache } from '@/lib/api';
+import { useTiempoReal } from '@/lib/tiempo-real';
 import type { Cliente, EtapaComercial, TipoCliente } from '@/types/domain';
 
 const ETAPAS: { valor: EtapaComercial; etiqueta: string; singular: string; clase: string }[] = [
@@ -249,8 +250,8 @@ export default function CRMView() {
     }
   };
 
-  const cargarClientes = useCallback(async () => {
-    setCargando(true);
+  const cargarClientes = useCallback(async (opciones?: { silencioso?: boolean }) => {
+    if (!opciones?.silencioso) setCargando(true);
     setError('');
     try {
       const params = new URLSearchParams();
@@ -275,6 +276,11 @@ export default function CRMView() {
   useEffect(() => {
     cargarClientes();
   }, [cargarClientes]);
+
+  useTiempoReal(['clientes'], () => {
+    void cargarClientes({ silencioso: true });
+    void cargarConteo();
+  });
 
   useEffect(() => {
     const timer = setTimeout(() => {

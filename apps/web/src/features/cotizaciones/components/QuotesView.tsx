@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api, { cachedGet } from '@/lib/api';
+import { useTiempoReal } from '@/lib/tiempo-real';
 import type { Cotizacion, EstadoCotizacion, Prioridad, User } from '@/types/domain';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -405,8 +406,8 @@ export default function QuotesView() {
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
+  const cargar = useCallback(async (opciones?: { silencioso?: boolean }) => {
+    if (!opciones?.silencioso) setCargando(true);
     setError('');
     try {
       const [cotResult, tecResult] = await Promise.allSettled([
@@ -427,6 +428,7 @@ export default function QuotesView() {
   }, []);
 
   useEffect(() => { cargar(); }, [cargar]);
+  useTiempoReal(['cotizaciones', 'users'], () => void cargar({ silencioso: true }));
 
   const contadores = useMemo(() => ({
     BORRADOR: cotizaciones.filter((c) => c.estado === 'BORRADOR').length,

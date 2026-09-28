@@ -3,7 +3,7 @@ import { BadRequestException } from '@nestjs/common';
 import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
 import { EstadoCotizacion, PrismaClient } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
-import { CotizacionDocxService } from './docx/cotizacion-docx.service';
+import { CotizacionPdfService } from './pdf/cotizacion-pdf.service';
 import { CotizacionesService } from './cotizaciones.service';
 
 describe('CotizacionesService — lógica de negocio pura (sin DB real)', () => {
@@ -15,7 +15,7 @@ describe('CotizacionesService — lógica de negocio pura (sin DB real)', () => 
       providers: [
         CotizacionesService,
         { provide: PrismaService, useValue: mockDeep<PrismaClient>() },
-        { provide: CotizacionDocxService, useValue: { generarDocx: jest.fn() } },
+        { provide: CotizacionPdfService, useValue: { generar: jest.fn() } },
       ],
     }).compile();
 

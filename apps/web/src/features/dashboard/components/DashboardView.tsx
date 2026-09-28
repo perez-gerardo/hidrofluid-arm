@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, Briefcase, ClipboardList, Clock, Loader2, PiggyBank, Plus, Timer, TrendingUp, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { cachedGet } from '@/lib/api';
+import { useTiempoReal } from '@/lib/tiempo-real';
 import type { IngresosDashboardItem, ServiciosDashboardItem } from './DashboardCharts';
 
 const IngresosChart = dynamic(
@@ -49,8 +50,8 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
   const [mensaje, setMensaje] = useState('');
   const [kpis, setKpis] = useState<DashboardKpisResponse | null>(initialKpis);
 
-  const cargarDashboard = useCallback(async () => {
-    setLoading(true);
+  const cargarDashboard = useCallback(async (opciones?: { silencioso?: boolean }) => {
+    if (!opciones?.silencioso) setLoading(true);
     setMensaje('');
     try {
       const dias = rango === '7d' ? '7' : '30';
@@ -71,6 +72,8 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
     }
     void cargarDashboard();
   }, [cargarDashboard, initialKpis, rango]);
+
+  useTiempoReal(['dashboard'], () => void cargarDashboard({ silencioso: true }));
 
   const datos = useMemo(() => {
     const k = kpis ?? {

@@ -183,6 +183,43 @@ export function clearApiCache(prefix?: string) {
   }
 }
 
+/** Conjuntos de datos que se invalidan juntos (mismos nombres que TiempoRealService en la API) */
+export type Recurso = 'clientes' | 'cotizaciones' | 'ordenes' | 'calendario' | 'dashboard' | 'users';
+
+const PREFIJOS_CACHE: Record<Recurso, string[]> = {
+  clientes: ['/api/v1/clientes'],
+  cotizaciones: ['/api/v1/cotizaciones'],
+  ordenes: ['/api/v1/ordenes'],
+  calendario: ['/api/v1/calendario', '/api/v1/actividades'],
+  dashboard: ['/api/v1/dashboard'],
+  users: ['/api/v1/users'],
+};
+
+// Espejo de AFECTADOS en apps/api/src/modules/tiempo-real/tiempo-real.service.ts
+const AFECTADOS: Record<string, Recurso[]> = {
+  clientes: ['clientes', 'dashboard'],
+  prospeccion: ['clientes', 'dashboard'],
+  cotizaciones: ['cotizaciones', 'clientes', 'dashboard'],
+  ordenes: ['ordenes', 'cotizaciones', 'calendario', 'dashboard'],
+  actividades: ['calendario', 'clientes'],
+  users: ['users', 'ordenes'],
+};
+
+const SIN_CAMBIOS = [/^cotizaciones\/vista-previa$/, /^prospeccion\/buscar$/, /^meta\/credenciales\/probar$/];
+
+export function invalidarRecursos(recursos: Recurso[]) {
+  for (const recurso of recursos) {
+    for (const prefijo of PREFIJOS_CACHE[recurso]) clearApiCache(prefijo);
+  }
+}
+
+/** Recursos que quedan viejos tras una escritura en `url`; undefined si la ruta no es conocida */
+function recursosDeEscritura(url: string): Recurso[] | undefined {
+  const ruta = url.replace(/^https?:\/\/[^/]+/, '').replace(/^\/api\/v1\//, '').split('?')[0];
+  if (SIN_CAMBIOS.some((patron) => patron.test(ruta))) return [];
+  return AFECTADOS[ruta.split('/')[0]];
+}
+
 export async function cachedGet<T>(url: string, options: CachedGetOptions = {}) {
   const ttlMs = options.ttlMs ?? DEFAULT_CACHE_TTL_MS;
   const staleMs = options.staleMs ?? DEFAULT_STALE_TTL_MS;
@@ -243,8 +280,12 @@ api.interceptors.response.use(
     }
 
     const method = res.config.method?.toLowerCase();
+    // Solo se invalida lo que la escritura pudo cambiar (antes se borraba toda la caché, y la
+    // vista previa del editor de cotizaciones la vaciaba en cada tecla)
     if (method && method !== 'get') {
-      clearApiCache();
+      const recursos = recursosDeEscritura(res.config.url ?? '');
+      if (recursos) invalidarRecursos(recursos);
+      else clearApiCache();
     }
 
     return res;

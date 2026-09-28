@@ -5,6 +5,7 @@ import { AlertTriangle, Award, Briefcase, ChevronRight, Eye, EyeOff, KeyRound, L
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import api, { cachedGet } from '@/lib/api';
+import { useTiempoReal } from '@/lib/tiempo-real';
 import type { Rol, User } from '@/types/domain';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -432,8 +433,8 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
     setTimeout(() => setMessage(null), 5000);
   };
 
-  const loadWorkers = useCallback(async () => {
-    setLoading(true);
+  const loadWorkers = useCallback(async (opciones?: { silencioso?: boolean }) => {
+    if (!opciones?.silencioso) setLoading(true);
     try {
       const { data } = await cachedGet<User[]>('/api/v1/users', { ttlMs: 0 });
       setWorkers(data);
@@ -447,6 +448,8 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
   useEffect(() => {
     if (!initialWorkers) void loadWorkers();
   }, [initialWorkers, loadWorkers]);
+
+  useTiempoReal(['users'], () => void loadWorkers({ silencioso: true }));
 
   const onRoleChange = async (worker: User, rol: Rol) => {
     try {

@@ -7,9 +7,8 @@ import { EstadoCotizacion, Prisma, TipoComprobante } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CreateCotizacionDto, ItemCotizacionDto } from './dto/create-cotizacion.dto';
 import { VistaPreviaCotizacionDto } from './dto/vista-previa-cotizacion.dto';
-import { DatosPdfCotizacion } from './pdf/cotizacion-pdf.service';
+import { CotizacionPdfService, DatosPdfCotizacion } from './pdf/cotizacion-pdf.service';
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
-import { CotizacionDocxService } from './docx/cotizacion-docx.service';
 
 const IGV = 0.18;
 
@@ -38,8 +37,6 @@ function calcularTotales(items: ItemCotizacionDto[], metodoPago?: string): Total
   return { items: itemsCalculados, subtotal, igv, total };
 }
 
-
-// El logo lo sirve la propia web (apps/web/public), sin depender de un CDN externo
 /** Factura exige RUC (SUNAT); boleta se emite a quien no lo tiene */
 function resolverComprobante(pedido: TipoComprobante | undefined, ruc: string | null): TipoComprobante {
   const tipo = pedido ?? (ruc ? TipoComprobante.FACTURA : TipoComprobante.BOLETA);
@@ -49,13 +46,25 @@ function resolverComprobante(pedido: TipoComprobante | undefined, ruc: string | 
   return tipo;
 }
 
-const logoUrl = () => `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/hidrofluid-logo-v2.png`;
+const WEB_PUBLICA = 'https://hidrofluid-web.onrender.com';
+
+/**
+ * URL del logo para el correo. Tiene que ser pública: Gmail/Outlook descargan la imagen desde sus
+ * servidores, así que "localhost" nunca carga. Brevo no admite imágenes incrustadas (CID) en correos
+ * transaccionales. EMAIL_LOGO_URL permite apuntar a un hosting permanente (p. ej. la galería de Brevo).
+ */
+function logoUrl(): string {
+  if (process.env.EMAIL_LOGO_URL) return process.env.EMAIL_LOGO_URL;
+  const frontend = process.env.FRONTEND_URL ?? '';
+  const base = frontend.startsWith('https://') ? frontend : WEB_PUBLICA;
+  return `${base}/hidrofluid-logo-v2.png`;
+}
 
 @Injectable()
 export class CotizacionesService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly docxService: CotizacionDocxService,
+    private readonly pdfService: CotizacionPdfService,
   ) {}
 
   async crear(dto: CreateCotizacionDto) {
@@ -243,9 +252,11 @@ export class CotizacionesService {
       throw new BadRequestException('BREVO_FROM_EMAIL y BREVO_FROM_NAME deben estar configurados en .env');
     }
 
-    let docxBuffer: Buffer;
+    // Se adjunta el PDF (plantilla oficial con pdfmake): el .docx se veía deformado en la vista
+    // previa de Gmail y en celulares sin Word
+    let pdfBuffer: Buffer;
     try {
-      docxBuffer = this.docxService.generarDocx(datos);
+      pdfBuffer = await this.pdfService.generar(this.datosPdf(cotizacion));
     } catch (e) {
       throw new BadRequestException(`Error al generar el documento: ${e instanceof Error ? e.message : 'error desconocido'}`);
     }
@@ -279,7 +290,7 @@ export class CotizacionesService {
       <p style="margin:0 0 20px;color:#0d1b2a;font-size:22px;font-weight:700;">${datos.cliente.nombre}</p>
       <p style="margin:0 0 28px;color:#546e7a;font-size:15px;line-height:1.7;">
         Nos complace hacerle llegar la cotización por los servicios solicitados.
-        El documento Word con el detalle completo está adjunto a este correo.
+        El documento PDF con el detalle completo está adjunto a este correo.
       </p>
       <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;border-radius:10px;overflow:hidden;border:1px solid #e1e8f0;">
         <tr>
@@ -347,8 +358,8 @@ export class CotizacionesService {
           subject: `Cotización ${cotizacion.numero} — Hidrofluid Service S.A.C.`,
           htmlContent,
           attachment: [{
-            content: docxBuffer.toString('base64'),
-            name: `cotizacion-${cotizacion.numero}.docx`,
+            content: pdfBuffer.toString('base64'),
+            name: `cotizacion-${cotizacion.numero}.pdf`,
           }],
         }),
       });
@@ -362,6 +373,10 @@ export class CotizacionesService {
       const err = await resp.json().catch(() => ({})) as Record<string, unknown>;
       throw new BadRequestException(`Error Brevo: ${JSON.stringify(err)}`);
     }
+
+    // La web gratuita de Render duerme y tarda ~45 s en despertar; Gmail no espera tanto al logo.
+    // Se despierta ahora, sin bloquear la respuesta, para que el logo cargue al abrir el correo.
+    void fetch(logoUrl(), { method: 'HEAD' }).catch(() => undefined);
 
     return { enviado: true, emailDestino: emailCliente };
   }

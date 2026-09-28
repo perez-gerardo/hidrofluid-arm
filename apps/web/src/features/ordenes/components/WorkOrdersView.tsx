@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { AlertCircle, CheckCircle2, Clock, LayoutGrid, List, Loader2, MoreVertical, Plus, Save, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import api, { cachedGet } from '@/lib/api';
+import { useTiempoReal } from '@/lib/tiempo-real';
 import type { Cotizacion, EstadoOT, OrdenTrabajo, Prioridad, User } from '@/types/domain';
 
 const estadoConfig: Record<EstadoOT, { label: string; icon: React.ElementType; color: string }> = {
@@ -369,9 +370,11 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
   // recibía 403 en las tres y la página quedaba permanentemente en "no se pudo cargar". Un técnico
   // sólo ve sus propias OTs (mis-ordenes) y no necesita la lista de cotizaciones ni de técnicos
   // (no puede crear OTs ni reasignarlas).
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    setMensaje('');
+  const cargar = useCallback(async (opciones?: { silencioso?: boolean }) => {
+    if (!opciones?.silencioso) {
+      setCargando(true);
+      setMensaje('');
+    }
     try {
       if (esTecnico) {
         const ordenesRes = await cachedGet<OrdenTrabajo[]>('/api/v1/ordenes/mis-ordenes', { ttlMs: 90_000 });
@@ -389,6 +392,7 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
         setTecnicos(tecnicosRes.data);
       }
     } catch {
+      if (opciones?.silencioso) return; // se conservan los datos en pantalla
       setMensaje('No se pudo cargar ordenes, cotizaciones o tecnicos.');
       setOrdenes([]);
       setCotizaciones([]);
@@ -403,6 +407,8 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
       void cargar();
     }
   }, [cargar, hasInitialData]);
+
+  useTiempoReal(['ordenes', 'cotizaciones', 'users'], () => void cargar({ silencioso: true }));
 
   useEffect(() => {
     if (searchParams.get('accion') === 'nueva') setMostrarModal(true);

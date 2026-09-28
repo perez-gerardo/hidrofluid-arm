@@ -15,6 +15,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { MetaModule } from './modules/meta/meta.module';
 import { ProspeccionModule } from './modules/prospeccion/prospeccion.module';
 import { ActividadesModule } from './modules/actividades/actividades.module';
+import { TiempoRealModule } from './modules/tiempo-real/tiempo-real.module';
 
 @Module({
   imports: [
@@ -52,6 +53,9 @@ import { ActividadesModule } from './modules/actividades/actividades.module';
     MetaModule,
     ProspeccionModule,
     ActividadesModule,
+
+    // Avisos en vivo (SSE) al frontend cuando cambian los datos
+    TiempoRealModule,
   ],
   providers: [
     // ThrottlerModule.forRoot() solo registra la configuración — sin este guard global,

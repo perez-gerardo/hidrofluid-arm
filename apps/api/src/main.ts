@@ -60,7 +60,10 @@ async function bootstrap(): Promise<void> {
   expressApp.get('/api/v1/health', (_req, res) => res.json({ status: 'ok' }));
 
   const puerto = config.get<number>('PORT', 3001);
-  await app.listen(puerto, '0.0.0.0');
+  // Render exige 0.0.0.0. En local se usa '::' (IPv4 + IPv6): Windows resuelve "localhost" primero
+  // a ::1 y, si nadie escucha ahí, cada conexión perdía ~200 ms antes de reintentar por IPv4.
+  const host = config.get<string>('NODE_ENV') === 'production' ? '0.0.0.0' : '::';
+  await app.listen(puerto, host);
 
   console.log(`🚀 Servidor Hidrofluid API corriendo en: http://localhost:${puerto}/api/v1`);
 }
