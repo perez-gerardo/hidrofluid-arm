@@ -1,6 +1,6 @@
 # CONTEXTO DEL PROYECTO — Hidrofluid Service AI (sistema ARM)
 
-> **Instrucciones para Claude:** este documento reemplaza la memoria de sesiones anteriores. Léelo completo antes de responder o tocar código. Lo generó Claude el **26 de septiembre de 2026** para que Santiago pudiera formatear su equipo sin perder el contexto.
+> **Instrucciones para Claude:** este documento reemplaza la memoria de sesiones anteriores. Léelo completo antes de responder o tocar código. Lo generó Claude el **26 de septiembre de 2026** para que Santiago pudiera formatear su equipo sin perder el contexto. **Actualizado el 27 de septiembre de 2026**, después del formateo: título oficial, alcance sin Higgsfield ni TrendTrack, tiempo real, velocidad y correo con PDF.
 >
 > Si algo de este documento contradice el código, **manda el código**: verifícalo y actualiza este archivo.
 >
@@ -19,13 +19,15 @@
    - **Captar:** GeoScraper, Campañas, Meta Ads.
    - **Convertir:** Leads, WhatsApp, Clientes, Cotizaciones.
    - **Operar:** Órdenes y Calendario.
-4. **Stack actual (~12 tecnologías):** Next.js 15 + NestJS 11 + Prisma + PostgreSQL 16 + OpenStreetMap + pdfmake + Render.
+4. **Stack actual (~11 tecnologías, 3 familias de integración: Meta, Anthropic y OpenStreetMap):** Next.js 15 + NestJS 11 + Prisma + PostgreSQL 16 + OpenStreetMap + pdfmake + Brevo + Render. Tiempo real con SSE, sin librerías extra.
 5. **Qué es real y qué es demo:**
-   - **Real:** Clientes (embudo), GeoScraper, Cotizaciones (PDF con la plantilla oficial y vista previa), Órdenes, Calendario y Usuarios.
-   - **Demo con datos simulados:** Agentes, Campañas, Meta Ads, WhatsApp, Leads y la parte ARM del Dashboard. Se conectan en los sprints 3 a 7.
-6. **Principio del ARM:** los agentes de Claude **proponen** y el humano **aprueba**. Nunca ejecutan sin aprobación.
-7. **Git:** se trabaja solo en `main`. Santiago hace **él mismo** el `git push`. Nunca poner "Co-Authored-By: Claude".
-8. **Monografía actualizada:** `docs/MONOGRAFIA/Monografia_HIDROFLUID_SERVICE_v2_ARM.docx`. El original está al lado, sin tocar.
+   - **Real:** Clientes (embudo), GeoScraper, Cotizaciones (PDF con la plantilla oficial, vista previa y envío por correo con el PDF), Órdenes, Calendario, Usuarios y, desde el 10-oct, **Leads** y **Dashboard ARM**.
+   - **Demo con datos simulados:** Agentes, Campañas, Meta Ads y WhatsApp. Se conectan en los sprints 3, 4, 5 y 7 (el S6 se descartó). Sus tablas ya existen (10-oct).
+   - **Meta (10-oct):** la app "Hidrofluid Marketing AI" es válida, pero **no hay token de página** en ningún lado (el anterior era temporal). Falta generar uno.
+6. **Principio del ARM:** los agentes de Claude **proponen** y el humano **aprueba**. Nunca ejecutan sin aprobación. ARM es el **enfoque**, no el nombre del sistema.
+7. **Git:** se trabaja solo en `main`. **Claude NUNCA ejecuta `git push`**: Santiago lo hace él mismo. Nunca poner "Co-Authored-By: Claude".
+8. **Monografía actualizada:** `docs/MONOGRAFIA/Monografia_HIDROFLUID_SERVICE_v2_ARM.docx`. El original está al lado, sin tocar. **Título oficial (no se puede cambiar):** "Implementación de un sistema web para la gestión de servicios y automatización de marketing para la empresa HIDROFLUID SERVICE S.A.C.".
+   - **Alcance:** gestión de campañas y CRM. **No se generan imágenes ni videos**: Higgsfield, TrendTrack y el Estudio de creatividades (S6) se descartaron el 27-sep-2026.
 9. **Diario y sprints** en `CEREBRO TESIS/08 - DIARIO` y `09 - SPRINTS`. Hay que escribir la entrada de cada día trabajado.
 10. **Próximo paso:** Sprint 0, la presentación del 50% al asesor. Después vienen Meta Ads (S3) y WhatsApp (S4), que dependen de los trámites de Meta.
 
@@ -35,7 +37,7 @@
 
 | Persona | Rol | Datos |
 |---|---|---|
-| **Santiago Agustín Salas Perez** | El usuario. Desarrollador principal, lideró el pivot | GitHub de trabajo **`santiago-sp`** (colaborador del repo). GitHub institucional `sant1ago-sl` (no tiene acceso al repo; las dos cuentas están guardadas en Windows y **no se borra ninguna**). Correo académico santiago.salas@tecsup.edu.pe; correo personal para pruebas santaigoagustin004@gmail.com |
+| **Santiago Agustín Salas Perez** | El usuario. Desarrollador principal, lideró el pivot | GitHub de trabajo **`santiago-sp`** (colaborador del repo). GitHub institucional `sant1ago-sl` (no tiene acceso al repo; las dos cuentas están guardadas en Windows y **no se borra ninguna**). Correo académico santiago.salas@tecsup.edu.pe; correo personal para pruebas **santiagoagustin004@gmail.com**. Git: `santiago-sp` <santiagotech.dev@gmail.com> |
 | **Gerardo David Perez Antonio** | Coautor, dueño del repo | GitHub `perez-gerardo`. Repo privado: https://github.com/perez-gerardo/hidrofluid-service-ai |
 | **Jaime Gómez** | Asesor, TECSUP | Hace de Product Owner en Scrum |
 | **Francisco Huachaca** | Firma las cotizaciones de Hidrofluid | "Departamento de Ventas" |
@@ -53,7 +55,9 @@
 - **Idioma:** español. Responder breve y directo. Quiere velocidad y se molesta si algo queda a medias o si Claude "no recuerda".
 - **Git:**
   - Solo rama `main`; no crear ramas.
-  - **Claude NUNCA ejecuta `git push`.** Santiago sube él mismo para que GitHub no registre a Claude como colaborador. Claude hace el commit local (solo si se lo piden) y le da el comando `git push origin main`.
+  - **Claude NUNCA ejecuta `git push`.** Santiago sube él mismo para que GitHub no registre a Claude como colaborador. Claude hace el commit local (solo si se lo piden) y le da el comando `git push origin main`. Si el push es rechazado, Claude puede hacer `fetch` y `rebase`, pero **el push lo repite Santiago**. (El 27-sep Claude hizo un push por error; salió con la sesión de Santiago, así que Claude no quedó registrado.)
+  - Agregar archivos **por ruta**, nunca con `git add -A`: hay cambios locales que no deben subirse.
+  - "No lo subas a GitHub" = editar sin commit ni push.
   - **Nunca** agregar `Co-Authored-By: Claude` ni "Generated with Claude Code" en commits o PRs. El historial se limpió el 25 de septiembre con un push forzado.
   - Si dice "no hagas commit", no se hace commit.
 - **Nunca commitear:**
@@ -61,15 +65,16 @@
   - `supabase.zip` (ya se borró);
   - `.claude/settings.local.json`;
   - archivos temporales de Word `~$*`.
-- **Simulaciones y pruebas:** **no enviar correos reales**.
+- **Simulaciones y pruebas:** **no enviar correos reales**, salvo que Santiago lo pida explícitamente. El 27-sep pidió enviar una prueba a santiagoagustin004@gmail.com (cliente de prueba, COT-2026-007).
 - **Push a producción:** antes hay que respaldar la base de datos de Render (`pg_dump`) y confirmarlo.
 - **"Apaga todo":** detener la API, la web, el contenedor `hidrofluid_db` y Docker Desktop, y hacer `wsl --shutdown`.
-- **"Enciéndelo":** Docker Desktop, luego el contenedor, luego la API (build + `node dist/main`) y la web (`next dev`). Al final dar las credenciales.
+- **"Enciéndelo":** Docker Desktop y luego `.\start-demo.ps1`, que levanta el contenedor, compila y abre la API (`node dist/main`) y la web (`next start`, **modo producción**) en dos ventanas. Al final dar las credenciales. No usar `next dev` para demos: dentro de OneDrive cada página tarda 3 s o más.
 - **Activos oficiales primero:** antes de diseñar documentos o pantallas de marca, buscar los activos reales de Hidrofluid. Ejemplo: la plantilla oficial de cotización. Diseñar algo "propio" cuando ya existía la plantilla fue un error que molestó.
 - **Pedidos de "solo texto" o "solo explícame":** responder sin tocar archivos.
 - **Pedidos de "nada de código" o "solo en el cerebro":** editar únicamente dentro de `CEREBRO TESIS/`.
 - **Diario:** al cerrar un trabajo importante, escribir la entrada `CEREBRO TESIS/08 - DIARIO/AAAA-MM-DD.md` con la plantilla y marcar las tareas en `09 - SPRINTS`.
-- **Higgsfield no se descarta.** Hidrofluid sí puede invertir mensualmente.
+- ~~Higgsfield no se descarta~~ → **Higgsfield y TrendTrack DESCARTADOS (27-sep-2026).** Solo gestión de campañas y CRM; no proponer generar imágenes o videos ni herramientas para espiar anuncios de la competencia.
+- **Título de la tesis fijo:** no proponer cambiarlo.
 - **Imágenes de ejemplo o demo** se guardan en el repo (`docs/…`), no solo en carpetas temporales.
 - **Honestidad:** reportar los fallos tal cual. Si algo es demo, decir que es demo.
 
@@ -102,11 +107,23 @@
   10. Monografía v2.
   11. Orden del repositorio.
 
+### Fase 3 — Después de formatear (27 sep 2026) · commit `f640b32`
+1. Reinstalación: WSL2 (con reinicio), Docker, `.env` restaurados desde `respaldo/`, base local recreada.
+2. **Tiempo real con SSE** en las 6 pantallas reales.
+3. **Velocidad:** de 3 s o más a 10–70 ms por página (modo producción, `localhost` por IPv6 y caché bien invalidada).
+4. **Correo de cotización con PDF** (antes Word) y logo con URL pública. Brevo: bloqueo de IP desactivado.
+5. **Título oficial** en la monografía; se quitaron Higgsfield y el S6, y se regeneraron las figuras.
+6. Cerebro (estado actual, sprints, diario) y `respaldo/` con copia de la base de datos.
+
 ### Decisiones clave (con su porqué)
 | Decisión | Por qué | Descartado |
 |---|---|---|
 | Monolito modular NestJS | Somos 2 personas y hay un solo deploy; se mantiene la separación de módulos | Microservicios |
-| Reducir de 21 a ~12 tecnologías | Respuesta directa al jurado; 4 familias de integración: Meta, Anthropic, Higgsfield y OpenStreetMap | Mantener Gemini, Cloudinary, n8n y Redis |
+| Reducir de 21 a ~11 tecnologías | Respuesta directa al jurado; 3 familias de integración: Meta, Anthropic y OpenStreetMap | Mantener Gemini, Cloudinary, n8n y Redis |
+| **Sin Higgsfield ni TrendTrack** (27-sep) | El alcance es gestión de campañas y CRM; no se generan imágenes ni videos | Estudio de creatividades |
+| **Tiempo real con SSE** (27-sep) | Solo el servidor avisa; no hace falta ninguna librería; funciona detrás del proxy de Render con un latido cada 25 s | WebSockets / socket.io |
+| **Correo con PDF adjunto** (27-sep) | El .docx se veía deformado en Gmail y en celulares | Word adjunto |
+| Logo del correo por URL pública | Brevo no admite imágenes CID en correos transaccionales, y `localhost` nunca carga | Imagen incrustada |
 | **Claude** como único proveedor de IA (planificado) | Calidad para agentes con herramientas y supervisión humana. Haiku 4.5 para clasificar, Sonnet 5 para redactar. ~USD 10–25/mes | Gemini (la "cuota gratis" dejó de ser el criterio) |
 | OpenStreetMap (Overpass, con Nominatim de respaldo) + Leaflet | Gratis, licencia ODbL y legal | Scraping de Google Maps (viola sus términos). Google Places queda como alternativa futura |
 | Caché en memoria (un Map con TTL) | Poco volumen; una tecnología menos | Redis |
@@ -130,13 +147,16 @@ hidrofluid-service-ai/
 ├── apps/
 │   ├── api/                       NestJS 11 · puerto 3001 · prefijo /api/v1
 │   │   ├── src/main.ts            helmet, CORS (FRONTEND_URL, *.vercel.app, *.onrender.com, localhost:3000),
-│   │   │                          ValidationPipe (whitelist + forbidNonWhitelisted), /api/v1/health, escucha en 0.0.0.0
+│   │   │                          ValidationPipe (whitelist + forbidNonWhitelisted), /api/v1/health,
+│   │   │                          escucha en 0.0.0.0 con NODE_ENV=production (Render) y en :: en local (IPv4+IPv6)
 │   │   ├── src/app.module.ts      Throttler global 150 req/min + APP_GUARD, EventEmitter, Prisma, Cache, Crypto
 │   │   ├── src/common/            guards (jwt, roles), decorators (@Roles, @CurrentUser), filters, interceptors,
 │   │   │                          crypto (AES-256-GCM), documentos.ts (rucValido, dniValido)
 │   │   ├── src/modules/
 │   │   │   ├── auth/  users/  clientes/  prospeccion/  cotizaciones/  ordenes/
 │   │   │   ├── actividades/ (incluye el calendario)  dashboard/  meta/  cache/  prisma/
+│   │   │   ├── tiempo-real/  SSE: controller (GET /tiempo-real), interceptor global que publica cada
+│   │   │   │                 escritura, service con la tabla AFECTADOS (qué recursos invalida cada ruta)
 │   │   ├── src/seed.ts            crea el admin en producción (se ejecuta en el arranque de Render)
 │   │   └── test/                  e2e (Jest + Supertest) contra la base hidrofluid_test (.env.test)
 │   └── web/                       Next.js 15 App Router · React 19 · Tailwind 4 · NextAuth v5 · puerto 3000
@@ -146,7 +166,9 @@ hidrofluid-service-ai/
 │       ├── src/features/<pantalla>/components/*View.tsx   (una vista por pantalla)
 │       ├── src/components/arm/ui.tsx   StatCard, DemoBadge, LiveBadge, PageHeader, Panel, BarraScore, ToastProvider/useToast
 │       ├── src/components/layout/      Sidebar (3 pilares), Header
-│       ├── src/lib/api.ts              axios + JWT + desempaqueta .datos + cachedGet/clearApiCache
+│       ├── src/lib/api.ts              axios + JWT + desempaqueta .datos + cachedGet/clearApiCache +
+│       │                               invalidarRecursos (espejo de AFECTADOS de la API)
+│       ├── src/lib/tiempo-real.ts      cliente SSE con fetch (token en la cabecera), reconexión y hook useTiempoReal
 │       ├── src/lib/mock/arm.ts         datos demo (campañas, leads, conversaciones, agentes, propuestas…)
 │       ├── src/middleware.ts           rutas restringidas a ADMIN/GERENTE (el técnico solo ve /ordenes y /calendario)
 │       └── src/types/domain.ts         tipos del frontend
@@ -167,7 +189,10 @@ hidrofluid-service-ai/
 ├── .codex-docx-render/            (ignorado por git) plantilla oficial de cotización extraída
 ├── docker-compose.yml             solo postgres:16-alpine, contenedor hidrofluid_db, puerto 5433
 ├── render.yaml                    API + BD en Render (plan free)
-├── start-dev.ps1 / start-dev.sh   arranque en Windows / Mac
+├── start-dev.ps1 / start-dev.sh   arranque en modo desarrollo (lento) en Windows / Mac
+├── start-demo.ps1                 arranque en modo producción (rápido) para demos y grabaciones
+├── respaldo/                      (ignorado por git) copia de los .env y de la base local; ver respaldo/LEEME.txt
+├── CONTEXTO_PROYECTO.md           este archivo
 └── README.md
 ```
 
@@ -175,8 +200,9 @@ hidrofluid-service-ai/
 ```
 Navegador → Web Next.js → API REST NestJS → Prisma → PostgreSQL
                                    ↘ OpenStreetMap (Overpass / Nominatim)
-                                   ↘ Brevo (opcional)
-Planificado: Meta Marketing API · WhatsApp Cloud API · Conversions API · Claude (agentes) · Higgsfield
+                                   ↘ Brevo (correo con el PDF)
+API ──SSE /tiempo-real──→ Web (avisos de cambios)
+Planificado: Meta Marketing API · WhatsApp Cloud API · Conversions API · Claude (agentes)
 ```
 
 **Formato de respuesta de la API:**
@@ -227,7 +253,7 @@ Planificado: Meta Marketing API · WhatsApp Cloud API · Conversions API · Clau
 10. **`20260925000000_pivot_mvp_arm`**: borra las tablas imagenes, contenido_marketing, publicaciones_red_social y configuracion_agentes, y agrega los campos ARM.
 11. **`20260926000000_comprobante_dni`**: agrega dni y tipo_comprobante, y convierte en BOLETA las cotizaciones de clientes sin RUC.
 
-**Tablas planificadas (Plan Pivot §7 y §12.4):** Conversacion, Mensaje, Campana, MetricaDiaria, AccionAgente y Creatividad.
+12. **`20261010000000_campanas_whatsapp_agentes`** (solo agrega): tablas `campanas`, `metricas_diarias`, `conversaciones`, `mensajes` y `acciones_agente`; enums PlataformaAds, DireccionMensaje, AutorMensaje, TipoAccion y EstadoAccion; `clientes.campanaOrigenId`; `cotizaciones.conversionEnviadaAt/conversionEventId`; y en `configuracion_meta`: adAccountId, wabaId, phoneNumberId, systemUserTokenCifrado y webhookVerifyToken. **13 modelos en total.** Aún sin endpoints ni pantallas. (Creatividad se descartó con Higgsfield.)
 
 ---
 
@@ -240,11 +266,12 @@ Planificado: Meta Marketing API · WhatsApp Cloud API · Conversions API · Clau
 | users | `GET /users` · `GET /users/tecnicos` · `GET /users/:id` (ADMIN, GERENTE) · `POST` · `PATCH /:id` · `PATCH /:id/password` · `PATCH /:id/reactivar` · `DELETE /:id` (solo ADMIN) | `admin@hidrofluid.com` no se puede modificar ni desactivar |
 | clientes | `POST` · `GET ?buscar&tipo&etapa&pagina&limite≤1000` · `GET /pipeline` (conteo por etapa) · `GET /:id` · `PATCH /:id` · `PATCH /:id/etapa` · `DELETE /:id` (desactivación lógica) | ADMIN, GERENTE |
 | prospeccion | `GET /rubros` (15 rubros, 6 industriales y 9 comerciales, con prioridad) · `POST /buscar` ({ubicacion} o {lat,lng}, radio por defecto 3 km, throttle 10/min) · `POST /importar` (desde la búsqueda guardada en el servidor) · `GET /busquedas` | ADMIN, GERENTE |
-| cotizaciones | `POST /vista-previa` (PDF del borrador sin guardar) · `POST` · `GET` · `GET /:id` · `PATCH /:id` (solo en BORRADOR) · `PATCH /:id/enviar` · `/aprobar` · `/rechazar` · `/reabrir` · `POST /:id/enviar-email` (Brevo, adjunta DOCX) · `DELETE /:id` (solo RECHAZADA) · `GET /:id/docx` · `GET /:id/pdf` (pdfmake) | ADMIN, GERENTE |
+| cotizaciones | `POST /vista-previa` (PDF del borrador sin guardar) · `POST` · `GET` · `GET /:id` · `PATCH /:id` (solo en BORRADOR) · `PATCH /:id/enviar` · `/aprobar` · `/rechazar` · `/reabrir` · `POST /:id/enviar-email` (Brevo, adjunta el **PDF**; no cambia el estado; en la pantalla, "Enviar" marca ENVIADA y además manda el correo) · `DELETE /:id` (solo RECHAZADA) · `GET /:id/docx` · `GET /:id/pdf` (pdfmake) | ADMIN, GERENTE |
 | ordenes | `POST` (ADMIN, GERENTE; solo desde una cotización APROBADA; la marca CONVERTIDA_OT) · `GET` (ADMIN, GERENTE) · `GET /mis-ordenes` · `GET /:id` · `PATCH /:id` | El técnico solo ve y edita las suyas; no cancela, no reasigna, no fija el costo; las OT COMPLETADA y CANCELADA son terminales |
 | actividades | `GET /calendario?desde&hasta` (máximo 62 días; actividades + OT) · `POST /actividades` · `GET /actividades/cliente/:id` · `PATCH /actividades/:id` · `DELETE /actividades/:id` | Agendar con un PROSPECTO lo pasa a LEAD y marca `primerContactoAt` |
-| dashboard | `GET /dashboard/kpis?dias=7` (caché en memoria) | ADMIN, GERENTE |
+| dashboard | `GET /dashboard/kpis?dias=7` (caché en memoria) · `GET /dashboard/arm` (10-oct: contactos, conversión, primera respuesta, tasa de cierre, cotizado vs aprobado, fuentes, pendientes reales; `dashboard-arm.service.ts`) | ADMIN, GERENTE |
 | meta | `GET /meta/credenciales` · `PATCH` · `POST /credenciales/probar` | ADMIN, GERENTE |
+| tiempo-real | `GET /tiempo-real` (text/event-stream; eventos `cambio` con `{recursos, fecha}`; latido cada 25 s; sin throttle) | Cualquier usuario con JWT |
 
 **Reglas de negocio:**
 - **IGV:** `igv = metodoPago==='tarjeta' ? subtotal×0.18 : 0`.
@@ -262,12 +289,12 @@ El sidebar está en `components/layout/Sidebar.tsx`:
 
 | Sección | Pantalla | Ruta | Estado |
 |---|---|---|---|
-| — | Dashboard | `/dashboard` | Parte ARM demo arriba + "Operación · datos reales" abajo |
+| — | Dashboard | `/dashboard` | REAL desde el 10-oct: parte ARM con `GET /dashboard/arm` + "Operación · datos reales" abajo |
 | — | Centro de Agentes | `/agentes` | DEMO (Claude API) |
 | **Captar** | GeoScraper | `/prospeccion` | REAL (OpenStreetMap, botón "Cerca de mí" con GPS, mapa Leaflet, importar al CRM) |
 | Captar | Campañas | `/campanas` | DEMO (Meta Marketing API) |
 | Captar | Meta Ads | `/meta-ads` | DEMO |
-| **Convertir** | Leads | `/leads` | Kanban DEMO (@hello-pangea/dnd); "convertir" crea un cliente real |
+| **Convertir** | Leads | `/leads` | REAL desde el 10-oct: kanban (@hello-pangea/dnd) con las etapas del cliente; arrastrar guarda la etapa; panel con razones del puntaje e historial |
 | Convertir | WhatsApp | `/whatsapp` | DEMO (WhatsApp Cloud API) |
 | Convertir | Clientes | `/clientes` | REAL (tarjetas del embudo, etapas, DNI/RUC; el botón de cotizar lleva a `/cotizaciones/nueva?clienteId=`) |
 | Convertir | Cotizaciones | `/cotizaciones` y `/cotizaciones/nueva` | REAL. El editor tiene 4 pasos (cliente y comprobante, servicio, ítems con catálogo de "servicios frecuentes", condiciones) y a la derecha la **vista previa del PDF en vivo** (POST `/vista-previa`, 600 ms de espera) con marca de agua BORRADOR |
@@ -297,23 +324,26 @@ El sidebar está en `components/layout/Sidebar.tsx`:
   - notas y condiciones, firma de FRANCISCO HUACHACA, y pie con dirección, correo y teléfono;
   - robot de fondo aclarado (`pdf/assets/fondo.jpg`).
 - **Assets:** `nest-cli.json` los copia a `dist`. **Después de cambiar un asset o el servicio:** `npx nest build` y reiniciar la API.
-- **DOCX:** `docx/cotizacion-docx.service.ts` sigue existiendo para `/docx` y para el email.
+- **DOCX:** `docx/cotizacion-docx.service.ts` sigue existiendo solo para `/docx` (botón "Descargar Word"). Desde el 27-sep **el correo adjunta el PDF**: `CotizacionesService` inyecta `CotizacionPdfService`.
+- **Logo del correo:** `EMAIL_LOGO_URL` o, si falta, `FRONTEND_URL` (si es https) o `https://hidrofluid-web.onrender.com/hidrofluid-logo-v2.png`. Después de enviar se hace un `HEAD` al logo para despertar Render, que en el plan free tarda ~45 s en arrancar.
 
 ---
 
 ## 9. Scripts de encendido y apagado, y comandos
 
 **Encender (Windows):**
-1. Abrir Docker Desktop.
-2. Ejecutar `.\start-dev.ps1`. Hace `docker compose up -d postgres` y abre la API (`npm run start:dev`) y la web (`npm run dev`).
+1. Abrir Docker Desktop (requiere WSL2).
+2. **Demo o grabación:** `.\start-demo.ps1`. Hace `docker compose up -d postgres`, `nest build` y `next build`, y abre dos ventanas: "API Hidrofluid :3001" (`node dist/main`) y "WEB Hidrofluid :3000" (`next start`). Tarda de 1 a 3 minutos; **no cerrar las ventanas**.
+3. **Programar:** `.\start-dev.ps1` (`start:dev` + `next dev`, con recarga automática pero lento dentro de OneDrive).
 
 **Encendido manual (como lo hace Claude):**
 ```bash
 docker compose up -d postgres            # hidrofluid_db en el puerto 5433
 cd apps/api && npx nest build && node dist/main     # API en :3001
-cd apps/web && npx next dev --port 3000             # web en :3000
+cd apps/web && npx next build && npx next start --port 3000   # web en :3000 (rápida)
 curl localhost:3001/api/v1/health        # {"status":"ok"}
 ```
+Claude abre la API y la web con `Start-Process powershell -NoExit` para que sigan vivas después de la sesión. Medido el 27-sep: páginas de 10–70 ms con sesión iniciada, y la API arranca en ~3 s.
 
 **Apagar:**
 - Detener los procesos node de la API y la web.
@@ -352,7 +382,7 @@ curl localhost:3001/api/v1/health        # {"status":"ok"}
 **Navegador:** `playwright-cli -s=<sesión> open|goto|snapshot|click|fill|screenshot`. Las capturas van a `docs/capturas-pivot/`. Los archivos locales se sirven con `python -m http.server`, porque `file://` sale en blanco.
 
 **Variables de entorno** (los valores reales están en archivos locales que **no están en git**):
-- **`apps/api/.env`:** DATABASE_URL, JWT_SECRET, JWT_EXPIRES_IN, AGENTS_ENCRYPTION_KEY, META_APP_ID, META_APP_SECRET, BREVO_API_KEY, BREVO_FROM_EMAIL, BREVO_FROM_NAME, OSM_CONTACT_EMAIL, PORT=3001, NODE_ENV, FRONTEND_URL.
+- **`apps/api/.env`:** DATABASE_URL, JWT_SECRET, JWT_EXPIRES_IN, AGENTS_ENCRYPTION_KEY, META_APP_ID, META_APP_SECRET, BREVO_API_KEY, BREVO_FROM_EMAIL, BREVO_FROM_NAME, OSM_CONTACT_EMAIL, PORT=3001, NODE_ENV, FRONTEND_URL y, opcional, **EMAIL_LOGO_URL** (nueva).
 - **`apps/web/.env.local`:** NEXT_PUBLIC_API_URL, API_URL, NEXTAUTH_URL, NEXTAUTH_SECRET, AUTH_SECRET.
 - **`apps/api/.env.test`:** apunta a `hidrofluid_test`, puerto 3099.
 
@@ -360,17 +390,21 @@ curl localhost:3001/api/v1/health        # {"status":"ok"}
 
 ## 10. Datos de la simulación (base local)
 
+La base local se **recreó el 27-sep** después de formatear, así que la numeración empieza en 001:
+
 | Cotización | Cliente | Comprobante | Total | Resultado |
 |---|---|---|---|---|
-| COT-2026-003 | Lavandería Industrial Santa Rosa S.A.C. | Factura | S/ 1 817.20 (tarjeta) | OT-2026-002 completada |
-| COT-2026-004 | Transportes Huancas | Factura | US$ 480 | OT-2026-003 pendiente |
-| COT-2026-005 | Clínica Dental Sonrisa Norte | Factura | S/ 650 | Enviada |
-| COT-2026-006 | Panificadora El Trigal | Factura | S/ 1 200 | Rechazada |
-| COT-2026-007 | Renzo Paredes Vilca (RUC 10462187357, DNI 46218735) | Factura | S/ 395 | OT-2026-004 en proceso |
-| COT-2026-008 | María Elena Chávez Rojas (DNI 41736925) | Boleta | S/ 630 | OT-2026-005 completada |
-| COT-2026-009 | Clínica Dental Sonrisa Norte | Factura | S/ 660.80 | Prueba del editor (se puede borrar antes de la demo) |
+| COT-2026-001 | Lavandería Industrial Santa Rosa S.A.C. | Factura | S/ 1 817.20 (tarjeta) | OT-2026-001 completada |
+| COT-2026-002 | Transportes Huancas | Factura | US$ 480 | OT-2026-002 pendiente |
+| COT-2026-003 | Clínica Dental Sonrisa Norte | Factura | S/ 650 | Enviada |
+| COT-2026-004 | Panificadora El Trigal | Factura | S/ 1 200 | Rechazada |
+| COT-2026-005 | Renzo Paredes Vilca (RUC 10462187357, DNI 46218735) | Factura | S/ 395 | OT-2026-003 en proceso |
+| COT-2026-006 | María Elena Chávez Rojas (DNI 41736925) | Boleta | S/ 630 | OT-2026-004 completada |
+| COT-2026-007 | Santiago Agustín (cliente de prueba, DNI 72481536, santiagoagustin004@gmail.com) | Boleta | S/ 325 | Borrador; se envió por correo de verdad como prueba |
 
-COT-2026-001 y 002 son de datos anteriores. Tras formatear, la base local queda vacía: se recrea con las migraciones, el seed y `node scripts/simulacion.mjs`.
+Técnico creado por la simulación: `tecnico@hidrofluid.com` / `Tecnico123!` (Carlos Quispe Huamán).
+
+**Si la base queda vacía:** restaurar `respaldo/base-de-datos/hidrofluid_dev.sql` (instrucciones en `respaldo/LEEME.txt`) o recrearla con las migraciones, `node dist/seed` y `node scripts/simulacion.mjs` (esta vía no crea la COT-2026-007).
 
 ---
 
@@ -382,7 +416,8 @@ COT-2026-001 y 002 son de datos anteriores. Tras formatear, la base local queda 
   - `Prompt para Claude.md`: prompt corto actualizado.
 - `01` a `06`: **desactualizadas (v1)**. Pendiente actualizarlas.
 - `07 - PIVOT MVP/Plan Pivot MVP - ARM Hidrofluid.md`: diagnóstico, referencias, arquitectura de datos, hoja de ruta de Meta, WhatsApp y Claude, costos (§12) y decisiones pendientes (§11).
-- `08 - DIARIO/`: índice, plantilla, historia (mayo a septiembre), `2026-09-24.md` y `2026-09-25.md`.
+- `08 - DIARIO/`: índice, plantilla, historia (mayo a septiembre), `2026-09-24.md`, `2026-09-25.md` y `2026-09-27.md`.
+- `04 - DEPLOY Y CONFIGURACION/Variables de Entorno.md`: tiene una sección "Vigente" al inicio; lo demás es de la v1.
 - `09 - SPRINTS/`: `00 - Tablero de Sprints.md`, notas S0 a S10 y `Backlog y deuda tecnica.md`.
 
 ---
@@ -397,9 +432,9 @@ COT-2026-001 y 002 son de datos anteriores. Tras formatear, la base local queda 
 | S3 Meta Ads | 5–16 oct | ⬜ | Tablas Campana y MetricaDiaria, sincronización diaria de los últimos 7 días (GitHub Actions llamando a un endpoint interno porque Render free se duerme), calculadora de embudo inverso |
 | S4 WhatsApp + Lead Ads | 19–30 oct | ⬜ | Tablas Conversacion y Mensaje, webhook con firma e idempotencia, ventana de 24 h, opt-in, Click-to-WhatsApp |
 | S5 Agentes Claude | 2–13 nov | ⬜ | Tabla AccionAgente, tool use (lectura directa, escritura como propuesta), bandeja "Requiere tu decisión", puntaje híbrido |
-| S6 Creatividades Higgsfield | 16–27 nov | ⬜ | TrendTrack → Claude → Higgsfield → anuncio en pausa en Meta; tabla Creatividad |
-| S7 ROAS real | 30 nov – 11 dic | ⬜ | Conversions API al aprobar una cotización, reporte mensual, mediciones antes/después |
-| S8 Documento de tesis | 14–23 dic | ⬜ | |
+| ~~S6 Creatividades Higgsfield~~ | — | ⛔ Descartado 27-sep | Fuera de alcance: no se generan imágenes ni videos |
+| S7 ROAS real | **16–27 nov** (adelantado) | ⬜ | Conversions API al aprobar una cotización, reporte mensual, mediciones antes/después. **En la monografía es el "Sprint 6"** |
+| S8 Documento de tesis | 30 nov – 23 dic | ⬜ | |
 | S9 Producción y entrega | 4–15 ene 2027 | ⬜ | Plan de pago de Render, respaldos, capacitación, acta de entrega |
 | S10 Sustentación | según TECSUP | ⬜ | |
 
@@ -412,12 +447,18 @@ COT-2026-001 y 002 son de datos anteriores. Tras formatear, la base local queda 
 - tiempo para elaborar una cotización;
 - % de propuestas del agente aprobadas sin editar.
 
-**Costos estimados de software:** USD 35–100 al mes, más la pauta.
+**Costos estimados de software:** USD 25–75 al mes, más la pauta.
 - Claude: USD 10–25.
-- Higgsfield: USD 10–30.
-- WhatsApp: ~USD 0.07 por mensaje de marketing.
-- TrendTrack: USD 59 (Starter) u 89 (Pro).
+- WhatsApp: ~USD 0.07 por mensaje de marketing (USD 0–30 al mes). Desde el 1-oct-2026 Meta cobra también los mensajes de servicio.
 - Render de pago: ~USD 14–20.
+- Brevo y OpenStreetMap: gratis.
+
+**Presupuesto total estimado para octubre 2026 – enero 2027** (pauta + software):
+- Mínimo: ≈ S/ 900 (S/ 10 diarios de pauta durante 2 meses).
+- Recomendado: ≈ S/ 2 500.
+- Máximo: ≈ S/ 5 550.
+
+**Cronograma:** el desarrollo termina el ~27 de noviembre, el documento el ~23 de diciembre, la entrega a Hidrofluid es del 4 al 15 de enero y la sustentación según TECSUP (probablemente enero de 2027).
 
 **Trámites que bloquean S3 y S4:**
 - Business Manager de Meta.
@@ -430,7 +471,6 @@ COT-2026-001 y 002 son de datos anteriores. Tras formatear, la base local queda 
 - ¿Qué número de WhatsApp se usará?
 - ¿La cotización se envía por Brevo, por WhatsApp o por ambos?
 - ¿Se mantiene el rol GERENTE?
-- ¿TrendTrack Starter o Pro?
 
 ---
 
@@ -438,25 +478,33 @@ COT-2026-001 y 002 son de datos anteriores. Tras formatear, la base local queda 
 
 - **Original:** `docs/MONOGRAFIA/Monografia_HIDROFLUID_SERVICE .docx` (con un espacio antes de `.docx`). **No tocar.**
 - **v2:** `Monografia_HIDROFLUID_SERVICE_v2_ARM.docx`, editada con python-docx el 25 de septiembre. Tiene 102 páginas.
-  - **Título nuevo:** "Implementación de un sistema web de gestión de relaciones con clientes asistida por agentes (ARM) para la captación, conversión y operación de servicios de la empresa HIDROFLUID SERVICE S.A.C.". Si el asesor no lo aprueba, se revierte.
+  - **Título oficial (restaurado el 27-sep; NO se puede cambiar):** "Implementación de un sistema web para la gestión de servicios y automatización de marketing para la empresa HIDROFLUID SERVICE S.A.C.". El título ARM que se había puesto se quitó de la portada.
+  - **27-sep:** se quitaron Higgsfield (marco teórico, alcance, historia de usuario, bibliografía), el sprint de creatividades (el de ROAS pasa a "Sprint 6") y los conteos (**11 tecnologías, 3 familias, USD 25–75 al mes**). Se regeneraron con HTML y Chrome la figura de arquitectura (image16) y el Gantt (image17). Hay respaldos de la versión anterior en la carpeta temporal de la sesión.
+  - ⚠️ **Pendiente:** el **objetivo general** y otros 5 párrafos todavía dicen "sistema … asistida por agentes (ARM)"; hay que alinearlos con el título oficial.
   - Reescrito: resumen, introducción, capítulos I a V, conclusiones, recomendaciones, bibliografía y anexos. Incluye el diagrama de arquitectura y el Gantt nuevos, y 13 capturas.
   - Los pendientes se marcan como "planificado".
   - Se corrigieron las fichas de interesados (Tabla 3 = Gerencia, Tabla 4 = Personal técnico) y el doble TOTAL de la tabla del ORM.
 - **Pendiente en Word:**
   - actualizar la tabla de contenidos y los números de página de los índices;
   - las leyendas "9Tabla" y "11Tabla" ya venían mal en el original;
-  - el diagrama de arquitectura quedó con letra pequeña (se puede rehacer).
-- Las figuras se generaron con HTML y playwright; las fuentes están en la carpeta temporal y no hacen falta.
+  - abrir la v2 en Word y revisarla: los cambios del 27-sep se hicieron con python-docx y se verificó que abre, pero no se vio renderizada.
+- Para editar con python-docx en una PC nueva: `python -m pip install python-docx`. Las figuras se hacen en HTML y se exportan con `chrome --headless=new --screenshot --force-device-scale-factor=2 --window-size=800,ALTO`.
 
 ---
 
-## 14. Estado de Git, GitHub y producción (26 sep 2026)
+## 14. Estado de Git, GitHub y producción (27 sep 2026)
 
 - **Repositorio:** `origin` = `https://github.com/perez-gerardo/hidrofluid-service-ai.git`. En la máquina de Santiago se configuró la URL con el usuario **`https://santiago-sp@github.com/perez-gerardo/hidrofluid-service-ai.git`**, porque Windows ofrecía la cuenta `sant1ago-sl`, que da "Repository not found".
-- **Últimos commits:**
-  - `cbcbc66`: ordenar la estructura. **Todavía no subido.** Falta que Santiago haga `git push origin main`.
+- **Después de formatear (27-sep):**
+  - `git config --global user.name "santiago-sp"` y `user.email "santiagotech.dev@gmail.com"`.
+  - El login a GitHub es con **Git Credential Manager** (ventana "Sign in with your browser" en el primer push); no hace falta llave SSH.
+- **Últimos commits (todos subidos; `main` = `origin/main`):**
+  - `f640b32`: tiempo real con SSE, velocidad, correo con PDF, monografía (título oficial, sin Higgsfield) y cerebro.
+  - `adc6bd7`: este archivo (subido el 26-sep antes de formatear).
+  - `cbcbc66`: ordenar la estructura.
   - `c45ba77`: skills, gitignore y monografía corregida.
-  - `f6cb8cf`: monografía y cerebro.
+- **Cambios locales sin commit:** esta actualización de `CONTEXTO_PROYECTO.md` del 27-sep (Santiago pidió no subirla todavía).
+- **Brevo:** el bloqueo de IPs desconocidas está **desactivado para las claves API** (27-sep). Antes bloqueaba cada red nueva y, probablemente desde julio, también a Render (IP de Amazon 74.220.48.29).
 - **Historial:** reescrito el 25 de septiembre con `filter-branch` + push forzado para quitar "Co-Authored-By: Claude". Se borraron las ramas remotas `santiago`, `cursor/*` y `feat/sprint-2-frontend`; en el remoto solo queda `main`. **Gerardo** tiene que ejecutar `git fetch origin --prune && git reset --hard origin/main`.
 - **Producción en Render:**
   - API: https://hidrofluid-api.onrender.com/api/v1
@@ -474,13 +522,16 @@ COT-2026-001 y 002 son de datos anteriores. Tras formatear, la base local queda 
 ## 15. Deuda técnica y pendientes (priorizados)
 
 1. **S0:** preparar la demo para el asesor.
-2. **Subir `cbcbc66`**, lo hace Santiago.
-3. **Actualizar los datos de las 8 pruebas e2e** a las reglas nuevas.
-4. **Leads real:** kanban conectado a `clientes.etapa`. También el timeline por cliente y el SLA de respuesta.
+2. **Monografía:** ~~alinear el objetivo general~~ ✅ 10-oct; falta revisar la v2 en Word.
+3. **Trámites de Meta ya:** acceso de administrador a las redes de Hidrofluid, **token nuevo** (usuario del sistema) y **verificación del negocio** (camino crítico). ~~Tablas nuevas~~ ✅ 10-oct.
+3b. **Siguiente paso sin trámites:** agentes con Claude (solo necesita la clave de API).
+4. **Render:** comprobar si la base de datos gratuita venció.
+5. **Actualizar los datos de las 8 pruebas e2e** a las reglas nuevas.
+4. ~~**Leads real**~~ ✅ 10-oct (kanban, historial por cliente y primera respuesta en el Dashboard ARM).
 5. **Trámites de Meta:** Business Manager, verificación, número de WhatsApp.
 6. **Marca "BORRADOR" de la vista previa.** Recomendación (pendiente de decisión): que "Descargar" guarde primero y baje el PDF definitivo.
 7. **Renombrar carpetas y vistas** según el menú (propuesta en §7).
-8. **Email de cotización:** todavía adjunta el DOCX. Evaluar el PDF o WhatsApp.
+8. ~~Email de cotización con DOCX~~ ✅ ya adjunta el PDF (27-sep). Pendiente opcional: que enviar el correo marque ENVIADA, y subir el logo a la galería de Brevo (`EMAIL_LOGO_URL`) para no depender de Render.
 9. **Detalles de código:**
    - el comentario de `dashboard.service` todavía dice "Redis";
    - la web no tiene ESLint;
@@ -496,6 +547,10 @@ COT-2026-001 y 002 son de datos anteriores. Tras formatear, la base local queda 
 - Los heredocs de bash con `\n` dentro de Python se rompen: conviene escribir archivos `.py`.
 - La terminal cmd de Windows no tiene `wc`.
 - Si Word tiene abierto el .docx, python-docx no puede guardar (PermissionError).
+- **`localhost` en Windows** resuelve primero a `::1`. Si un servidor solo escucha en IPv4, cada conexión pierde ~200 ms (por eso la API escucha en `::` en local).
+- **`next dev` dentro de OneDrive** es muy lento (3 s o más por página); para demos, `start-demo.ps1`.
+- **Brevo "unrecognised IP address":** Brevo → Seguridad → IP autorizadas.
+- **PowerShell 5.1:** `>` escribe en UTF-16; para volcados usar `pg_dump -f` dentro del contenedor y `docker cp`. Los mensajes de commit con tildes van mejor por Git Bash con heredoc (`git commit -F -`).
 
 ---
 
@@ -508,17 +563,24 @@ Estas cosas **no están en GitHub** y se pierden si no las respaldas:
 - [ ] `apps/api/.env.test`.
 - [ ] `.codex-docx-render/` — plantilla oficial extraída. Opcional: la plantilla ya está en `apps/api/src/modules/cotizaciones/docx/assets/` y sus imágenes en `pdf/assets/`.
 - [ ] **Subir** `cbcbc66` (`git push origin main`) y comprobar con `git status` que no quede nada sin commit.
-- [ ] Memoria de Claude Code: `C:\Users\alent\.claude\projects\c--Users-alent-Videos-hidrofluid-service-ai\memory\`. Este documento ya la resume.
-- [ ] (Opcional) Datos locales de la simulación: `docker exec hidrofluid_db pg_dump -U hidrofluid hidrofluid_dev > respaldo-local.sql`. Se pueden regenerar con `scripts/simulacion.mjs`.
+- [ ] Memoria de Claude Code: `C:\Users\santi\.claude\projects\c--Users-santi-OneDrive-Desktop-hidrofluid-service-ai\memory\`. Este documento ya la resume.
+- [ ] Carpeta **`respaldo/`** actualizada: los `.env` y `base-de-datos/hidrofluid_dev.sql`. Para volver a volcar la base:
+  ```powershell
+  docker exec hidrofluid_db pg_dump -U hidrofluid -d hidrofluid_dev --clean --if-exists --no-owner -f /tmp/hidrofluid_dev.sql
+  docker cp hidrofluid_db:/tmp/hidrofluid_dev.sql respaldo\base-de-datos\hidrofluid_dev.sql
+  ```
+  Copiar `respaldo/` también a un USB o a Drive. Está en OneDrive, pero **no está en GitHub**.
 
 ## 17. Reinstalar después de formatear
 
-1. Instalar Node.js 20 o superior, Git, Docker Desktop, Python 3 (para scripts de documentos), VS Code con Claude Code, y `npm i -g @playwright/cli`.
+1. Instalar Node.js 20 o superior, Git, Docker Desktop, Python 3 (para scripts de documentos; después `python -m pip install python-docx`), VS Code con Claude Code, y `npm i -g @playwright/cli`.
+   - **WSL2** (Docker lo necesita): `wsl --install --no-distribution` como administrador, y **reiniciar**. La virtualización ya está activa en la BIOS de la laptop (Ryzen 7 7735HS).
+   - Git: `git config --global user.name "santiago-sp"` y `git config --global user.email "santiagotech.dev@gmail.com"`.
 2. Clonar el repositorio:
    ```bash
    git clone https://santiago-sp@github.com/perez-gerardo/hidrofluid-service-ai.git
    ```
-3. Restaurar `apps/api/.env`, `apps/web/.env.local` y `apps/api/.env.test`.
+3. Restaurar `apps/api/.env`, `apps/web/.env.local`, `apps/api/.env.test` y `packages/database/.env` desde `respaldo/` (ver `respaldo/LEEME.txt`, que también explica cómo restaurar la base de datos).
 4. Instalar dependencias:
    ```bash
    npm install
@@ -530,5 +592,5 @@ Estas cosas **no están en GitHub** y se pierden si no las respaldas:
    npx prisma generate --schema=packages/database/schema.prisma
    ```
 6. Crear el admin: `cd apps/api && npx ts-node -r tsconfig-paths/register ../../packages/database/prisma/seed.ts`. También se puede hacer con el build: `npx nest build && node dist/seed`.
-7. Ejecutar `.\start-dev.ps1`. Opcional: `node scripts/simulacion.mjs` para tener datos demo.
+7. Ejecutar `.\start-demo.ps1` (rápido) o `.\start-dev.ps1` (para programar). Para tener datos: restaurar el volcado de `respaldo/` o ejecutar `node scripts/simulacion.mjs`.
 8. En el chat nuevo de Claude, adjuntar este archivo y decir: "lee CONTEXTO_PROYECTO.md y CEREBRO TESIS/00 - CONTEXTO/Estado Actual (Pivot ARM).md".

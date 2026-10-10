@@ -45,6 +45,7 @@ export interface Cliente {
   whatsappOptIn?: boolean;
   puntaje: number;
   puntajeRazones?: RazonPuntaje[] | null;
+  primerContactoAt?: string | null;
   createdAt: string;
 }
 

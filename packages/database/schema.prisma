@@ -87,6 +87,42 @@ enum EstadoAgente {
   INACTIVO
 }
 
+enum PlataformaAds {
+  META
+  GOOGLE
+  TIKTOK
+}
+
+enum DireccionMensaje {
+  ENTRANTE
+  SALIENTE
+}
+
+enum AutorMensaje {
+  CONTACTO
+  HUMANO
+  AGENTE
+}
+
+/// Lo que un agente de Claude propone hacer (nunca se ejecuta sin aprobación humana)
+enum TipoAccion {
+  RESPONDER_WHATSAPP
+  CREAR_COTIZACION
+  CAMBIAR_ETAPA
+  AGENDAR
+  PAUSAR_ANUNCIO
+  AJUSTAR_PRESUPUESTO
+}
+
+enum EstadoAccion {
+  PROPUESTA
+  APROBADA
+  EDITADA
+  RECHAZADA
+  EJECUTADA
+  FALLIDA
+}
+
 // ─── MODELOS ─────────────────────────────────────────────────────────────────
 
 /// Usuarios internos del sistema (Admin, Gerente, Técnico)
@@ -105,6 +141,7 @@ model User {
   ordenesComoTecnico OrdenTrabajo[] @relation("TecnicoOrdenes")
   actividades        Actividad[]    @relation("ResponsableActividades")
   busquedasGeo       BusquedaGeo[]
+  accionesRevisadas  AccionAgente[] @relation("AccionesRevisadas")
 
   @@map("users")
 }
@@ -151,17 +188,23 @@ model Cliente {
   puntajeRazones   Json?
   primerContactoAt DateTime?
   ultimaRespuestaAt DateTime?
+  /// Campaña de Meta que trajo el contacto (Lead Ads o Click-to-WhatsApp) — base del ROAS real
+  campanaOrigenId  String?
 
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
-  cotizaciones Cotizacion[]
-  equipos      Equipo[]
-  ordenes      OrdenTrabajo[]
-  actividades  Actividad[]
+  cotizaciones  Cotizacion[]
+  equipos       Equipo[]
+  ordenes       OrdenTrabajo[]
+  actividades   Actividad[]
+  campanaOrigen Campana?       @relation(fields: [campanaOrigenId], references: [id])
+  conversacion  Conversacion?
+  acciones      AccionAgente[]
 
   @@index([activo])
   @@index([etapa])
+  @@index([campanaOrigenId])
   @@map("clientes")
 }
 
@@ -249,6 +292,9 @@ model Cotizacion {
   tipoComprobante TipoComprobante @default(FACTURA) @map("tipo_comprobante")
   validaHasta DateTime
   notas       String?
+  /// Conversions API de Meta: cuándo y con qué event_id se reportó la venta (evita duplicados)
+  conversionEnviadaAt DateTime?
+  conversionEventId   String?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
@@ -328,8 +374,138 @@ model ConfiguracionMeta {
   /// El Page Access Token de larga duración expira ~60 días; si no se renueva, las
   /// publicaciones empiezan a fallar con el código de error 190 de Meta.
   tokenExpiraAt          DateTime?
+  /// Marketing API: cuenta publicitaria ("act_123…")
+  adAccountId            String?
+  /// WhatsApp Cloud API: cuenta de WhatsApp Business y número que envía
+  wabaId                 String?
+  phoneNumberId          String?
+  /// Token de usuario del sistema del Business Manager (no expira), cifrado con AES-256-GCM
+  systemUserTokenCifrado String?
+  /// Token propio para verificar el webhook de WhatsApp
+  webhookVerifyToken     String?
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 
   @@map("configuracion_meta")
+}
+
+/// Campaña publicitaria sincronizada desde la plataforma (hoy: Meta Marketing API)
+model Campana {
+  id                String        @id @default(cuid())
+  plataforma        PlataformaAds @default(META)
+  /// Id de la campaña en la plataforma
+  externalId        String
+  nombre            String
+  /// Objetivo tal cual lo da la plataforma: OUTCOME_LEADS, OUTCOME_ENGAGEMENT…
+  objetivo          String?
+  /// Estado tal cual lo da la plataforma: ACTIVE, PAUSED, ARCHIVED…
+  estado            String
+  presupuestoDiario Decimal?      @db.Decimal(10, 2)
+  moneda            String        @default("PEN")
+  inicio            DateTime?
+  fin               DateTime?
+  sincronizadaAt    DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  metricas MetricaDiaria[]
+  clientes Cliente[]
+
+  @@unique([plataforma, externalId])
+  @@map("campanas")
+}
+
+/// Foto diaria de Meta Insights. CTR, CPC, CPM y CPL no se guardan: se calculan de estos campos
+model MetricaDiaria {
+  id             String   @id @default(cuid())
+  campanaId      String
+  /// CAMPANA o ANUNCIO
+  nivel          String   @default("CAMPANA")
+  /// Id de la campaña o del anuncio en Meta
+  entidadId      String
+  fecha          DateTime @db.Date
+  gasto          Decimal  @default(0) @db.Decimal(10, 2)
+  impresiones    Int      @default(0)
+  alcance        Int      @default(0)
+  clics          Int      @default(0)
+  leads          Int      @default(0)
+  conversaciones Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  campana Campana @relation(fields: [campanaId], references: [id], onDelete: Cascade)
+
+  @@unique([entidadId, fecha])
+  @@index([campanaId, fecha])
+  @@map("metricas_diarias")
+}
+
+/// Un hilo de WhatsApp por contacto
+model Conversacion {
+  id              String    @id @default(cuid())
+  clienteId       String    @unique
+  /// Fin de la ventana de 24 h para responder sin plantilla (política de WhatsApp)
+  ventanaHasta    DateTime?
+  ultimoMensajeAt DateTime  @default(now())
+  noLeidos        Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  cliente  Cliente   @relation(fields: [clienteId], references: [id])
+  mensajes Mensaje[]
+
+  @@index([ultimoMensajeAt])
+  @@map("conversaciones")
+}
+
+model Mensaje {
+  id             String           @id @default(cuid())
+  conversacionId String
+  direccion      DireccionMensaje
+  autor          AutorMensaje
+  /// text, template, document, image…
+  tipo           String           @default("text")
+  contenido      String
+  /// Id de WhatsApp: garantiza idempotencia si el webhook llega dos veces
+  waMessageId    String?          @unique
+  /// sent, delivered, read, failed (estado que reporta WhatsApp)
+  estado         String           @default("sent")
+  createdAt      DateTime         @default(now())
+
+  conversacion Conversacion @relation(fields: [conversacionId], references: [id], onDelete: Cascade)
+
+  @@index([conversacionId, createdAt])
+  @@map("mensajes")
+}
+
+/// ⭐ Núcleo del ARM: cada propuesta de un agente de Claude, con su razonamiento y la decisión humana
+model AccionAgente {
+  id            String       @id @default(cuid())
+  tipo          TipoAccion
+  clienteId     String?
+  /// Lo que se ejecutaría si se aprueba (mensaje, cambio de etapa, datos de la cotización…)
+  payload       Json
+  /// Por qué lo propone; se muestra al humano en "Requiere tu decisión"
+  razonamiento  String
+  /// 0–100
+  confianza     Int
+  estado        EstadoAccion @default(PROPUESTA)
+  /// Modelo de Claude que generó la propuesta (claude-haiku-4-5, claude-sonnet-5…)
+  modelo        String?
+  revisadoPorId String?
+  revisadoAt    DateTime?
+  ejecutadoAt   DateTime?
+  error         String?
+  tokensEntrada Int          @default(0)
+  tokensSalida  Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  cliente     Cliente? @relation(fields: [clienteId], references: [id])
+  revisadoPor User?    @relation("AccionesRevisadas", fields: [revisadoPorId], references: [id])
+
+  @@index([estado])
+  @@index([clienteId])
+  @@index([createdAt])
+  @@map("acciones_agente")
 }

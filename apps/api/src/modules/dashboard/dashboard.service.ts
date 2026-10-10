@@ -19,8 +19,7 @@ export interface DashboardKpis {
 }
 
 // KPIs recalculados a cada request son costosos (varias queries agregadas).
-// Caché en Redis de corta duración: vive en el proceso de Redis (no en memoria del backend),
-// así que sobrevive a un restart/redeploy de la API y evita recalcular en navegaciones repetidas.
+// Caché en memoria de corta duración; TiempoRealService la borra en cuanto cambian los datos.
 const KPIS_CACHE_TTL_SEGUNDOS = 20;
 
 @Injectable()
