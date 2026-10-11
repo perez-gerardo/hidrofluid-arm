@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EstadoCotizacion, Prisma, TipoComprobante } from '@prisma/client';
+import { siguienteNumero } from '@/common/numeracion';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CreateCotizacionDto, ItemCotizacionDto } from './dto/create-cotizacion.dto';
 import { VistaPreviaCotizacionDto } from './dto/vista-previa-cotizacion.dto';
@@ -11,6 +12,7 @@ import { CotizacionPdfService, DatosPdfCotizacion } from './pdf/cotizacion-pdf.s
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
 
 const IGV = 0.18;
+const DIAS_RENOVACION = 15;
 
 interface ItemCalculado extends ItemCotizacionDto {
   subtotal: number;
@@ -23,18 +25,52 @@ interface TotalesCalculados {
   total: number;
 }
 
+const redondear2 = (n: number) => Math.round(n * 100) / 100;
+
 // IGV solo aplica cuando el método de pago es 'tarjeta'
-function calcularTotales(items: ItemCotizacionDto[], metodoPago?: string): TotalesCalculados {
+function calcularTotales(items: ItemCotizacionDto[], metodoPago?: string | null): TotalesCalculados {
   const itemsCalculados = items.map((item) => ({
     ...item,
-    subtotal: item.cantidad * item.precioUnit,
+    subtotal: redondear2(item.cantidad * item.precioUnit),
   }));
 
-  const subtotal = itemsCalculados.reduce((acc, i) => acc + i.subtotal, 0);
-  const igv = metodoPago === 'tarjeta' ? Math.round(subtotal * IGV * 100) / 100 : 0;
-  const total = Math.round((subtotal + igv) * 100) / 100;
+  const subtotal = redondear2(itemsCalculados.reduce((acc, i) => acc + i.subtotal, 0));
+  const igv = metodoPago === 'tarjeta' ? redondear2(subtotal * IGV) : 0;
+  const total = redondear2(subtotal + igv);
 
   return { items: itemsCalculados, subtotal, igv, total };
+}
+
+/** Inicio del día de hoy en la zona horaria del servidor (America/Lima, ver main.ts) */
+function inicioDeHoy(): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/** Fecha local "AAAA-MM-DD" de hoy; permite comparar contra un ISO o una fecha sin hora */
+function hoyLocalISO(): string {
+  const d = new Date();
+  const dos = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+}
+
+function validarVigencia(validaHasta: string) {
+  if (validaHasta.slice(0, 10) < hoyLocalISO()) {
+    throw new BadRequestException('La fecha de vencimiento no puede ser anterior a hoy');
+  }
+}
+
+const textoFecha = (d: Date) => d.toLocaleDateString('es-PE', { day: '2-digit', month: 'long', year: 'numeric' });
+
+/** Escapa texto de usuario antes de ponerlo en el HTML del correo (los nombres vienen de formularios y de OpenStreetMap) */
+function escaparHtml(texto: string): string {
+  return texto
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /** Factura exige RUC (SUNAT); boleta se emite a quien no lo tiene */
@@ -71,18 +107,16 @@ export class CotizacionesService {
     return this.prisma.$transaction(async (tx) => {
       const cliente = await tx.cliente.findUnique({ where: { id: dto.clienteId } });
       if (!cliente) throw new NotFoundException(`Cliente con id ${dto.clienteId} no encontrado`);
+      if (!cliente.activo) {
+        throw new BadRequestException('El cliente está desactivado. Reactívalo antes de cotizarle.');
+      }
+      validarVigencia(dto.validaHasta);
       const tipoComprobante = resolverComprobante(dto.tipoComprobante, cliente.ruc);
 
       const { items, subtotal, igv, total } = calcularTotales(dto.items, dto.metodoPago);
 
-      // Generar número dentro de la transacción NO basta: en READ COMMITTED (default de Postgres),
-      // dos transacciones concurrentes pueden leer el mismo count() antes de que ninguna haga commit
-      // (confirmado con un test E2E de 3 creaciones en paralelo). El advisory lock serializa la
-      // generación del número para este año aunque las transacciones se solapen.
-      const año = new Date().getFullYear();
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cotizacion-${año}`}))`;
-      const count = await tx.cotizacion.count({ where: { numero: { startsWith: `COT-${año}-` } } });
-      const numero = `COT-${año}-${String(count + 1).padStart(3, '0')}`;
+      // El correlativo sale del mayor número usado (con lock), no de contar filas: ver common/numeracion.ts
+      const numero = await siguienteNumero(tx, 'COT');
 
       return tx.cotizacion.create({
         data: {
@@ -106,7 +140,21 @@ export class CotizacionesService {
     });
   }
 
+  /**
+   * Una cotización ENVIADA cuya vigencia ya pasó queda VENCIDA. No hay tarea programada (Render
+   * free duerme el servidor): se aplica al consultar, así el estado siempre es el real.
+   * La vigencia cuenta completa hasta el final del día indicado en "válida hasta".
+   */
+  async marcarVencidas(): Promise<number> {
+    const { count } = await this.prisma.cotizacion.updateMany({
+      where: { estado: EstadoCotizacion.ENVIADA, validaHasta: { lt: inicioDeHoy() } },
+      data: { estado: EstadoCotizacion.VENCIDA },
+    });
+    return count;
+  }
+
   async listar(clienteId?: string) {
+    await this.marcarVencidas();
     const where: Prisma.CotizacionWhereInput = clienteId ? { clienteId } : {};
 
     return this.prisma.cotizacion.findMany({
@@ -155,11 +203,35 @@ export class CotizacionesService {
       );
     }
 
-    const datosActualizacion: Prisma.CotizacionUpdateInput = { ...restoDto };
+    const datosActualizacion: Prisma.CotizacionUncheckedUpdateInput = {};
+    if (restoDto.descripcion !== undefined) datosActualizacion.descripcion = restoDto.descripcion;
+    if (restoDto.notas !== undefined) datosActualizacion.notas = restoDto.notas;
+    if (restoDto.moneda !== undefined) datosActualizacion.moneda = restoDto.moneda;
+    if (restoDto.metodoPago !== undefined) datosActualizacion.metodoPago = restoDto.metodoPago;
+    if (restoDto.validaHasta !== undefined) {
+      validarVigencia(restoDto.validaHasta);
+      datosActualizacion.validaHasta = new Date(restoDto.validaHasta);
+    }
 
-    // Si se actualizan los ítems, recalcular montos (el metodoPago puede venir en el PATCH)
-    if (itemsDto && itemsDto.length > 0) {
-      const { items, subtotal, igv, total } = calcularTotales(itemsDto, restoDto.metodoPago as string | undefined);
+    // Cambiar de cliente o de comprobante obliga a revalidar: una FACTURA exige que el cliente tenga RUC
+    if (restoDto.clienteId !== undefined || restoDto.tipoComprobante !== undefined) {
+      const clienteId = restoDto.clienteId ?? cotizacion.clienteId;
+      const cliente = await this.prisma.cliente.findUnique({ where: { id: clienteId } });
+      if (!cliente) throw new NotFoundException(`Cliente con id ${clienteId} no encontrado`);
+      if (!cliente.activo) throw new BadRequestException('El cliente está desactivado');
+      datosActualizacion.clienteId = clienteId;
+      datosActualizacion.tipoComprobante = resolverComprobante(
+        restoDto.tipoComprobante ?? cotizacion.tipoComprobante,
+        cliente.ruc,
+      );
+    }
+
+    // Los montos se recalculan si cambian los ítems O el método de pago: el IGV depende de este
+    // último y antes se perdía al editar solo los ítems de una cotización pagada con tarjeta
+    if (itemsDto?.length || restoDto.metodoPago !== undefined) {
+      const itemsBase = itemsDto?.length ? itemsDto : (cotizacion.items as unknown as ItemCotizacionDto[]);
+      const metodoPago = restoDto.metodoPago ?? cotizacion.metodoPago;
+      const { items, subtotal, igv, total } = calcularTotales(itemsBase, metodoPago);
       datosActualizacion.items = items as unknown as Prisma.InputJsonValue;
       datosActualizacion.subtotal = subtotal;
       datosActualizacion.igv = igv;
@@ -190,12 +262,40 @@ export class CotizacionesService {
   // Transición de estado: ENVIADA → APROBADA
   async aprobar(id: string) {
     const cotizacion = await this.buscarPorId(id);
+
+    // Una oferta vencida ya no obliga a los precios: hay que renovarla antes de aprobarla
+    const vencida =
+      cotizacion.estado === EstadoCotizacion.VENCIDA ||
+      (cotizacion.estado === EstadoCotizacion.ENVIADA && cotizacion.validaHasta < inicioDeHoy());
+    if (vencida) {
+      if (cotizacion.estado === EstadoCotizacion.ENVIADA) {
+        await this.prisma.cotizacion.update({ where: { id }, data: { estado: EstadoCotizacion.VENCIDA } });
+      }
+      throw new BadRequestException(
+        `La cotización venció el ${textoFecha(cotizacion.validaHasta)}. Renueva su vigencia para poder aprobarla.`,
+      );
+    }
+
     if (cotizacion.estado !== EstadoCotizacion.ENVIADA) {
       throw new BadRequestException('Solo se pueden aprobar cotizaciones en estado ENVIADA');
     }
     return this.prisma.cotizacion.update({
       where: { id },
       data: { estado: EstadoCotizacion.APROBADA },
+    });
+  }
+
+  // Transición de estado: VENCIDA → ENVIADA con una vigencia nueva (contada desde hoy)
+  async renovar(id: string, dias: number = DIAS_RENOVACION) {
+    const cotizacion = await this.buscarPorId(id);
+    if (cotizacion.estado !== EstadoCotizacion.VENCIDA) {
+      throw new BadRequestException('Solo se pueden renovar cotizaciones en estado VENCIDA');
+    }
+    const validaHasta = inicioDeHoy();
+    validaHasta.setDate(validaHasta.getDate() + dias);
+    return this.prisma.cotizacion.update({
+      where: { id },
+      data: { estado: EstadoCotizacion.ENVIADA, validaHasta },
     });
   }
 
@@ -223,11 +323,17 @@ export class CotizacionesService {
     });
   }
 
-  // Eliminar definitivamente — solo RECHAZADA
+  // Eliminar definitivamente: solo lo que nunca llegó a ser un compromiso (borrador, rechazada o vencida).
+  // Antes un borrador con un error no tenía salida: había que "enviarlo" al cliente para poder borrarlo.
   async eliminar(id: string) {
     const cotizacion = await this.buscarPorId(id);
-    if (cotizacion.estado !== EstadoCotizacion.RECHAZADA) {
-      throw new BadRequestException('Solo se pueden eliminar cotizaciones en estado RECHAZADA');
+    const eliminables: EstadoCotizacion[] = [
+      EstadoCotizacion.BORRADOR,
+      EstadoCotizacion.RECHAZADA,
+      EstadoCotizacion.VENCIDA,
+    ];
+    if (!eliminables.includes(cotizacion.estado)) {
+      throw new BadRequestException('Solo se pueden eliminar cotizaciones en estado BORRADOR, RECHAZADA o VENCIDA');
     }
     await this.prisma.cotizacion.delete({ where: { id } });
     return { eliminado: true };
@@ -261,10 +367,9 @@ export class CotizacionesService {
       throw new BadRequestException(`Error al generar el documento: ${e instanceof Error ? e.message : 'error desconocido'}`);
     }
     const emailCliente = datos.cliente.email;
-    const fechaVence = new Date(datos.validaHasta).toLocaleDateString('es-PE', {
-      day: '2-digit', month: 'long', year: 'numeric',
-    });
+    const fechaVence = textoFecha(new Date(datos.validaHasta));
     const montoFormato = `${datos.moneda} ${datos.total.toFixed(2)}`;
+    const nombreHtml = escaparHtml(datos.cliente.nombre);
 
     const htmlContent = `<!DOCTYPE html>
 <html lang="es">
@@ -287,7 +392,7 @@ export class CotizacionesService {
   <tr>
     <td style="background:#ffffff;padding:36px 40px 28px;">
       <p style="margin:0 0 4px;color:#78909c;font-size:12px;text-transform:uppercase;letter-spacing:1.5px;font-weight:600;">Estimado/a</p>
-      <p style="margin:0 0 20px;color:#0d1b2a;font-size:22px;font-weight:700;">${datos.cliente.nombre}</p>
+      <p style="margin:0 0 20px;color:#0d1b2a;font-size:22px;font-weight:700;">${nombreHtml}</p>
       <p style="margin:0 0 28px;color:#546e7a;font-size:15px;line-height:1.7;">
         Nos complace hacerle llegar la cotización por los servicios solicitados.
         El documento PDF con el detalle completo está adjunto a este correo.
@@ -335,7 +440,7 @@ export class CotizacionesService {
             <span style="color:#546e7a;font-size:11px;">Este correo es confidencial y está dirigido exclusivamente al destinatario indicado.</span>
           </td>
           <td align="right" style="vertical-align:middle;">
-            <span style="color:#37474f;font-size:11px;">© 2026</span>
+            <span style="color:#37474f;font-size:11px;">© ${new Date().getFullYear()}</span>
           </td>
         </tr>
       </table>

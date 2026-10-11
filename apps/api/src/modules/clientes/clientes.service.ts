@@ -3,7 +3,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EtapaComercial, Prisma, TipoCliente } from '@prisma/client';
 import { rucValido } from '@/common/documentos';
 import { PrismaService } from '@/modules/prisma/prisma.service';
@@ -48,24 +47,27 @@ const CLIENTE_SELECT = {
 export class ClientesService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly eventEmitter: EventEmitter2,
     private readonly cache: CacheService,
   ) {}
 
   async crear(dto: CreateClienteDto) {
     this.validarDocumentos(dto.tipoCliente, dto.ruc, dto.dni);
-    // Validar unicidad de RUC y DNI solo si se proveen
-    if (dto.ruc) {
-      const existe = await this.prisma.cliente.findUnique({
-        where: { ruc: dto.ruc },
+
+    // RUC y DNI son únicos. Si el cliente existe y está activo, es un duplicado; si fue desactivado,
+    // se reactiva con los datos nuevos (antes quedaba atrapado: no aparecía en pantalla y tampoco
+    // dejaba volver a registrarlo con el mismo documento).
+    const documentos = [...(dto.ruc ? [{ ruc: dto.ruc }] : []), ...(dto.dni ? [{ dni: dto.dni }] : [])];
+    const existente = documentos.length ? await this.prisma.cliente.findFirst({ where: { OR: documentos } }) : null;
+    if (existente) {
+      const documento = dto.ruc && existente.ruc === dto.ruc ? `el RUC ${dto.ruc}` : `el DNI ${dto.dni}`;
+      if (existente.activo) throw new BadRequestException(`Ya existe un cliente con ${documento}`);
+      const reactivado = await this.prisma.cliente.update({
+        where: { id: existente.id },
+        data: { ...dto, activo: true },
+        select: CLIENTE_SELECT,
       });
-      if (existe) {
-        throw new BadRequestException(`Ya existe un cliente con el RUC ${dto.ruc}`);
-      }
-    }
-    if (dto.dni) {
-      const existe = await this.prisma.cliente.findUnique({ where: { dni: dto.dni } });
-      if (existe) throw new BadRequestException(`Ya existe un cliente con el DNI ${dto.dni}`);
+      await this.invalidarCache();
+      return reactivado;
     }
 
     const cliente = await this.prisma.cliente.create({
@@ -73,7 +75,6 @@ export class ClientesService {
       select: CLIENTE_SELECT,
     });
 
-    this.eventEmitter.emit('cliente.creado', cliente);
     await this.invalidarCache();
     return cliente;
   }
@@ -97,7 +98,9 @@ export class ClientesService {
         OR: [
           { nombre: { contains: buscar, mode: 'insensitive' } },
           { razonSocial: { contains: buscar, mode: 'insensitive' } },
+          { contactoPrincipal: { contains: buscar, mode: 'insensitive' } },
           { ruc: { contains: buscar } },
+          { dni: { contains: buscar } },
           { email: { contains: buscar, mode: 'insensitive' } },
           { telefono: { contains: buscar } },
           { rubro: { contains: buscar, mode: 'insensitive' } },

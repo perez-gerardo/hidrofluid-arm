@@ -34,7 +34,7 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-export function rgbToHex(r: number, g: number, b: number): string {
+function rgbToHex(r: number, g: number, b: number): string {
   return `#${[r, g, b].map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('')}`;
 }
 
@@ -64,7 +64,7 @@ export function rgbToHsl(r: number, g: number, b: number): { h: number; s: numbe
   return { h: h * 360, s, l };
 }
 
-export function hslToRgb(h: number, s: number, l: number): { r: number; g: number; b: number } {
+function hslToRgb(h: number, s: number, l: number): { r: number; g: number; b: number } {
   h = ((h % 360) + 360) % 360;
   const c = (1 - Math.abs(2 * l - 1)) * s;
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
@@ -119,7 +119,7 @@ function withAlphaHex(hex: string, alpha: number): string {
 }
 
 /** Genera paleta completa a partir del color elegido en el selector */
-export function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
+function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
   const { r, g, b } = hexToRgb(hex);
   const { h, s } = rgbToHsl(r, g, b);
   const secondary = hslToHex((h + 35) % 360, clamp(s * 0.85, 0, 1), mode === 'dark' ? 0.55 : 0.45);

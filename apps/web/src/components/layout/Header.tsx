@@ -1,32 +1,56 @@
 'use client';
 
-import { FormEvent, KeyboardEvent, useMemo, useState } from 'react';
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, Loader2, Search, UserRound, X } from 'lucide-react';
+import { Bell, CalendarClock, FileText, Loader2, Search, UserRound, X } from 'lucide-react';
 import { useSession } from 'next-auth/react';
-import api from '@/lib/api';
+import api, { cachedGet } from '@/lib/api';
+import { useTiempoReal } from '@/lib/tiempo-real';
+import { mensajeDeError } from '@/lib/utils';
+
+const normalizar = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 const rutasBusqueda = [
   { keys: ['cliente', 'clientes', 'crm', 'ruc'], href: '/clientes', label: 'Clientes' },
-  { keys: ['orden', 'ot', 'trabajo', 'servicio'], href: '/ordenes', label: 'Ordenes de trabajo' },
-  { keys: ['prospecto', 'prospeccion', 'mapa', 'geo', 'buscar negocios', 'lead'], href: '/prospeccion', label: 'Prospeccion' },
+  { keys: ['cotizacion', 'cotizaciones', 'presupuesto', 'factura', 'boleta'], href: '/cotizaciones', label: 'Cotizaciones' },
+  { keys: ['orden', 'ordenes', 'ot', 'trabajo', 'servicio'], href: '/ordenes', label: 'Órdenes de trabajo' },
+  { keys: ['prospecto', 'prospeccion', 'geoscraper', 'mapa', 'geo'], href: '/prospeccion', label: 'GeoScraper' },
   { keys: ['calendario', 'agenda', 'visita', 'llamada', 'actividad'], href: '/calendario', label: 'Calendario' },
-  { keys: ['tecnico', 'usuario', 'personal', 'staff'], href: '/staff', label: 'Usuarios' },
-  { keys: ['agente', 'arm', 'ia', 'decision'], href: '/agentes', label: 'Centro de Agentes' },
-  { keys: ['campana', 'campaña', 'anuncio', 'presupuesto'], href: '/campanas', label: 'Campanas' },
+  { keys: ['tecnico', 'usuario', 'usuarios', 'personal', 'staff'], href: '/staff', label: 'Usuarios' },
+  { keys: ['agente', 'agentes', 'arm', 'decision'], href: '/agentes', label: 'Centro de Agentes' },
+  { keys: ['campana', 'campanas', 'anuncio'], href: '/campanas', label: 'Campañas' },
   { keys: ['meta', 'facebook', 'instagram', 'ads', 'ctr', 'cpc'], href: '/meta-ads', label: 'Meta Ads' },
-  { keys: ['lead', 'pipeline', 'kanban', 'embudo'], href: '/leads', label: 'Leads' },
+  { keys: ['lead', 'leads', 'pipeline', 'kanban', 'embudo'], href: '/leads', label: 'Leads' },
   { keys: ['whatsapp', 'chat', 'mensaje', 'conversacion'], href: '/whatsapp', label: 'WhatsApp' },
-  { keys: ['configuracion', 'integracion', 'empresa', 'api'], href: '/configuracion', label: 'Configuracion' },
+  { keys: ['configuracion', 'integracion', 'empresa'], href: '/configuracion', label: 'Configuración' },
 ];
+
+/**
+ * Módulos cuyo nombre o palabra clave EMPIEZA con lo escrito. Antes bastaba con que el texto
+ * contuviera una palabra clave: escribir "Santiago" abría el Centro de Agentes por el "ia".
+ */
+function modulosQueCoinciden(texto: string) {
+  const t = normalizar(texto);
+  if (t.length < 2) return [];
+  return rutasBusqueda.filter((r) => normalizar(r.label).startsWith(t) || r.keys.some((k) => k.startsWith(t)));
+}
+
+interface Pendiente {
+  tipo: 'COTIZACION' | 'ACTIVIDAD';
+  titulo: string;
+  detalle: string;
+  enlace: string;
+}
 
 export default function Header() {
   const router = useRouter();
-  const { data: session, update } = useSession();
+  const { data: session, status, update } = useSession();
   const [query, setQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [searchMessage, setSearchMessage] = useState('');
+  const [pendientes, setPendientes] = useState<Pendiente[]>([]);
   const [profileForm, setProfileForm] = useState({
     nombre: '',
     apellido: '',
@@ -42,28 +66,44 @@ export default function Header() {
   const rolLabel: Record<string, string> = {
     ADMIN: 'Administrador',
     GERENTE: 'Gerente',
-    TECNICO: 'Tecnico',
+    TECNICO: 'Técnico',
   };
 
-  const sugerencias = useMemo(() => {
-    const texto = query.trim().toLowerCase();
-    if (!texto) return [];
-    return rutasBusqueda.filter((ruta) => ruta.keys.some((key) => key.includes(texto) || texto.includes(key)));
-  }, [query]);
+  const sugerencias = useMemo(() => modulosQueCoinciden(query), [query]);
+
+  // Los pendientes (cotizaciones sin respuesta y actividades vencidas) los calcula el servidor para el
+  // panel; el técnico no tiene acceso a ese endpoint y sus avisos son sus propias órdenes.
+  const verPendientes = status === 'authenticated' && rol !== 'TECNICO';
+  const cargarPendientes = useCallback(async () => {
+    if (!verPendientes) return;
+    try {
+      const { data } = await cachedGet<{ pendientes: Pendiente[] }>('/api/v1/dashboard/arm', { ttlMs: 20_000 });
+      setPendientes(data.pendientes);
+    } catch {
+      setPendientes([]);
+    }
+  }, [verPendientes]);
+
+  useEffect(() => { void cargarPendientes(); }, [cargarPendientes]);
+  useTiempoReal(['dashboard', 'cotizaciones', 'calendario', 'clientes'], () => void cargarPendientes());
 
   const ejecutarBusqueda = () => {
-    const texto = query.trim().toLowerCase();
+    const texto = query.trim();
     if (!texto) {
-      setSearchMessage('Escribe que quieres buscar.');
+      setSearchMessage('Escribe qué quieres buscar.');
       return;
     }
-    const destino = rutasBusqueda.find((ruta) => ruta.keys.some((key) => key.includes(texto) || texto.includes(key)));
+    // Una palabra exacta de módulo (o una única coincidencia) abre ese módulo; cualquier otro texto
+    // se busca como cliente, que es lo que promete el campo ("Buscar clientes, órdenes, técnicos…")
+    const t = normalizar(texto);
+    const exacto = rutasBusqueda.find((r) => normalizar(r.label) === t || r.keys.includes(t));
+    const destino = exacto ?? (sugerencias.length === 1 ? sugerencias[0] : undefined);
     if (destino) {
       router.push(destino.href);
       setSearchMessage(`Abriendo ${destino.label}.`);
     } else {
-      router.push(`/clientes?buscar=${encodeURIComponent(query)}`);
-      setSearchMessage('Buscando primero en clientes.');
+      router.push(`/clientes?buscar=${encodeURIComponent(texto)}`);
+      setSearchMessage(`Buscando «${texto}» en Clientes.`);
     }
   };
 
@@ -98,7 +138,7 @@ export default function Header() {
       setProfileError('Nombre y apellido deben tener al menos 2 caracteres.');
       return;
     }
-    if (telefonoLimpio && !/^\d{9}$/.test(telefonoLimpio)) {
+    if (telefonoLimpio && !/^9\d{8}$/.test(telefonoLimpio)) {
       setProfileError('El teléfono peruano debe tener 9 dígitos y empezar con 9.');
       return;
     }
@@ -118,8 +158,8 @@ export default function Header() {
         },
       });
       setShowProfile(false);
-    } catch {
-      setProfileError('No se pudo actualizar el perfil.');
+    } catch (err: unknown) {
+      setProfileError(mensajeDeError(err, 'No se pudo actualizar el perfil.'));
     } finally {
       setSavingProfile(false);
     }
@@ -139,7 +179,7 @@ export default function Header() {
               setQuery(e.target.value);
               setSearchMessage('');
             }}
-            placeholder="Buscar clientes, ordenes, tecnicos..."
+            placeholder="Buscar clientes, órdenes, técnicos…"
             className="w-full bg-white/5 border border-border-subtle rounded-xl py-2 pl-10 pr-10 text-sm focus:outline-none focus:border-brand-copper/50 transition-colors"
           />
           {query && (
@@ -154,9 +194,18 @@ export default function Header() {
               <X className="h-3.5 w-3.5" />
             </button>
           )}
-          {(sugerencias.length > 0 || searchMessage) && (
+          {(query.trim().length >= 2 || searchMessage) && (
             <div className="absolute left-0 right-0 top-12 rounded-xl border border-border-subtle bg-bg-sidebar p-2 shadow-xl">
               {searchMessage && <p className="px-3 py-2 text-xs text-brand-copper">{searchMessage}</p>}
+              {query.trim().length >= 2 && (
+                <button
+                  type="button"
+                  onClick={ejecutarBusqueda}
+                  className="block w-full rounded-lg px-3 py-2 text-left text-sm text-text-primary hover:bg-white/5"
+                >
+                  Buscar «{query.trim()}» en Clientes
+                </button>
+              )}
               {sugerencias.map((item) => (
                 <button
                   key={item.href}
@@ -183,7 +232,11 @@ export default function Header() {
             title="Notificaciones"
           >
             <Bell className="w-5 h-5" />
-            <span className="absolute top-2 right-2 w-2 h-2 bg-brand-verdigris rounded-full glow-verdigris" />
+            {pendientes.length > 0 && (
+              <span className="absolute top-1.5 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-bg-main">
+                {pendientes.length}
+              </span>
+            )}
           </button>
           {showNotifications && (
             <div className="absolute right-0 top-12 w-80 rounded-2xl border border-border-subtle bg-bg-sidebar p-4 shadow-xl">
@@ -194,8 +247,27 @@ export default function Header() {
                 </button>
               </div>
               <div className="space-y-2">
-                <p className="rounded-xl bg-white/5 p-3 text-xs text-text-secondary">Sin alertas criticas por ahora.</p>
-                <p className="rounded-xl bg-brand-copper/10 p-3 text-xs text-brand-copper">Recuerda revisar cotizaciones pendientes antes de crear OTs.</p>
+                {pendientes.length === 0 ? (
+                  <p className="rounded-xl bg-white/5 p-3 text-xs text-text-secondary">
+                    {rol === 'TECNICO' ? 'Tus órdenes pendientes están en «Órdenes de trabajo».' : 'No hay nada pendiente: sin cotizaciones sin respuesta ni actividades vencidas.'}
+                  </p>
+                ) : (
+                  pendientes.map((p, i) => (
+                    <Link
+                      key={i}
+                      href={p.enlace}
+                      onClick={() => setShowNotifications(false)}
+                      className="block rounded-xl bg-white/5 p-3 hover:bg-white/10"
+                    >
+                      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-400">
+                        {p.tipo === 'COTIZACION' ? <FileText className="h-3 w-3" /> : <CalendarClock className="h-3 w-3" />}
+                        {p.tipo === 'COTIZACION' ? 'Seguimiento de cotización' : 'Actividad vencida'}
+                      </span>
+                      <span className="mt-0.5 block text-xs font-semibold text-text-primary">{p.titulo}</span>
+                      <span className="block text-[11px] text-text-secondary">{p.detalle}</span>
+                    </Link>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -227,7 +299,7 @@ export default function Header() {
               </div>
               <div>
                 <h2 className="text-lg font-bold text-text-primary">Mi perfil</h2>
-                <p className="text-xs text-text-secondary">Actualiza el nombre visible del administrador.</p>
+                <p className="text-xs text-text-secondary">Actualiza tu nombre y tu teléfono.</p>
               </div>
             </div>
             <button onClick={() => setShowProfile(false)} className="rounded-lg p-2 text-text-secondary hover:bg-white/5">

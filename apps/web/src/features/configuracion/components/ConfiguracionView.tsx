@@ -1,43 +1,76 @@
 'use client';
 
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Bot, Building2, ChevronRight, Database, Mail, Map, Megaphone, MessageCircle, UserCog } from 'lucide-react';
+import { Bot, Building2, ChevronRight, Database, Loader2, Mail, Map, Megaphone, MessageCircle, UserCog } from 'lucide-react';
+import { cachedGet } from '@/lib/api';
 import { LiveBadge, PageHeader, Panel } from '@/components/arm/ui';
 import { cn } from '@/lib/utils';
 
-type Estado = 'CONECTADO' | 'PENDIENTE' | 'OPCIONAL';
+type Estado = 'CONECTADO' | 'ERROR' | 'PENDIENTE';
+type IdIntegracion = 'postgres' | 'osm' | 'brevo' | 'meta' | 'whatsapp' | 'claude';
 
+interface EstadoIntegracion {
+  id: IdIntegracion;
+  estado: Estado;
+  detalle: string;
+}
+
+// Qué es cada integración. El ESTADO ya no está escrito aquí: lo comprueba la API en cada visita
+// (antes decía "Conectado" de Brevo y PostgreSQL aunque estuvieran caídos).
 const INTEGRACIONES: {
+  id: IdIntegracion;
   nombre: string;
   uso: string;
-  estado: Estado;
   icono: typeof Bot;
   color: string;
   pasos?: string;
 }[] = [
-  { nombre: 'PostgreSQL', uso: 'Clientes, cotizaciones, órdenes, prospectos y calendario', estado: 'CONECTADO', icono: Database, color: '#3B82F6' },
-  { nombre: 'OpenStreetMap', uso: 'GeoScraper: búsqueda de negocios por ubicación', estado: 'CONECTADO', icono: Map, color: '#10B981' },
-  { nombre: 'Brevo', uso: 'Envío de cotizaciones por email', estado: 'CONECTADO', icono: Mail, color: '#06B6D4' },
-  { nombre: 'Meta Marketing API', uso: 'Campañas, métricas diarias, formularios de leads y Conversions API', estado: 'PENDIENTE', icono: Megaphone, color: '#3B82F6', pasos: 'Business Manager + app de Meta + verificación del negocio' },
-  { nombre: 'WhatsApp Cloud API', uso: 'Inbox, bot de atención y plantillas', estado: 'PENDIENTE', icono: MessageCircle, color: '#10B981', pasos: 'Número dedicado + nombre visible aprobado' },
-  { nombre: 'Claude API (Anthropic)', uso: 'Razonamiento de los agentes ARM', estado: 'PENDIENTE', icono: Bot, color: '#A855F7', pasos: 'API key + créditos prepagados' },
+  { id: 'postgres', nombre: 'PostgreSQL', uso: 'Clientes, cotizaciones, órdenes, prospectos y calendario', icono: Database, color: '#3B82F6' },
+  { id: 'osm', nombre: 'OpenStreetMap', uso: 'GeoScraper: búsqueda de negocios por ubicación', icono: Map, color: '#10B981' },
+  { id: 'brevo', nombre: 'Brevo', uso: 'Envío de cotizaciones por email', icono: Mail, color: '#06B6D4' },
+  { id: 'meta', nombre: 'Meta Marketing API', uso: 'Campañas, métricas diarias, formularios de leads y Conversions API', icono: Megaphone, color: '#3B82F6', pasos: 'Business Manager + app de Meta + verificación del negocio' },
+  { id: 'whatsapp', nombre: 'WhatsApp Cloud API', uso: 'Inbox, bot de atención y plantillas', icono: MessageCircle, color: '#10B981', pasos: 'Número dedicado + nombre visible aprobado' },
+  { id: 'claude', nombre: 'Claude API (Anthropic)', uso: 'Razonamiento de los agentes ARM', icono: Bot, color: '#A855F7', pasos: 'API key + créditos prepagados' },
 ];
 
 const ESTILO: Record<Estado, string> = {
   CONECTADO: 'bg-emerald-500/15 text-emerald-400',
+  ERROR: 'bg-red-500/15 text-red-400',
   PENDIENTE: 'bg-amber-500/15 text-amber-400',
-  OPCIONAL: 'bg-slate-500/15 text-slate-300',
+};
+
+const ETIQUETA: Record<Estado, string> = {
+  CONECTADO: 'Conectado',
+  ERROR: 'Con error',
+  PENDIENTE: 'Por conectar',
 };
 
 export default function ConfiguracionView() {
-  const conectadas = INTEGRACIONES.filter((i) => i.estado === 'CONECTADO').length;
+  const [estados, setEstados] = useState<Record<string, EstadoIntegracion> | null>(null);
+  const [fallo, setFallo] = useState(false);
+
+  const comprobar = useCallback(async () => {
+    try {
+      const { data } = await cachedGet<EstadoIntegracion[]>('/api/v1/integraciones', { ttlMs: 30_000 });
+      setEstados(Object.fromEntries(data.map((e) => [e.id, e])));
+      setFallo(false);
+    } catch {
+      setFallo(true);
+    }
+  }, []);
+
+  useEffect(() => { void comprobar(); }, [comprobar]);
+
+  const conectadas = estados ? Object.values(estados).filter((e) => e.estado === 'CONECTADO').length : 0;
+
   return (
     <div className="space-y-6">
       <PageHeader
         seccion="Sistema"
         titulo="Configuración"
         descripcion="Datos de la empresa, usuarios e integraciones del sistema ARM."
-        badge={<LiveBadge texto={`${conectadas}/${INTEGRACIONES.length} integraciones activas`} />}
+        badge={estados ? <LiveBadge texto={`${conectadas}/${INTEGRACIONES.length} integraciones activas`} /> : undefined}
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -70,24 +103,41 @@ export default function ConfiguracionView() {
         </Panel>
 
         <Panel titulo="Integraciones" className="xl:col-span-2">
+          {fallo && (
+            <p className="mb-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+              No se pudo comprobar el estado de las integraciones. Verifica que la API esté encendida.
+            </p>
+          )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {INTEGRACIONES.map((i) => (
-              <div key={i.nombre} className="rounded-xl border border-border-subtle p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: `${i.color}22` }}>
-                      <i.icono className="h-4 w-4" style={{ color: i.color }} />
+            {INTEGRACIONES.map((i) => {
+              const real = estados?.[i.id];
+              return (
+                <div key={i.id} className="rounded-xl border border-border-subtle p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: `${i.color}22` }}>
+                        <i.icono className="h-4 w-4" style={{ color: i.color }} />
+                      </div>
+                      <p className="text-sm font-bold text-text-primary">{i.nombre}</p>
                     </div>
-                    <p className="text-sm font-bold text-text-primary">{i.nombre}</p>
+                    {real ? (
+                      <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-bold', ESTILO[real.estado])}>{ETIQUETA[real.estado]}</span>
+                    ) : (
+                      <span className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-bold text-text-secondary">
+                        {!fallo && <Loader2 className="h-3 w-3 animate-spin" />}
+                        {fallo ? 'Sin datos' : 'Comprobando'}
+                      </span>
+                    )}
                   </div>
-                  <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-bold', ESTILO[i.estado])}>
-                    {i.estado === 'CONECTADO' ? 'Conectado' : 'Por conectar'}
-                  </span>
+                  <p className="mt-2 text-xs text-text-secondary">{i.uso}</p>
+                  {real && real.estado !== 'CONECTADO' && (
+                    <p className={cn('mt-2 text-[11px]', real.estado === 'ERROR' ? 'text-red-300' : 'text-amber-400/90')}>{real.detalle}</p>
+                  )}
+                  {real?.estado === 'CONECTADO' && <p className="mt-2 text-[11px] text-text-secondary">{real.detalle}</p>}
+                  {real?.estado === 'PENDIENTE' && i.pasos && <p className="mt-1 text-[11px] text-amber-400/90">Requiere: {i.pasos}</p>}
                 </div>
-                <p className="mt-2 text-xs text-text-secondary">{i.uso}</p>
-                {i.pasos && <p className="mt-2 text-[11px] text-amber-400/90">Requiere: {i.pasos}</p>}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Panel>
       </div>

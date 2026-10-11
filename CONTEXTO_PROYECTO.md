@@ -594,3 +594,11 @@ Estas cosas **no están en GitHub** y se pierden si no las respaldas:
 6. Crear el admin: `cd apps/api && npx ts-node -r tsconfig-paths/register ../../packages/database/prisma/seed.ts`. También se puede hacer con el build: `npx nest build && node dist/seed`.
 7. Ejecutar `.\start-demo.ps1` (rápido) o `.\start-dev.ps1` (para programar). Para tener datos: restaurar el volcado de `respaldo/` o ejecutar `node scripts/simulacion.mjs`.
 8. En el chat nuevo de Claude, adjuntar este archivo y decir: "lee CONTEXTO_PROYECTO.md y CEREBRO TESIS/00 - CONTEXTO/Estado Actual (Pivot ARM).md".
+
+## Auditoría de código (2026-10-10)
+- Nuevos endpoints: `PATCH /api/v1/cotizaciones/:id/renovar`, `GET /api/v1/integraciones` (estado real de Postgres, OSM, Brevo, Meta, WhatsApp, Claude).
+- Numeración COT/OT con `siguienteNumero` (`common/numeracion.ts`, lock advisory); IGV se recalcula al editar; VENCIDA se asigna de forma perezosa.
+- Eliminado código muerto: EventEmitter, Cloudinary, Redis/webhook de automatización en `.env.test`.
+- Para correr e2e hay que crear la BD `hidrofluid_test` y aplicar migraciones (`DATABASE_URL` de `.env.test`).
+- Producción: definir `ADMIN_PASSWORD` y `TZ=America/Lima`; el seed ya no trae contraseña fija.
+- Lint: `npm run lint` en api y web. Pruebas: 99 unitarias + 97 e2e en verde.

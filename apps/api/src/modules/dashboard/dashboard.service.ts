@@ -67,6 +67,8 @@ export class DashboardService {
       this.prisma.ordenTrabajo.findMany({
         where: {
           estado: EstadoOT.COMPLETADA,
+          // Los montos del panel son en soles: un trabajo cotizado en dólares se contaba como si fueran soles
+          cotizacion: { moneda: 'PEN' },
           OR: [{ fechaFin: { gte: inicioMes } }, { fechaFin: null, createdAt: { gte: inicioMes } }],
         },
         select: {
@@ -84,12 +86,13 @@ export class DashboardService {
       this.prisma.cotizacion.findMany({
         where: {
           createdAt: { gte: inicioMes },
+          moneda: 'PEN',
           estado: { in: [EstadoCotizacion.APROBADA, EstadoCotizacion.CONVERTIDA_OT] },
         },
         select: { total: true, createdAt: true },
       }),
       this.prisma.cotizacion.findMany({
-        where: { createdAt: { gte: limiteRango } },
+        where: { createdAt: { gte: limiteRango }, moneda: 'PEN' },
         select: { total: true, createdAt: true, estado: true },
       }),
     ]);

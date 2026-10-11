@@ -12,17 +12,22 @@ import { MetaCredencialesService } from './meta-credenciales.service';
 export class MetaController {
   constructor(private readonly metaCredenciales: MetaCredencialesService) {}
 
+  // Solo lectura (los secretos salen enmascarados): ADMIN y GERENTE
   @Get('credenciales')
   obtener() {
     return this.metaCredenciales.obtener();
   }
 
+  // Cambiar el secreto de la app o el token de la página es solo del administrador:
+  // un GERENTE podía reemplazarlos y dejar la integración con Meta apuntando a otra cuenta
   @Patch('credenciales')
+  @Roles(Rol.ADMIN)
   actualizar(@Body() dto: ActualizarMetaDto) {
     return this.metaCredenciales.actualizar(dto);
   }
 
   @Post('credenciales/probar')
+  @Roles(Rol.ADMIN)
   probar() {
     return this.metaCredenciales.probar();
   }

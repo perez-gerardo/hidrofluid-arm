@@ -4,6 +4,8 @@ import { createTestApp, loginAs, authHeader } from './utils/test-app';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
+  // Las cuentas que crean las pruebas llevan un sufijo distinto en cada corrida: la base de pruebas conserva datos
+  const sufijo = Date.now();
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -77,7 +79,7 @@ describe('Auth (e2e)', () => {
       const res = await request(app.getHttpServer())
         .post('/api/v1/auth/registro')
         .set(authHeader(token))
-        .send({ email: 'registrado.e2e@hidrofluid.com', password: 'Nuevo123!', nombre: 'Reg', apellido: 'Istrado' });
+        .send({ email: `registrado-${sufijo}.e2e@hidrofluid.com`, password: 'Nuevo123!', nombre: 'Reg', apellido: 'Istrado' });
       expect(res.status).toBe(201);
       expect(res.body.datos.rol).toBe('TECNICO'); // default cuando no se especifica
     });
@@ -87,7 +89,7 @@ describe('Auth (e2e)', () => {
       const res = await request(app.getHttpServer())
         .post('/api/v1/auth/registro')
         .set(authHeader(token))
-        .send({ email: 'registrado.e2e@hidrofluid.com', password: 'Otra123!', nombre: 'Dup', apellido: 'Licado' });
+        .send({ email: `registrado-${sufijo}.e2e@hidrofluid.com`, password: 'Otra123!', nombre: 'Dup', apellido: 'Licado' });
       expect(res.status).toBe(400);
     });
   });

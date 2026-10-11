@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
+// El proyecto no usa esModuleInterop: pdfmake solo se importa así
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 import PdfPrinter = require('pdfmake');
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { montoEnLetras } from './numero-a-letras';

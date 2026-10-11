@@ -9,7 +9,8 @@ export class UpdateProfileDto {
   @MinLength(2)
   apellido!: string;
 
+  // Misma regla que CreateUserDto y UpdateUserDto: celular peruano de 9 dígitos que empieza con 9
   @IsOptional()
-  @Matches(/^\d{9}$/, { message: 'El telefono debe tener exactamente 9 digitos' })
+  @Matches(/^9\d{8}$/, { message: 'El teléfono peruano debe tener 9 dígitos y empezar con 9' })
   telefono?: string;
 }

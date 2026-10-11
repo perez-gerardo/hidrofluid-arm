@@ -18,18 +18,18 @@ export class CreateClienteDto {
 
   @IsOptional()
   @IsString()
-  @Length(2, 150, { message: 'La razon social debe tener entre 2 y 150 caracteres' })
+  @Length(2, 150, { message: 'La razón social debe tener entre 2 y 150 caracteres' })
   razonSocial?: string;
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d{11}$/, { message: 'El RUC debe tener exactamente 11 digitos' })
+  @Matches(/^\d{11}$/, { message: 'El RUC debe tener exactamente 11 dígitos' })
   ruc?: string;
 
   /** Solo persona natural: se usa para emitir boleta */
   @IsOptional()
   @IsString()
-  @Matches(/^\d{8}$/, { message: 'El DNI debe tener exactamente 8 digitos' })
+  @Matches(/^\d{8}$/, { message: 'El DNI debe tener exactamente 8 dígitos' })
   dni?: string;
 
   @IsOptional()
@@ -37,11 +37,11 @@ export class CreateClienteDto {
   contactoPrincipal?: string;
 
   @IsString()
-  @Matches(/^\d{9}$/, { message: 'El telefono debe tener exactamente 9 digitos' })
+  @Matches(/^\d{9}$/, { message: 'El teléfono debe tener exactamente 9 dígitos' })
   telefono!: string;
 
   @IsOptional()
-  @IsEmail({}, { message: 'El email debe tener un formato valido e incluir @' })
+  @IsEmail({}, { message: 'El email debe tener un formato válido e incluir @' })
   email?: string;
 
   @IsOptional()

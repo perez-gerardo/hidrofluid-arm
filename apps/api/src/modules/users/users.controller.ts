@@ -10,9 +10,9 @@ import { UsersService } from './users.service';
 
 class CambiarPasswordDto {
   @IsString()
-  @MinLength(8, { message: 'La contrasena debe tener minimo 8 caracteres' })
+  @MinLength(8, { message: 'La contraseña debe tener mínimo 8 caracteres' })
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, {
-    message: 'La contrasena debe contener mayuscula, minuscula y numero',
+    message: 'La contraseña debe contener mayúscula, minúscula y número',
   })
   password!: string;
 }

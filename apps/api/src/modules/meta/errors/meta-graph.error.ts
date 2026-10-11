@@ -30,13 +30,6 @@ export class MetaGraphError extends Error {
         subcode,
       );
     }
-    if (mensajeCrudo.toLowerCase().includes('fetch') || mensajeCrudo.toLowerCase().includes('download')) {
-      return new MetaGraphError(
-        'Meta no pudo descargar la imagen. Verifica que la URL sea pública (Cloudinary).',
-        code,
-        subcode,
-      );
-    }
     return new MetaGraphError(mensajeCrudo, code, subcode);
   }
 }

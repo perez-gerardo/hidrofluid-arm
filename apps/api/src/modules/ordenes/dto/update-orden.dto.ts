@@ -1,4 +1,4 @@
-import { IsDateString, IsEnum, IsNumber, IsOptional, IsPositive, IsString } from 'class-validator';
+import { IsDateString, IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { EstadoOT, Prioridad } from '@prisma/client';
 
 export class UpdateOrdenDto {
@@ -22,9 +22,10 @@ export class UpdateOrdenDto {
   @IsString()
   observaciones?: string;
 
+  // 0 es válido: un trabajo en garantía o sin materiales no tiene costo ejecutado
   @IsOptional()
   @IsNumber()
-  @IsPositive()
+  @Min(0, { message: 'El costo ejecutado no puede ser negativo' })
   costoEjecutado?: number;
 
   @IsOptional()

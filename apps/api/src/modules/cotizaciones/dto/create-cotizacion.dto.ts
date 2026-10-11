@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsDateString,
   IsIn,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsPositive,
@@ -17,6 +18,7 @@ import { TipoComprobante } from '@prisma/client';
 // Ítem individual dentro de la cotización
 export class ItemCotizacionDto {
   @IsString()
+  @IsNotEmpty({ message: 'El concepto del ítem no puede estar vacío' })
   concepto!: string;
 
   @IsNumber()

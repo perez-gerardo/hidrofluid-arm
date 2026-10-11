@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowRight, Building2, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Search, Trash2, User, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet, clearApiCache } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import type { Cliente, EtapaComercial, TipoCliente } from '@/types/domain';
@@ -96,11 +96,11 @@ function ModalNuevoCliente({
       return;
     }
     if (!/^\d{9}$/.test(form.telefono)) {
-      setError('El telefono debe tener exactamente 9 digitos.');
+      setError('El teléfono debe tener exactamente 9 dígitos.');
       return;
     }
     if (form.ruc && !/^\d{11}$/.test(form.ruc)) {
-      setError('El RUC debe tener 11 digitos.');
+      setError('El RUC debe tener 11 dígitos.');
       return;
     }
     if (form.tipoCliente === 'EMPRESA' && form.ruc && !form.ruc.startsWith('20')) {
@@ -112,25 +112,31 @@ function ModalNuevoCliente({
       return;
     }
     if (form.dni && !/^\d{8}$/.test(form.dni)) {
-      setError('El DNI debe tener 8 digitos.');
+      setError('El DNI debe tener 8 dígitos.');
       return;
     }
     if (form.email && !emailValido(form.email)) {
-      setError('El correo debe tener formato valido e incluir @.');
+      setError('El correo debe tener formato válido e incluir @.');
       return;
     }
 
     setGuardando(true);
     try {
+      // Los campos del otro tipo de cliente quedan ocultos pero guardados en el formulario: no se envían
+      const soloEmpresa = ['razonSocial', 'contactoPrincipal'];
       const payload = Object.fromEntries(
-        Object.entries(form).filter(([campo, value]) => value !== '' && !(campo === 'dni' && form.tipoCliente === 'EMPRESA'))
+        Object.entries(form).filter(([campo, value]) => {
+          if (value === '') return false;
+          if (campo === 'dni' && form.tipoCliente === 'EMPRESA') return false;
+          if (soloEmpresa.includes(campo) && form.tipoCliente === 'PERSONA_NATURAL') return false;
+          return true;
+        })
       );
       const { data } = await api.post<Cliente>('/api/v1/clientes', payload);
       onCreado(data);
       onClose();
     } catch (err: unknown) {
-      const m = (err as { response?: { data?: { mensaje?: string | string[] } } })?.response?.data?.mensaje;
-      setError(Array.isArray(m) ? m.join('. ') : (m ?? 'No se pudo crear el cliente. Revisa si el RUC o DNI ya existe.'));
+      setError(mensajeDeError(err, 'No se pudo crear el cliente. Revisa si el RUC o DNI ya existe.'));
     } finally {
       setGuardando(false);
     }
@@ -169,8 +175,8 @@ function ModalNuevoCliente({
           <input value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} placeholder={form.tipoCliente === 'EMPRESA' ? 'Nombre comercial' : 'Nombre completo'} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
           {form.tipoCliente === 'EMPRESA' && (
             <>
-              <input value={form.razonSocial} onChange={(e) => setField('razonSocial', e.target.value)} placeholder="Razon social completa" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
-              <input value={form.ruc} onChange={(e) => setField('ruc', e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="RUC de 11 digitos" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+              <input value={form.razonSocial} onChange={(e) => setField('razonSocial', e.target.value)} placeholder="Razón social completa" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+              <input value={form.ruc} onChange={(e) => setField('ruc', e.target.value.replace(/\D/g, '').slice(0, 11))} placeholder="RUC de 11 dígitos" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
               <input value={form.contactoPrincipal} onChange={(e) => setField('contactoPrincipal', e.target.value)} placeholder="Persona de contacto" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
             </>
           )}
@@ -181,10 +187,10 @@ function ModalNuevoCliente({
             </div>
           )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <input inputMode="numeric" maxLength={9} value={form.telefono} onChange={(e) => setField('telefono', e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="Telefono de 9 digitos" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+            <input inputMode="numeric" maxLength={9} value={form.telefono} onChange={(e) => setField('telefono', e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="Teléfono de 9 dígitos" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
             <input type="email" value={form.email} onChange={(e) => setField('email', e.target.value.trim())} placeholder="correo@empresa.com" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
           </div>
-          <input value={form.direccion} onChange={(e) => setField('direccion', e.target.value)} placeholder="Direccion" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+          <input value={form.direccion} onChange={(e) => setField('direccion', e.target.value)} placeholder="Dirección" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
           <textarea value={form.notas} onChange={(e) => setField('notas', e.target.value)} rows={2} placeholder="Notas" className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
 
           {error && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
@@ -245,8 +251,8 @@ export default function CRMView() {
       setMensaje(`${cliente.nombre} ahora está en la etapa ${etapa.toLowerCase()}.`);
       setAccion('detalle');
       void cargarConteo();
-    } catch {
-      setMensaje('No se pudo cambiar la etapa.');
+    } catch (err: unknown) {
+      setMensaje(mensajeDeError(err, 'No se pudo cambiar la etapa.'));
     }
   };
 
@@ -267,7 +273,7 @@ export default function CRMView() {
       setTotal(data.meta.total);
       setTotalPaginas(data.meta.totalPaginas);
     } catch {
-      setError('No se pudo cargar la lista de clientes. Verifica que la API este corriendo.');
+      setError('No se pudo cargar la lista de clientes. Verifica que la API esté corriendo.');
     } finally {
       setCargando(false);
     }
@@ -291,16 +297,31 @@ export default function CRMView() {
   }, [buscandoInput]);
 
   const desactivar = async (cliente: Cliente) => {
+    // Un cliente desactivado desaparece de la lista y no hay pantalla para recuperarlo: se confirma antes
+    if (!confirm(`¿Desactivar a ${cliente.nombre}? Dejará de aparecer en Clientes. Sus cotizaciones y órdenes se conservan.`)) return;
     try {
       await api.delete(`/api/v1/clientes/${cliente.id}`);
       setClientes((actuales) => actuales.filter((c) => c.id !== cliente.id));
       setTotal((actual) => Math.max(0, actual - 1));
       setClienteAccion(null);
       setAccion(null);
-    } catch {
-      setMensaje('No se pudo desactivar el cliente.');
+    } catch (err: unknown) {
+      setMensaje(mensajeDeError(err, 'No se pudo desactivar el cliente.'));
     }
   };
+
+  // Enlaces que traen datos en la dirección: /clientes?id=… (Calendario) abre la ficha de ese cliente, y
+  // /clientes?buscar=… (buscador del encabezado) llega con la búsqueda ya aplicada
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const texto = params.get('buscar');
+    if (texto) { setBuscandoInput(texto); setBuscar(texto); }
+    const id = params.get('id');
+    if (!id) return;
+    api.get<Cliente>(`/api/v1/clientes/${id}`)
+      .then(({ data }) => { setClienteAccion(data); setAccion('detalle'); })
+      .catch(() => setMensaje('No se encontró el cliente de ese enlace.'));
+  }, []);
 
   const abrirAccion = (cliente: Cliente, tipo: 'detalle' | 'opciones') => {
     setClienteAccion(cliente);
@@ -346,7 +367,7 @@ export default function CRMView() {
         <div className="p-4 border-b border-border-subtle flex items-center gap-4 bg-white/5">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary" />
-            <input type="text" value={buscandoInput} onChange={(e) => setBuscandoInput(e.target.value)} placeholder="Buscar por nombre, RUC, rubro, distrito..." className="w-full bg-bg-main border border-border-subtle rounded-lg py-1.5 pl-10 pr-4 text-sm focus:outline-none focus:border-brand-copper/50 transition-colors" />
+            <input type="text" value={buscandoInput} onChange={(e) => setBuscandoInput(e.target.value)} placeholder="Buscar por nombre, RUC, DNI, rubro, distrito…" className="w-full bg-bg-main border border-border-subtle rounded-lg py-1.5 pl-10 pr-4 text-sm focus:outline-none focus:border-brand-copper/50 transition-colors" />
           </div>
           <button onClick={() => setMostrarFiltros((actual) => !actual)} className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-subtle text-sm text-text-secondary hover:bg-white/5 transition-colors">
             <Filter className="w-4 h-4" />
@@ -378,7 +399,7 @@ export default function CRMView() {
                 <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Tipo</th>
                 <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Etapa</th>
                 <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Puntaje</th>
-                <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Telefono</th>
+                <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Teléfono</th>
                 <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Acciones</th>
               </tr>
             </thead>
@@ -411,8 +432,8 @@ export default function CRMView() {
                           onClick={() => { window.location.href = `mailto:${cliente.email}?subject=Seguimiento Hidrofluid`; }}
                           className="p-2 hover:bg-brand-copper/10 rounded-lg text-brand-copper transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                         ><Mail className="w-4 h-4" /></button>
-                        <button title="Nueva cotizacion" onClick={() => router.push(`/cotizaciones/nueva?clienteId=${cliente.id}`)} className="p-2 hover:bg-brand-verdigris/10 rounded-lg text-brand-verdigris transition-colors"><FileText className="w-4 h-4" /></button>
-                        <button title="Mas opciones" onClick={() => abrirAccion(cliente, 'opciones')} className="p-2 hover:bg-white/10 rounded-lg text-text-secondary transition-colors"><MoreHorizontal className="w-4 h-4" /></button>
+                        <button title="Nueva cotización" onClick={() => router.push(`/cotizaciones/nueva?clienteId=${cliente.id}`)} className="p-2 hover:bg-brand-verdigris/10 rounded-lg text-brand-verdigris transition-colors"><FileText className="w-4 h-4" /></button>
+                        <button title="Más opciones" onClick={() => abrirAccion(cliente, 'opciones')} className="p-2 hover:bg-white/10 rounded-lg text-text-secondary transition-colors"><MoreHorizontal className="w-4 h-4" /></button>
                       </div>
                     </td>
                   </tr>
@@ -424,7 +445,7 @@ export default function CRMView() {
 
         {totalPaginas > 1 && (
           <div className="px-6 py-4 border-t border-border-subtle flex items-center justify-between">
-            <p className="text-sm text-text-secondary">Pagina {pagina} de {totalPaginas}</p>
+            <p className="text-sm text-text-secondary">Página {pagina} de {totalPaginas}</p>
             <div className="flex gap-2">
               <button onClick={() => setPagina((p) => Math.max(1, p - 1))} disabled={pagina === 1} className="px-3 py-1.5 text-sm rounded-lg border border-border-subtle text-text-secondary disabled:opacity-40 hover:bg-white/5 transition-colors">Anterior</button>
               <button onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))} disabled={pagina === totalPaginas} className="px-3 py-1.5 text-sm rounded-lg border border-border-subtle text-text-secondary disabled:opacity-40 hover:bg-white/5 transition-colors">Siguiente</button>
@@ -454,10 +475,10 @@ export default function CRMView() {
                 {(clienteAccion.rubro || clienteAccion.distrito) && (
                   <p><span className="font-bold text-text-primary">Rubro / distrito:</span> {[clienteAccion.rubro, clienteAccion.distrito].filter(Boolean).join(' · ')}</p>
                 )}
-                <p><span className="font-bold text-text-primary">Telefono:</span> {clienteAccion.telefono ?? 'Sin teléfono'}</p>
+                <p><span className="font-bold text-text-primary">Teléfono:</span> {clienteAccion.telefono ?? 'Sin teléfono'}</p>
                 <p><span className="font-bold text-text-primary">Email:</span> {clienteAccion.email ?? 'Sin email'}</p>
                 <p><span className="font-bold text-text-primary">RUC:</span> {clienteAccion.ruc ?? 'No registrado'}{clienteAccion.dni ? ` · DNI ${clienteAccion.dni}` : ''}</p>
-                <p><span className="font-bold text-text-primary">Direccion:</span> {clienteAccion.direccion ?? 'No registrada'}</p>
+                <p><span className="font-bold text-text-primary">Dirección:</span> {clienteAccion.direccion ?? 'No registrada'}</p>
                 {clienteAccion.puntajeRazones && clienteAccion.puntajeRazones.length > 0 && (
                   <div className="rounded-xl border border-border-subtle p-3">
                     <p className="mb-1 font-bold text-text-primary">Puntaje {clienteAccion.puntaje}: por qué</p>
@@ -472,7 +493,7 @@ export default function CRMView() {
               <div className="space-y-3 p-6">
                 {mensaje && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">{mensaje}</p>}
                 <button onClick={() => setAccion('detalle')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><Eye className="h-4 w-4 text-brand-copper" />Ver datos completos</button>
-                <button onClick={() => clienteAccion && router.push(`/cotizaciones/nueva?clienteId=${clienteAccion.id}`)} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><FileText className="h-4 w-4 text-brand-verdigris" />Crear cotizacion</button>
+                <button onClick={() => clienteAccion && router.push(`/cotizaciones/nueva?clienteId=${clienteAccion.id}`)} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><FileText className="h-4 w-4 text-brand-verdigris" />Crear cotización</button>
                 <div className="rounded-xl border border-border-subtle p-3">
                   <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-secondary"><ArrowRight className="h-3.5 w-3.5" />Mover en el embudo</p>
                   <div className="flex flex-wrap gap-2">

@@ -98,7 +98,10 @@ export class UsersService {
       if (existe) throw new BadRequestException('Ya existe otro usuario con ese email');
     }
 
-    if (usuario.rol === Rol.ADMIN && dto.rol && dto.rol !== Rol.ADMIN) {
+    // Quitarle el rol de administrador, o desactivarlo por este PATCH, no puede dejar al sistema sin admin
+    // (desactivar() ya lo comprobaba, pero activo:false por PATCH se saltaba la comprobación)
+    const dejaDeSerAdmin = dto.rol !== undefined && dto.rol !== Rol.ADMIN;
+    if (usuario.rol === Rol.ADMIN && (dejaDeSerAdmin || dto.activo === false)) {
       await this.verificarUltimoAdmin(id);
     }
 
@@ -111,7 +114,7 @@ export class UsersService {
     await this.buscarPorId(id);
     const password = await bcrypt.hash(nuevaPassword, 10);
     await this.prisma.user.update({ where: { id }, data: { password } });
-    return { mensaje: 'Contrasena actualizada correctamente' };
+    return { mensaje: 'Contraseña actualizada correctamente' };
   }
 
   async desactivar(id: string) {
@@ -136,13 +139,8 @@ export class UsersService {
   }
 
   private async invalidarCache() {
-    await this.cache.eliminar(
-      'users:lista:todos:todos',
-      'users:lista:ADMIN:todos',
-      'users:lista:GERENTE:todos',
-      'users:lista:TECNICO:todos',
-      'users:lista:TECNICO:true',
-    );
+    // Por prefijo: antes se listaban 5 claves a mano y las combinaciones nuevas quedaban viejas
+    await this.cache.eliminarPrefijo('users:');
   }
 
   private async verificarUltimoAdmin(excludeId: string) {
@@ -151,7 +149,7 @@ export class UsersService {
     });
     if (adminsActivos === 0) {
       throw new BadRequestException(
-        'No puedes realizar esta accion: debe quedar al menos un administrador activo en el sistema.',
+        'No puedes realizar esta acción: debe quedar al menos un administrador activo en el sistema.',
       );
     }
   }

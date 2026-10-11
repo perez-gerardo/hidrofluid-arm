@@ -304,4 +304,69 @@ describe('Ordenes de Trabajo (e2e)', () => {
       expect(new Date(res.body.datos.fechaFin).getFullYear()).toBe(new Date().getFullYear());
     });
   });
+
+  describe('Técnico asignado y costos', () => {
+    async function idDeUsuario(email: string): Promise<string> {
+      const lista = await request(app.getHttpServer()).get('/api/v1/users').set(authHeader(adminToken));
+      return lista.body.datos.find((u: { email: string }) => u.email === email).id;
+    }
+
+    it('TC-OT-21: no se puede asignar la OT a un técnico desactivado (400)', async () => {
+      const cotId = await crearCotizacionAprobada();
+      const inactivoId = await idDeUsuario('inactivo.e2e@hidrofluid.com');
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/ordenes')
+        .set(authHeader(adminToken))
+        .send(crearOrdenDto(cotId, { tecnicoId: inactivoId }));
+      expect(res.status).toBe(400);
+      expect(res.body.mensaje).toMatch(/desactivado/);
+    });
+
+    it('TC-OT-22: tampoco se puede reasignar una OT a un técnico desactivado (400)', async () => {
+      const cotId = await crearCotizacionAprobada();
+      const orden = await request(app.getHttpServer()).post('/api/v1/ordenes').set(authHeader(adminToken)).send(crearOrdenDto(cotId));
+      const inactivoId = await idDeUsuario('inactivo.e2e@hidrofluid.com');
+
+      const res = await request(app.getHttpServer())
+        .patch(`/api/v1/ordenes/${orden.body.datos.id}`)
+        .set(authHeader(adminToken))
+        .send({ tecnicoId: inactivoId });
+      expect(res.status).toBe(400);
+    });
+
+    it('TC-OT-23: el administrador puede reasignar la OT a otro técnico activo', async () => {
+      const cotId = await crearCotizacionAprobada();
+      const orden = await request(app.getHttpServer()).post('/api/v1/ordenes').set(authHeader(adminToken)).send(crearOrdenDto(cotId));
+
+      const res = await request(app.getHttpServer())
+        .patch(`/api/v1/ordenes/${orden.body.datos.id}`)
+        .set(authHeader(adminToken))
+        .send({ tecnicoId: tecnico2Id });
+      expect(res.status).toBe(200);
+      expect(res.body.datos.tecnico.id).toBe(tecnico2Id);
+    });
+
+    it('TC-OT-24 (regresión): un costo ejecutado de 0 es válido (trabajo en garantía o sin materiales)', async () => {
+      const cotId = await crearCotizacionAprobada();
+      const orden = await request(app.getHttpServer()).post('/api/v1/ordenes').set(authHeader(adminToken)).send(crearOrdenDto(cotId));
+
+      const res = await request(app.getHttpServer())
+        .patch(`/api/v1/ordenes/${orden.body.datos.id}`)
+        .set(authHeader(adminToken))
+        .send({ estado: 'COMPLETADA', trabajoRealizado: 'Garantía', costoEjecutado: 0 });
+      expect(res.status).toBe(200);
+      expect(res.body.datos.costoEjecutado).toBe(0);
+    });
+
+    it('TC-OT-25: un costo ejecutado negativo sigue siendo rechazado (400)', async () => {
+      const cotId = await crearCotizacionAprobada();
+      const orden = await request(app.getHttpServer()).post('/api/v1/ordenes').set(authHeader(adminToken)).send(crearOrdenDto(cotId));
+
+      const res = await request(app.getHttpServer())
+        .patch(`/api/v1/ordenes/${orden.body.datos.id}`)
+        .set(authHeader(adminToken))
+        .send({ costoEjecutado: -5 });
+      expect(res.status).toBe(400);
+    });
+  });
 });

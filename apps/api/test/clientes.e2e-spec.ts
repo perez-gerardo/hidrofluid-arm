@@ -1,11 +1,15 @@
 import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { createTestApp, loginAs, authHeader } from './utils/test-app';
+import { dniAleatorio, rucEmpresaAleatorio } from './utils/documentos';
 
 describe('Clientes (e2e)', () => {
   let app: INestApplication;
   let adminToken: string;
   let tecnicoToken: string;
+  // RUC válidos y distintos en cada corrida (la base de pruebas conserva datos entre ejecuciones)
+  const rucTaller = rucEmpresaAleatorio();
+  const rucClienteB = rucEmpresaAleatorio();
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -33,7 +37,7 @@ describe('Clientes (e2e)', () => {
         .send({
           tipoCliente: 'EMPRESA',
           nombre: 'Taller ABC E2E',
-          ruc: '20100000001',
+          ruc: rucTaller,
           telefono: '987654321',
           email: 'contacto@tallerabc-e2e.com',
         });
@@ -48,7 +52,7 @@ describe('Clientes (e2e)', () => {
         .send({
           tipoCliente: 'EMPRESA',
           nombre: 'Otro nombre, mismo RUC',
-          ruc: '20100000001',
+          ruc: rucTaller,
           telefono: '987654322',
         });
       expect(res.status).toBe(400);
@@ -103,12 +107,12 @@ describe('Clientes (e2e)', () => {
       const clienteB = await request(app.getHttpServer())
         .post('/api/v1/clientes')
         .set(authHeader(adminToken))
-        .send({ tipoCliente: 'EMPRESA', nombre: 'Cliente B E2E', ruc: '20100000002', telefono: '911111111' });
+        .send({ tipoCliente: 'EMPRESA', nombre: 'Cliente B E2E', ruc: rucClienteB, telefono: '911111111' });
 
       const res = await request(app.getHttpServer())
         .patch(`/api/v1/clientes/${clienteB.body.datos.id}`)
         .set(authHeader(adminToken))
-        .send({ ruc: '20100000001' }); // ya usado por Taller ABC E2E
+        .send({ ruc: rucTaller }); // ya usado por Taller ABC E2E
 
       expect(res.status).toBe(400);
     });
@@ -141,6 +145,66 @@ describe('Clientes (e2e)', () => {
         .get('/api/v1/clientes/no-existe')
         .set(authHeader(adminToken));
       expect(res.status).toBe(404);
+    });
+  });
+
+  describe('Documentos y desactivación', () => {
+    it('TC-CLI-12: la búsqueda encuentra a una persona natural por su DNI', async () => {
+      const dni = dniAleatorio();
+      const creado = await request(app.getHttpServer())
+        .post('/api/v1/clientes')
+        .set(authHeader(adminToken))
+        .send({ tipoCliente: 'PERSONA_NATURAL', nombre: 'Buscada por DNI E2E', dni, telefono: '933333333' });
+      expect(creado.status).toBe(201);
+
+      const res = await request(app.getHttpServer()).get(`/api/v1/clientes?buscar=${dni}`).set(authHeader(adminToken));
+      expect(res.body.datos.datos.map((c: { id: string }) => c.id)).toContain(creado.body.datos.id);
+    });
+
+    it('TC-CLI-13 (regresión): volver a registrar un cliente desactivado con el mismo RUC lo reactiva en vez de dejarlo atrapado', async () => {
+      const ruc = rucEmpresaAleatorio();
+      const original = await request(app.getHttpServer())
+        .post('/api/v1/clientes')
+        .set(authHeader(adminToken))
+        .send({ tipoCliente: 'EMPRESA', nombre: 'Empresa que vuelve E2E', ruc, telefono: '944444444' });
+      expect(original.status).toBe(201);
+
+      await request(app.getHttpServer()).delete(`/api/v1/clientes/${original.body.datos.id}`).set(authHeader(adminToken));
+
+      const denuevo = await request(app.getHttpServer())
+        .post('/api/v1/clientes')
+        .set(authHeader(adminToken))
+        .send({ tipoCliente: 'EMPRESA', nombre: 'Empresa que vuelve E2E (nuevo nombre)', ruc, telefono: '955555555' });
+      expect(denuevo.status).toBe(201);
+      expect(denuevo.body.datos.id).toBe(original.body.datos.id);
+      expect(denuevo.body.datos.activo).toBe(true);
+      expect(denuevo.body.datos.nombre).toBe('Empresa que vuelve E2E (nuevo nombre)');
+    });
+
+    it('TC-CLI-14: un cliente ACTIVO con ese RUC sigue siendo un duplicado (400) con mensaje claro', async () => {
+      const ruc = rucEmpresaAleatorio();
+      await request(app.getHttpServer())
+        .post('/api/v1/clientes')
+        .set(authHeader(adminToken))
+        .send({ tipoCliente: 'EMPRESA', nombre: 'Activa E2E', ruc, telefono: '966666666' });
+
+      const duplicado = await request(app.getHttpServer())
+        .post('/api/v1/clientes')
+        .set(authHeader(adminToken))
+        .send({ tipoCliente: 'EMPRESA', nombre: 'Copia E2E', ruc, telefono: '977777777' });
+      expect(duplicado.status).toBe(400);
+      expect(duplicado.body.mensaje).toContain(ruc);
+    });
+
+    it('TC-CLI-15: un RUC con dígito verificador incorrecto es rechazado', async () => {
+      const valido = rucEmpresaAleatorio();
+      const malo = valido.slice(0, 10) + ((Number(valido[10]) + 1) % 10);
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/clientes')
+        .set(authHeader(adminToken))
+        .send({ tipoCliente: 'EMPRESA', nombre: 'RUC malo E2E', ruc: malo, telefono: '988888888' });
+      expect(res.status).toBe(400);
+      expect(res.body.mensaje).toMatch(/dígito verificador/);
     });
   });
 });

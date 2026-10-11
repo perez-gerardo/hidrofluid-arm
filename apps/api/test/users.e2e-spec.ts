@@ -4,6 +4,8 @@ import { createTestApp, loginAs, authHeader } from './utils/test-app';
 
 describe('Users (e2e)', () => {
   let app: INestApplication;
+  // Las cuentas que crean las pruebas llevan un sufijo distinto en cada corrida: la base de pruebas conserva datos
+  const sufijo = Date.now();
   let adminToken: string;
   let gerenteToken: string;
   let tecnicoToken: string;
@@ -54,7 +56,7 @@ describe('Users (e2e)', () => {
         .post('/api/v1/users')
         .set(authHeader(adminToken))
         .send({
-          email: 'tecnico-nuevo.e2e@hidrofluid.com',
+          email: `tecnico-nuevo-${sufijo}.e2e@hidrofluid.com`,
           password: 'Clave123!',
           nombre: 'Nuevo',
           apellido: 'Tecnico',
@@ -69,7 +71,7 @@ describe('Users (e2e)', () => {
         .post('/api/v1/users')
         .set(authHeader(adminToken))
         .send({
-          email: 'tecnico-nuevo.e2e@hidrofluid.com',
+          email: `tecnico-nuevo-${sufijo}.e2e@hidrofluid.com`,
           password: 'Clave123!',
           nombre: 'Otro',
           apellido: 'Tecnico',
@@ -90,6 +92,28 @@ describe('Users (e2e)', () => {
         });
       expect(res.status).toBe(400);
     });
+
+    it('TC-USR-11 (regresión): el teléfono se valida igual al crear que al editar (celular peruano que empieza con 9)', async () => {
+      const crear = (telefono: string, correo: string) =>
+        request(app.getHttpServer())
+          .post('/api/v1/users')
+          .set(authHeader(adminToken))
+          .send({ email: correo, password: 'Clave123!', nombre: 'Tel', apellido: 'Efono', telefono });
+
+      const malo = await crear('123456789', `tel-malo-${sufijo}.e2e@hidrofluid.com`);
+      expect(malo.status).toBe(400);
+      expect(JSON.stringify(malo.body.mensaje)).toMatch(/empezar con 9/);
+
+      const bueno = await crear('987654321', `tel-bueno-${sufijo}.e2e@hidrofluid.com`);
+      expect(bueno.status).toBe(201);
+
+      // y el usuario recién creado se puede editar sin que la validación lo rechace
+      const editado = await request(app.getHttpServer())
+        .patch(`/api/v1/users/${bueno.body.datos.id}`)
+        .set(authHeader(adminToken))
+        .send({ telefono: '987654321' });
+      expect(editado.status).toBe(200);
+    });
   });
 
   describe('PATCH /users/:id y DELETE /users/:id', () => {
@@ -97,7 +121,7 @@ describe('Users (e2e)', () => {
       const creado = await request(app.getHttpServer())
         .post('/api/v1/users')
         .set(authHeader(adminToken))
-        .send({ email: 'para-ascender.e2e@hidrofluid.com', password: 'Clave123!', nombre: 'Ana', apellido: 'Bravo' });
+        .send({ email: `para-ascender-${sufijo}.e2e@hidrofluid.com`, password: 'Clave123!', nombre: 'Ana', apellido: 'Bravo' });
 
       const res = await request(app.getHttpServer())
         .patch(`/api/v1/users/${creado.body.datos.id}`)
@@ -112,7 +136,7 @@ describe('Users (e2e)', () => {
       const creado = await request(app.getHttpServer())
         .post('/api/v1/users')
         .set(authHeader(adminToken))
-        .send({ email: 'para-desactivar.e2e@hidrofluid.com', password: 'Clave123!', nombre: 'Carlos', apellido: 'Diaz' });
+        .send({ email: `para-desactivar-${sufijo}.e2e@hidrofluid.com`, password: 'Clave123!', nombre: 'Carlos', apellido: 'Diaz' });
 
       const eliminado = await request(app.getHttpServer())
         .delete(`/api/v1/users/${creado.body.datos.id}`)

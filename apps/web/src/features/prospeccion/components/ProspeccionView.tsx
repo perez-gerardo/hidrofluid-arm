@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import { CheckSquare, Crosshair, Globe, Loader2, MapPin, Phone, Search, Send, Square, X } from 'lucide-react';
 import api, { clearApiCache } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, mensajeDeError } from '@/lib/utils';
 import type { ResultadoBusquedaGeo } from '@/types/domain';
 
 const MapaProspectos = dynamic(() => import('./MapaProspectos'), {
@@ -35,10 +35,6 @@ function colorBadge(puntaje: number) {
   return 'bg-white/10 text-text-secondary';
 }
 
-function mensajeError(err: unknown, porDefecto: string) {
-  const m = (err as { response?: { data?: { mensaje?: string | string[] } } })?.response?.data?.mensaje;
-  return Array.isArray(m) ? m.join('. ') : (m ?? porDefecto);
-}
 
 export default function ProspeccionView() {
   const [rubros, setRubros] = useState<RubroOpcion[]>([]);
@@ -76,7 +72,7 @@ export default function ProspeccionView() {
       setActivoId(null);
       if (data.negocios.length === 0) setMensaje('No se encontraron negocios de ese rubro en la zona. Prueba ampliando el radio.');
     } catch (err) {
-      setError(mensajeError(err, 'No se pudo completar la búsqueda.'));
+      setError(mensajeDeError(err, 'No se pudo completar la búsqueda.'));
     } finally {
       setBuscando(false);
     }
@@ -135,7 +131,7 @@ export default function ProspeccionView() {
         `${data.importados} prospecto(s) enviados al CRM${data.omitidos ? ` (${data.omitidos} ya estaban registrados)` : ''}. Los verás en Clientes → Prospectos.`,
       );
     } catch (err) {
-      setError(mensajeError(err, 'No se pudieron enviar los prospectos al CRM.'));
+      setError(mensajeDeError(err, 'No se pudieron enviar los prospectos al CRM.'));
     } finally {
       setImportando(false);
     }
@@ -343,7 +339,7 @@ export default function ProspeccionView() {
               className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
             >
               {importando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              Enviar calificados al CRM
+              Enviar seleccionados al CRM
             </button>
           </div>
         </div>

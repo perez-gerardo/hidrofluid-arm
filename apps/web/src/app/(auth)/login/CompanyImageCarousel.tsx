@@ -4,19 +4,12 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
+// Las fotos viven en apps/web/public/login: antes se pedían a Cloudinary, un servicio que ya no se usa
+// (si esa cuenta se cerraba, el login se quedaba sin imágenes).
 const companyImages = [
-  {
-    src: 'https://res.cloudinary.com/dv5xr5pyk/image/upload/v1774996731/623461832_122147522696956293_7930199829809806183_n_xovigs.jpg',
-    alt: 'Servicio tecnico de Hidrofluid',
-  },
-  {
-    src: 'https://res.cloudinary.com/dv5xr5pyk/image/upload/v1774995537/627721114_122148381434956293_2534624074246922504_n_optyyd.jpg',
-    alt: 'Equipo tecnico de Hidrofluid',
-  },
-  {
-    src: 'https://res.cloudinary.com/dv5xr5pyk/image/upload/v1774995517/625862263_122148381338956293_7979244023650224927_n_k9pgef.jpg',
-    alt: 'Mantenimiento realizado por Hidrofluid',
-  },
+  { src: '/login/empresa-1.jpg', alt: 'Servicio técnico de Hidrofluid' },
+  { src: '/login/empresa-2.jpg', alt: 'Equipo técnico de Hidrofluid' },
+  { src: '/login/empresa-3.jpg', alt: 'Mantenimiento realizado por Hidrofluid' },
 ];
 
 // Aislado del formulario de login: el intervalo de 5s sólo re-renderiza este

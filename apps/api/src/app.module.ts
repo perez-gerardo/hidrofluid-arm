@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
-import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { CacheModule } from './modules/cache/cache.module';
@@ -16,6 +15,7 @@ import { MetaModule } from './modules/meta/meta.module';
 import { ProspeccionModule } from './modules/prospeccion/prospeccion.module';
 import { ActividadesModule } from './modules/actividades/actividades.module';
 import { TiempoRealModule } from './modules/tiempo-real/tiempo-real.module';
+import { IntegracionesModule } from './modules/integraciones/integraciones.module';
 
 @Module({
   imports: [
@@ -32,9 +32,6 @@ import { TiempoRealModule } from './modules/tiempo-real/tiempo-real.module';
         limit: 150,
       },
     ]),
-
-    // Bus de eventos entre módulos (sin acoplamiento directo)
-    EventEmitterModule.forRoot(),
 
     // Módulo de base de datos Prisma (global)
     PrismaModule,
@@ -56,6 +53,9 @@ import { TiempoRealModule } from './modules/tiempo-real/tiempo-real.module';
 
     // Avisos en vivo (SSE) al frontend cuando cambian los datos
     TiempoRealModule,
+
+    // Estado real de las integraciones (pantalla Configuración)
+    IntegracionesModule,
   ],
   providers: [
     // ThrottlerModule.forRoot() solo registra la configuración — sin este guard global,

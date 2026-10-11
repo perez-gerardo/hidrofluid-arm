@@ -5,6 +5,7 @@ import { AlertTriangle, Award, Briefcase, ChevronRight, Eye, EyeOff, KeyRound, L
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import api, { cachedGet } from '@/lib/api';
+import { mensajeDeError } from '@/lib/utils';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import type { Rol, User } from '@/types/domain';
 
@@ -24,7 +25,7 @@ const ROL_CONFIG: Record<Rol, { label: string; descripcion: string; color: strin
     badge: 'bg-cyan-400/10 text-cyan-400 border-cyan-400/20',
   },
   TECNICO: {
-    label: 'Tecnico',
+    label: 'Técnico',
     descripcion: 'Solo puede ver y actualizar las OTs que le asignen.',
     color: 'text-text-secondary',
     badge: 'bg-white/5 text-text-secondary border-border-subtle',
@@ -35,9 +36,10 @@ function generarPasswordSegura(): string {
   const lower = 'abcdefghijkmnopqrstuvwxyz';
   const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   const digits = '23456789';
-  const pick = (s: string) => s[Math.floor(Math.random() * s.length)];
+  const azar = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+  const pick = (s: string) => s[azar(s.length)];
   const base = pick(upper) + pick(lower) + pick(lower) + pick(lower) + pick(digits) + pick(digits);
-  return base.split('').sort(() => Math.random() - 0.5).join('') + pick(upper) + pick(digits);
+  return base.split('').sort(() => azar(3) - 1).join('') + pick(upper) + pick(digits);
 }
 
 const emailValido = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
@@ -60,11 +62,11 @@ function ModalCrear({ onClose, onCreated }: { onClose: () => void; onCreated: (u
   const save = async () => {
     setError('');
     if (!form.email || !form.nombre || !form.apellido || !form.password) {
-      setError('Completa nombre, apellido, correo y contrasena.');
+      setError('Completa nombre, apellido, correo y contraseña.');
       return;
     }
-    if (!emailValido(form.email)) { setError('Formato de correo invalido.'); return; }
-    if (form.telefono && !/^\d{9}$/.test(form.telefono)) { setError('Telefono debe tener exactamente 9 digitos.'); return; }
+    if (!emailValido(form.email)) { setError('Formato de correo inválido.'); return; }
+    if (form.telefono && !/^9\d{8}$/.test(form.telefono)) { setError('El teléfono debe tener 9 dígitos y empezar con 9.'); return; }
     setSaving(true);
     try {
       const payload = Object.fromEntries(Object.entries(form).filter(([, v]) => v !== ''));
@@ -72,8 +74,7 @@ function ModalCrear({ onClose, onCreated }: { onClose: () => void; onCreated: (u
       setCreado({ user: data, password: form.password });
       onCreated(data);
     } catch (e: unknown) {
-      const msg = (e as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensaje;
-      setError(msg ?? 'No se pudo crear el usuario. Revisa que el email sea unico.');
+      setError(mensajeDeError(e, 'No se pudo crear el usuario. Revisa que el email sea único.'));
     } finally {
       setSaving(false);
     }
@@ -91,7 +92,7 @@ function ModalCrear({ onClose, onCreated }: { onClose: () => void; onCreated: (u
             <h2 className="text-lg font-bold text-text-primary">Usuario creado</h2>
           </div>
           <p className="text-sm text-text-secondary">
-            Comparte estas credenciales con <span className="font-semibold text-text-primary">{creado.user.nombre} {creado.user.apellido}</span>. La contrasena no se volvera a mostrar.
+            Comparte estas credenciales con <span className="font-semibold text-text-primary">{creado.user.nombre} {creado.user.apellido}</span>. La contraseña no se volverá a mostrar.
           </p>
           <div className="rounded-xl border border-border-subtle bg-bg-card p-4 space-y-2 font-mono text-sm">
             <div className="flex justify-between">
@@ -99,7 +100,7 @@ function ModalCrear({ onClose, onCreated }: { onClose: () => void; onCreated: (u
               <span className="text-text-primary">{creado.user.email}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-text-secondary">Contrasena</span>
+              <span className="text-text-secondary">Contraseña</span>
               <span className="text-accent font-bold">{creado.password}</span>
             </div>
             <div className="flex justify-between">
@@ -108,7 +109,7 @@ function ModalCrear({ onClose, onCreated }: { onClose: () => void; onCreated: (u
             </div>
           </div>
           <button onClick={onClose} className="w-full rounded-xl bg-accent py-2 text-sm font-bold text-white hover:bg-accent-hover">
-            Entendido, ya anotei las credenciales
+            Entendido, ya anoté las credenciales
           </button>
         </div>
       </div>
@@ -122,7 +123,7 @@ function ModalCrear({ onClose, onCreated }: { onClose: () => void; onCreated: (u
         <div className="flex items-center justify-between border-b border-border-subtle p-5">
           <div>
             <h2 className="text-lg font-bold text-text-primary">Nuevo usuario</h2>
-            <p className="mt-0.5 text-xs text-text-secondary">El sistema genera una contrasena segura. Compártela con el trabajador.</p>
+            <p className="mt-0.5 text-xs text-text-secondary">El sistema genera una contraseña segura. Compártela con el trabajador.</p>
           </div>
           <button onClick={onClose} className="rounded-lg p-2 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
         </div>
@@ -138,7 +139,7 @@ function ModalCrear({ onClose, onCreated }: { onClose: () => void; onCreated: (u
               type={showPwd ? 'text' : 'password'}
               value={form.password}
               onChange={(e) => set('password', e.target.value)}
-              placeholder="Contrasena inicial *"
+              placeholder="Contraseña inicial *"
               className={`${inputCls} pr-20`}
             />
             <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -154,7 +155,7 @@ function ModalCrear({ onClose, onCreated }: { onClose: () => void; onCreated: (u
             inputMode="numeric" maxLength={9}
             value={form.telefono}
             onChange={(e) => set('telefono', e.target.value.replace(/\D/g, '').slice(0, 9))}
-            placeholder="Celular (9 digitos, opcional)"
+            placeholder="Celular (9 dígitos, empieza con 9; opcional)"
             className={inputCls}
           />
 
@@ -202,7 +203,7 @@ function ModalPassword({ user, onClose }: { user: User; onClose: () => void }) {
       await api.patch(`/api/v1/users/${user.id}/password`, { password });
       setDone(true);
     } catch {
-      setError('No se pudo cambiar la contrasena.');
+      setError('No se pudo cambiar la contraseña.');
     } finally {
       setSaving(false);
     }
@@ -215,22 +216,22 @@ function ModalPassword({ user, onClose }: { user: User; onClose: () => void }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-accent" />
-            <h2 className="text-base font-bold text-text-primary">Cambiar contrasena</h2>
+            <h2 className="text-base font-bold text-text-primary">Cambiar contraseña</h2>
           </div>
           <button onClick={onClose} className="rounded-lg p-1.5 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
         </div>
         <p className="text-sm text-text-secondary">
-          Resetear contrasena de <span className="font-semibold text-text-primary">{user.nombre} {user.apellido}</span>.
+          Restablecer la contraseña de <span className="font-semibold text-text-primary">{user.nombre} {user.apellido}</span>.
         </p>
         {done ? (
           <div className="space-y-3">
             <div className="rounded-xl border border-border-subtle bg-bg-card p-4 font-mono text-sm">
               <div className="flex justify-between">
-                <span className="text-text-secondary">Nueva contrasena</span>
+                <span className="text-text-secondary">Nueva contraseña</span>
                 <span className="text-accent font-bold">{password}</span>
               </div>
             </div>
-            <button onClick={onClose} className="w-full rounded-xl bg-accent py-2 text-sm font-bold text-white">Listo, ya la anote</button>
+            <button onClick={onClose} className="w-full rounded-xl bg-accent py-2 text-sm font-bold text-white">Listo, ya la anoté</button>
           </div>
         ) : (
           <>
@@ -381,7 +382,7 @@ function UserCard({
                     className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle px-3 py-1.5 text-xs text-text-secondary hover:bg-white/5 hover:text-accent transition-colors"
                   >
                     <KeyRound className="h-3.5 w-3.5" />
-                    Contrasena
+                    Contraseña
                   </button>
                   <button
                     onClick={() => onDeactivate(worker)}
@@ -439,7 +440,7 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
       const { data } = await cachedGet<User[]>('/api/v1/users', { ttlMs: 0 });
       setWorkers(data);
     } catch {
-      notify('No se pudo cargar trabajadores.', 'err');
+      notify('No se pudo cargar los usuarios.', 'err');
     } finally {
       setLoading(false);
     }
@@ -457,8 +458,7 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
       setWorkers((ws) => ws.map((w) => (w.id === worker.id ? data : w)));
       notify(`${worker.nombre} ahora es ${ROL_CONFIG[rol].label}.`);
     } catch (e: unknown) {
-      const msg = (e as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensaje;
-      notify(msg ?? 'No se pudo cambiar el rol.', 'err');
+      notify(mensajeDeError(e, 'No se pudo cambiar el rol.'), 'err');
     }
   };
 
@@ -469,8 +469,7 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
       setWorkers((ws) => ws.map((w) => (w.id === worker.id ? { ...w, activo: false } : w)));
       notify(`${worker.nombre} desactivado. Puedes reactivarlo en la pestaña "Inactivos".`);
     } catch (e: unknown) {
-      const msg = (e as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensaje;
-      notify(msg ?? 'No se pudo desactivar.', 'err');
+      notify(mensajeDeError(e, 'No se pudo desactivar.'), 'err');
     }
   };
 
@@ -480,8 +479,7 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
       setWorkers((ws) => ws.map((w) => (w.id === worker.id ? data : w)));
       notify(`${worker.nombre} reactivado.`);
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensaje;
-      notify(msg ?? 'No se pudo reactivar.', 'err');
+      notify(mensajeDeError(err, 'No se pudo reactivar.'), 'err');
     }
   };
 

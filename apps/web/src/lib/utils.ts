@@ -4,3 +4,18 @@ import { twMerge } from 'tailwind-merge';
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
+/**
+ * Valor para un `<input type="datetime-local">` en HORA LOCAL. `toISOString()` devuelve la hora UTC,
+ * así que el "ahora" por defecto de los formularios salía 5 horas adelantado en Lima (y de noche, un día).
+ */
+export function aInputLocal(fecha: Date = new Date()) {
+  const local = new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
+/** Mensaje de error que devuelve la API (`{ mensaje }`, texto o lista de textos), o `porDefecto` si no hay */
+export function mensajeDeError(error: unknown, porDefecto: string): string {
+  const mensaje = (error as { response?: { data?: { mensaje?: string | string[] } } })?.response?.data?.mensaje;
+  return Array.isArray(mensaje) ? mensaje.join('. ') : (mensaje ?? porDefecto);
+}

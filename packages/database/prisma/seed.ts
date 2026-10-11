@@ -7,6 +7,7 @@ import {
   Rol,
   TipoActividad,
   TipoCliente,
+  TipoComprobante,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
@@ -15,10 +16,11 @@ const prisma = new PrismaClient();
 const SALT_ROUNDS = 10;
 const IGV = 0.18;
 
-function calcularTotales(items: { concepto: string; cantidad: number; precioUnit: number }[]) {
+// Regla de negocio: el IGV (18%) solo se cobra cuando el cliente paga con tarjeta
+function calcularTotales(items: { concepto: string; cantidad: number; precioUnit: number }[], metodoPago: string) {
   const itemsConSubtotal = items.map((item) => ({ ...item, subtotal: item.cantidad * item.precioUnit }));
   const subtotal = itemsConSubtotal.reduce((acc, item) => acc + item.subtotal, 0);
-  const igv = Math.round(subtotal * IGV * 100) / 100;
+  const igv = metodoPago === 'tarjeta' ? Math.round(subtotal * IGV * 100) / 100 : 0;
   const total = Math.round((subtotal + igv) * 100) / 100;
   return { items: itemsConSubtotal, subtotal, igv, total };
 }
@@ -117,7 +119,7 @@ async function crearDatosDeEjemplo(tecnicoId: string) {
   const t1 = calcularTotales([
     { concepto: 'Mantenimiento preventivo hidrolavadora Karcher HD 10/25', cantidad: 1, precioUnit: 280 },
     { concepto: 'Cambio de empaquetaduras y kit de válvulas', cantidad: 1, precioUnit: 145 },
-  ]);
+  ], 'tarjeta');
   await prisma.cotizacion.create({
     data: {
       numero: `COT-${año}-001`,
@@ -128,6 +130,7 @@ async function crearDatosDeEjemplo(tecnicoId: string) {
       igv: t1.igv,
       total: t1.total,
       moneda: 'PEN',
+      metodoPago: 'tarjeta',
       estado: EstadoCotizacion.BORRADOR,
       validaHasta: new Date(Date.now() + 15 * 86_400_000),
     },
@@ -137,7 +140,7 @@ async function crearDatosDeEjemplo(tecnicoId: string) {
   const t2 = calcularTotales([
     { concepto: 'Rebobinado de motor trifásico WEG 15HP', cantidad: 1, precioUnit: 980 },
     { concepto: 'Cambio de rodajes y sellos', cantidad: 2, precioUnit: 85 },
-  ]);
+  ], 'transferencia');
   await prisma.cotizacion.create({
     data: {
       numero: `COT-${año}-002`,
@@ -148,6 +151,7 @@ async function crearDatosDeEjemplo(tecnicoId: string) {
       igv: t2.igv,
       total: t2.total,
       moneda: 'PEN',
+      metodoPago: 'transferencia',
       estado: EstadoCotizacion.ENVIADA,
       validaHasta: new Date(Date.now() + 10 * 86_400_000),
     },
@@ -156,7 +160,7 @@ async function crearDatosDeEjemplo(tecnicoId: string) {
   // Cotización 3 — APROBADA pero todavía sin convertir a OT
   const t3 = calcularTotales([
     { concepto: 'Diagnóstico y cambio de pistola de alta presión', cantidad: 1, precioUnit: 95 },
-  ]);
+  ], 'yape');
   await prisma.cotizacion.create({
     data: {
       numero: `COT-${año}-003`,
@@ -167,6 +171,9 @@ async function crearDatosDeEjemplo(tecnicoId: string) {
       igv: t3.igv,
       total: t3.total,
       moneda: 'PEN',
+      metodoPago: 'yape',
+      // Persona natural sin RUC: solo puede recibir boleta (la factura exige RUC)
+      tipoComprobante: TipoComprobante.BOLETA,
       estado: EstadoCotizacion.APROBADA,
       validaHasta: new Date(Date.now() + 5 * 86_400_000),
     },
@@ -176,7 +183,7 @@ async function crearDatosDeEjemplo(tecnicoId: string) {
   const t4 = calcularTotales([
     { concepto: 'Mantenimiento correctivo de motor de extractor de planta', cantidad: 1, precioUnit: 620 },
     { concepto: 'Repuestos varios (rodajes, correas)', cantidad: 1, precioUnit: 210 },
-  ]);
+  ], 'efectivo');
   const cot4 = await prisma.cotizacion.create({
     data: {
       numero: `COT-${año}-004`,
@@ -187,6 +194,7 @@ async function crearDatosDeEjemplo(tecnicoId: string) {
       igv: t4.igv,
       total: t4.total,
       moneda: 'PEN',
+      metodoPago: 'efectivo',
       estado: EstadoCotizacion.CONVERTIDA_OT,
       validaHasta: new Date(Date.now() - 2 * 86_400_000),
     },
@@ -213,8 +221,8 @@ async function crearDatosDeEjemplo(tecnicoId: string) {
   // La cotización ya está en OT — refleja el estado real del flujo
   await prisma.cotizacion.update({ where: { id: t2cot.id }, data: { estado: EstadoCotizacion.CONVERTIDA_OT } });
 
-  // OT completada con foto de evidencia y contenido de marketing generado
-  const otCompletada = await prisma.ordenTrabajo.create({
+  // OT ya completada, ligada a la cotización COT-004
+  await prisma.ordenTrabajo.create({
     data: {
       numero: `OT-${año}-002`,
       cotizacionId: cot4.id,

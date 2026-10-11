@@ -7,7 +7,7 @@ import {
   ArrowLeft, Building2, Check, ChevronDown, Download, FileText, Loader2,
   Plus, RefreshCw, Save, Search, Sparkles, Trash2, User,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet, clearApiCache } from '@/lib/api';
 import { useToast } from '@/components/arm/ui';
 import type { Cliente, Cotizacion } from '@/types/domain';
@@ -47,12 +47,6 @@ const CATALOGO = [
 
 let siguienteId = 1;
 const itemVacio = (): Item => ({ id: siguienteId++, concepto: '', cantidad: 1, precioUnit: 0 });
-
-function mensajeError(err: unknown, porDefecto: string) {
-  const data = (err as { response?: { data?: { mensaje?: string; message?: string | string[] } } })?.response?.data;
-  const msg = data?.mensaje ?? data?.message;
-  return Array.isArray(msg) ? msg[0] : msg ?? porDefecto;
-}
 
 // ─── Piezas de UI ───
 
@@ -197,7 +191,6 @@ export default function EditorCotizacion({ clienteInicial }: { clienteInicial?: 
         if (inicial) elegirCliente(inicial);
       })
       .catch(() => setError('No se pudieron cargar los clientes.'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clienteInicial]);
 
   const elegirCliente = (c: Cliente) => {
@@ -293,7 +286,7 @@ export default function EditorCotizacion({ clienteInicial }: { clienteInicial?: 
       toast(`Cotización ${data.numero} guardada como borrador`);
       router.push('/cotizaciones');
     } catch (err) {
-      setError(mensajeError(err, 'No se pudo guardar la cotización.'));
+      setError(mensajeDeError(err, 'No se pudo guardar la cotización.'));
     } finally {
       setGuardando(false);
     }

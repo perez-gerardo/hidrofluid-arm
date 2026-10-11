@@ -52,8 +52,6 @@ export class DashboardArmService {
   }
 
   private async calcular(ahora: Date): Promise<DashboardArm> {
-    const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
-    const inicioMesAnterior = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
     const inicioSeisMeses = new Date(ahora.getFullYear(), ahora.getMonth() - 5, 1);
     const hace90Dias = new Date(ahora.getTime() - 90 * 86_400_000);
     const limiteSinRespuesta = new Date(ahora.getTime() - DIAS_SIN_RESPUESTA * 86_400_000);

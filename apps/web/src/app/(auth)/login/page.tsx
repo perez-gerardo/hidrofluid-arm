@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import CompanyImageCarousel from './CompanyImageCarousel';
 
 const loginSchema = z.object({
-  email: z.string().email('Email invalido'),
+  email: z.string().email('Email inválido'),
   password: z.string().min(6, 'Minimo 6 caracteres'),
 });
 
@@ -41,7 +41,7 @@ export default function LoginPage() {
     });
 
     if (result?.error) {
-      setError('Email o contrasena incorrectos');
+      setError('Email o contraseña incorrectos');
       return;
     }
 
@@ -134,7 +134,7 @@ export default function LoginPage() {
                   />
                   <button
                     type="button"
-                    aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-secondary transition-colors hover:text-text-primary"
                   >

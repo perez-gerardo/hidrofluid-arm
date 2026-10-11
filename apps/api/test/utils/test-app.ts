@@ -44,7 +44,6 @@ export function authHeader(token: string) {
 
 // superagent (debajo de supertest) sólo reconoce binarios para content-types conocidos;
 // para .docx/.pdf hay que decirle explícitamente que junte los bytes crudos en un Buffer.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function binaryParser(res: any, callback: (err: Error | null, body: Buffer) => void) {
   res.setEncoding('binary');
   let data = '';

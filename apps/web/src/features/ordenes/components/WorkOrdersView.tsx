@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { AlertCircle, CheckCircle2, Clock, LayoutGrid, List, Loader2, MoreVertical, Plus, Save, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { aInputLocal, cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import type { Cotizacion, EstadoOT, OrdenTrabajo, Prioridad, User } from '@/types/domain';
@@ -32,7 +32,7 @@ function NuevaOrdenModal({
   const [tecnicoId, setTecnicoId] = useState(tecnicos[0]?.id ?? '');
   const [prioridad, setPrioridad] = useState<Prioridad>('MEDIA');
   const [problemaReportado, setProblemaReportado] = useState('');
-  const [fechaInicio, setFechaInicio] = useState(() => new Date().toISOString().slice(0, 16));
+  const [fechaInicio, setFechaInicio] = useState(() => aInputLocal());
   const [observaciones, setObservaciones] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
@@ -47,7 +47,7 @@ function NuevaOrdenModal({
 
   const crear = async () => {
     if (!cotizacionId || !tecnicoId || !problemaReportado.trim()) {
-      setError('Selecciona cotizacion aprobada, tecnico y problema reportado.');
+      setError('Selecciona la cotización aprobada, el técnico y el problema reportado.');
       return;
     }
     setGuardando(true);
@@ -63,8 +63,8 @@ function NuevaOrdenModal({
       });
       onCreated(data);
       onClose();
-    } catch {
-      setError('No se pudo crear la OT. Recuerda: la cotizacion debe estar APROBADA y sin OT previa.');
+    } catch (err: unknown) {
+      setError(mensajeDeError(err, 'No se pudo crear la OT. Recuerda: la cotización debe estar APROBADA y sin OT previa.'));
     } finally {
       setGuardando(false);
     }
@@ -77,7 +77,7 @@ function NuevaOrdenModal({
         <div className="flex items-center justify-between border-b border-border-subtle p-6">
           <div>
             <h2 className="text-lg font-bold text-text-primary">Nueva Orden de Trabajo</h2>
-            <p className="mt-1 text-xs text-text-secondary">La OT nace desde una cotizacion aprobada y se asigna a un tecnico activo.</p>
+            <p className="mt-1 text-xs text-text-secondary">La OT nace desde una cotización aprobada y se asigna a un técnico activo.</p>
           </div>
           <button onClick={onClose} className="rounded-lg p-2 text-text-secondary hover:bg-white/5">
             <X className="h-4 w-4" />
@@ -87,17 +87,17 @@ function NuevaOrdenModal({
         <div className="space-y-4 p-6">
           {aprobadas.length === 0 && (
             <div className="rounded-xl border border-orange-500/20 bg-orange-500/10 p-4 text-sm text-orange-300">
-              No hay cotizaciones aprobadas. Primero crea/envia/aprueba una cotizacion.
+              No hay cotizaciones aprobadas. Primero crea, envía y aprueba una cotización.
             </div>
           )}
           {tecnicos.length === 0 && (
             <div className="rounded-xl border border-orange-500/20 bg-orange-500/10 p-4 text-sm text-orange-300">
-              No hay tecnicos activos. Crea un trabajador con rol TECNICO en Personal.
+              No hay técnicos activos. Crea un usuario con rol TECNICO en Usuarios.
             </div>
           )}
 
           <label className="block space-y-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Cotizacion aprobada</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Cotización aprobada</span>
             <select value={cotizacionId} onChange={(e) => setCotizacionId(e.target.value)} disabled={aprobadas.length === 0} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none disabled:opacity-50">
               {aprobadas.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -109,7 +109,7 @@ function NuevaOrdenModal({
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="block space-y-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tecnico asignado</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Técnico asignado</span>
               <select value={tecnicoId} onChange={(e) => setTecnicoId(e.target.value)} disabled={tecnicos.length === 0} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none disabled:opacity-50">
                 {tecnicos.map((tecnico) => (
                   <option key={tecnico.id} value={tecnico.id}>
@@ -180,9 +180,12 @@ function OrdenDetalleModal({
   const [diagnostico, setDiagnostico] = useState(orden.diagnostico ?? '');
   const [trabajoRealizado, setTrabajoRealizado] = useState(orden.trabajoRealizado ?? '');
   const [observaciones, setObservaciones] = useState(orden.observaciones ?? '');
-  const [costoEjecutado, setCostoEjecutado] = useState(orden.costoEjecutado ? String(orden.costoEjecutado) : '');
+  // 0 es un costo válido (garantía, sin materiales): solo "sin dato" queda vacío
+  const [costoEjecutado, setCostoEjecutado] = useState(orden.costoEjecutado != null ? String(orden.costoEjecutado) : '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // Una OT completada o cancelada es definitiva: el servidor no deja cambiarle el estado
+  const cerrada = orden.estado === 'COMPLETADA' || orden.estado === 'CANCELADA';
 
   // Días que demoró el trabajo (solo si ya tiene fecha de fin)
   const diasDemora = orden.fechaFin
@@ -206,19 +209,18 @@ function OrdenDetalleModal({
         trabajoRealizado,
         observaciones,
       };
-      // El backend rechaza con 403 si un TECNICO envía estos dos campos, sin importar el valor —
-      // los controla exclusivamente el administrador.
+      // El técnico no reasigna la OT ni fija el costo: lo controla el administrador
       if (!esTecnico) {
         payload.tecnicoId = tecnicoId;
         const costo = Number(costoEjecutado);
-        if (costoEjecutado && costo > 0) payload.costoEjecutado = costo;
+        if (costoEjecutado !== '' && costo >= 0) payload.costoEjecutado = costo;
       }
-      if (estadoFinal === 'COMPLETADA') payload.fechaFin = new Date().toISOString();
+      // fechaFin no se envía: el servidor la fija al momento de completar la OT
       const { data } = await api.patch<OrdenTrabajo>(`/api/v1/ordenes/${orden.id}`, payload);
       onUpdated(data);
       onClose();
-    } catch {
-      setError('No se pudo actualizar la OT.');
+    } catch (err: unknown) {
+      setError(mensajeDeError(err, 'No se pudo actualizar la OT.'));
     } finally {
       setSaving(false);
     }
@@ -242,7 +244,7 @@ function OrdenDetalleModal({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <label className="block space-y-1">
               <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Estado</span>
-              <select value={estado} onChange={(e) => setEstado(e.target.value as EstadoOT)} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary">
+              <select value={estado} onChange={(e) => setEstado(e.target.value as EstadoOT)} disabled={cerrada} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary disabled:cursor-not-allowed disabled:opacity-60">
                 <option value="PENDIENTE">Pendiente</option>
                 <option value="EN_PROCESO">En proceso</option>
                 <option value="COMPLETADA">Completada</option>
@@ -259,7 +261,7 @@ function OrdenDetalleModal({
               </select>
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tecnico</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Técnico</span>
               <select
                 value={tecnicoId}
                 onChange={(e) => setTecnicoId(e.target.value)}
@@ -297,12 +299,12 @@ function OrdenDetalleModal({
           </label>
 
           <label className="block space-y-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Diagnostico tecnico</span>
-            <textarea value={diagnostico} onChange={(e) => setDiagnostico(e.target.value)} rows={3} className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" placeholder="Diagnostico del tecnico" />
+            <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Diagnóstico técnico</span>
+            <textarea value={diagnostico} onChange={(e) => setDiagnostico(e.target.value)} rows={3} className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" placeholder="Diagnóstico del técnico" />
           </label>
           <label className="block space-y-1">
             <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Trabajo realizado</span>
-            <textarea value={trabajoRealizado} onChange={(e) => setTrabajoRealizado(e.target.value)} rows={3} className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" placeholder="Descripcion del trabajo realizado" />
+            <textarea value={trabajoRealizado} onChange={(e) => setTrabajoRealizado(e.target.value)} rows={3} className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" placeholder="Descripción del trabajo realizado" />
           </label>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="block space-y-1">
@@ -330,10 +332,12 @@ function OrdenDetalleModal({
             <Save className="h-4 w-4" />
             Guardar cambios
           </button>
-          <button onClick={() => save('COMPLETADA')} disabled={saving} className="rounded-xl bg-brand-verdigris px-4 py-2 text-sm font-bold text-bg-main hover:bg-green-600 disabled:opacity-50">
-            Completar OT
-          </button>
-          {!esTecnico && (
+          {!cerrada && (
+            <button onClick={() => save('COMPLETADA')} disabled={saving} className="rounded-xl bg-brand-verdigris px-4 py-2 text-sm font-bold text-bg-main hover:bg-green-600 disabled:opacity-50">
+              Completar OT
+            </button>
+          )}
+          {!esTecnico && !cerrada && (
             <button onClick={() => save('CANCELADA')} disabled={saving} className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-bold text-red-300 hover:bg-red-500/20">
               Cancelar OT
             </button>
@@ -393,7 +397,7 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
       }
     } catch {
       if (opciones?.silencioso) return; // se conservan los datos en pantalla
-      setMensaje('No se pudo cargar ordenes, cotizaciones o tecnicos.');
+      setMensaje('No se pudieron cargar las órdenes, las cotizaciones o los técnicos.');
       setOrdenes([]);
       setCotizaciones([]);
       setTecnicos([]);
@@ -436,8 +440,8 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-text-primary tracking-tight">Ordenes de Trabajo</h1>
-          <p className="text-text-secondary mt-1">Gestiona servicios tecnicos, asignacion de trabajador y cierre de OT.</p>
+          <h1 className="text-3xl font-bold text-text-primary tracking-tight">Órdenes de trabajo</h1>
+          <p className="text-text-secondary mt-1">Gestiona servicios técnicos, asignación de trabajador y cierre de OT.</p>
         </div>
         <div className="flex items-center gap-3">
           <select value={estadoFiltro} onChange={(e) => setEstadoFiltro(e.target.value as EstadoOT | 'TODAS')} className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-secondary">
@@ -479,7 +483,7 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
                 <tr className="bg-white/5">
                   <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Nro / Cliente</th>
                   <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Problema</th>
-                  <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Tecnico</th>
+                  <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Técnico</th>
                   <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Estado</th>
                   <th className="px-6 py-4 text-xs font-bold text-text-secondary uppercase tracking-wider">Prioridad</th>
                   <th className="px-6 py-4" />
@@ -489,7 +493,7 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
                 {cargando ? (
                   <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary"><Loader2 className="mx-auto h-6 w-6 animate-spin text-brand-copper" /></td></tr>
                 ) : ordenesFiltradas.length === 0 ? (
-                  <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary text-sm">Sin ordenes de trabajo</td></tr>
+                  <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary text-sm">Sin órdenes de trabajo</td></tr>
                 ) : (
                   ordenesFiltradas.map((orden) => {
                     const cfg = estadoConfig[orden.estado];

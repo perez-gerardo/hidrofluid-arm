@@ -89,13 +89,7 @@ export class AuthService {
       },
     });
 
-    await this.cache.eliminar(
-      'users:lista:todos:todos',
-      'users:lista:ADMIN:todos',
-      'users:lista:GERENTE:todos',
-      'users:lista:TECNICO:todos',
-      'users:lista:TECNICO:true',
-    );
+    await this.cache.eliminarPrefijo('users:');
 
     return usuario;
   }

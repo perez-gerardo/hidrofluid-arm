@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import { Check, ChevronLeft, ChevronRight, Loader2, Plus, Trash2, X } from 'lucide-react';
 import api from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
-import { cn } from '@/lib/utils';
+import { aInputLocal, cn } from '@/lib/utils';
 import type { Cliente, EventoCalendario, TipoActividad } from '@/types/domain';
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -39,11 +39,6 @@ function diasDeLaGrilla(mes: Date) {
 
 function hora(fechaIso: string) {
   return new Date(fechaIso).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
-}
-
-function aInputLocal(fecha: Date) {
-  const d = new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60_000);
-  return d.toISOString().slice(0, 16);
 }
 
 export default function CalendarioView() {
@@ -220,7 +215,7 @@ export default function CalendarioView() {
                 </div>
                 <p className={cn('mt-1.5 text-sm font-semibold text-text-primary', e.estado === 'HECHA' && 'line-through opacity-60')}>{e.titulo}</p>
                 <p className="text-xs text-text-secondary">
-                  {e.clienteNombre ?? 'Sin cliente'} · {e.responsable ?? ''} · {e.estado.toLowerCase().replace('_', ' ')}
+                  {[e.clienteNombre ?? 'Sin cliente', e.responsable, e.estado.toLowerCase().replace('_', ' ')].filter(Boolean).join(' · ')}
                 </p>
                 <div className="mt-2 flex gap-2">
                   {e.origen === 'ACTIVIDAD' && e.estado === 'PENDIENTE' && (
@@ -287,6 +282,7 @@ function NuevaActividadModal({ fechaInicial, puedeElegirCliente, onClose, onCrea
 
   const guardar = async () => {
     if (titulo.trim().length < 3) { setError('Escribe un título de al menos 3 caracteres.'); return; }
+    if (Number.isNaN(new Date(inicio).getTime())) { setError('Elige una fecha y hora válidas.'); return; }
     setGuardando(true);
     setError('');
     try {

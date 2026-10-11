@@ -1,15 +1,13 @@
 /**
  * Datos DEMO del sistema ARM (Agentic Relationship Management) de Hidrofluid.
  * Todo lo de este archivo se reemplaza por datos reales cuando se conecten:
- *  - Meta Marketing API (campañas, métricas, leads de formularios)
+ *  - Meta Marketing API (campañas y métricas)
  *  - WhatsApp Cloud API (conversaciones)
  *  - Claude API (agentes)
  * Montos en soles (S/). Empresa: servicios hidráulicos, eléctricos y de aire acondicionado en Lima.
  */
 
 export type EstadoCampana = 'ACTIVA' | 'PAUSADA' | 'FINALIZADA' | 'BORRADOR';
-export type FuenteLead = 'META_ADS' | 'WHATSAPP' | 'GEOSCRAPER' | 'MANUAL' | 'REFERIDO';
-export type EstadoLead = 'NUEVO' | 'CONTACTADO' | 'CALIFICADO' | 'EN_NEGOCIACION' | 'CONVERTIDO';
 export type Temperatura = 'HOT' | 'WARM' | 'COLD';
 
 export interface Campana {
@@ -36,24 +34,6 @@ export interface MetricaDia {
   impresiones: number;
   clics: number;
   leads: number;
-}
-
-export interface Lead {
-  id: string;
-  nombre: string;
-  empresa: string | null;
-  telefono: string;
-  email: string | null;
-  fuente: FuenteLead;
-  campana: string | null;
-  score: number;
-  temperatura: Temperatura;
-  estado: EstadoLead;
-  servicio: string;
-  distrito: string;
-  creado: string;
-  notas: string;
-  historial: { fecha: string; texto: string; autor: 'AGENTE' | 'HUMANO' | 'SISTEMA' }[];
 }
 
 export interface Mensaje {
@@ -175,85 +155,6 @@ export function metricasCampana(c: Campana, dias = 14): MetricaDia[] {
     leads: Math.max(0, Math.round(m.leads * factor * 1.9)),
   }));
 }
-
-// ─── Dashboard ─────────────────────────────────────────────────────────────
-
-export const LEADS_POR_MES = [
-  { mes: 'Abr', leads: 64, convertidos: 11 },
-  { mes: 'May', leads: 88, convertidos: 16 },
-  { mes: 'Jun', leads: 121, convertidos: 23 },
-  { mes: 'Jul', leads: 149, convertidos: 29 },
-  { mes: 'Ago', leads: 187, convertidos: 38 },
-  { mes: 'Set', leads: 243, convertidos: 51 },
-];
-
-export const INGRESOS_VS_ADS = [
-  { mes: 'Abr', ingresos: 14200, ads: 1350 },
-  { mes: 'May', ingresos: 17800, ads: 1720 },
-  { mes: 'Jun', ingresos: 21400, ads: 2210 },
-  { mes: 'Jul', ingresos: 24900, ads: 2640 },
-  { mes: 'Ago', ingresos: 29300, ads: 3100 },
-  { mes: 'Set', ingresos: 34710, ads: 3941 },
-];
-
-export const LEADS_POR_FUENTE = [
-  { fuente: 'Meta Ads', valor: 118, color: '#3B82F6' },
-  { fuente: 'WhatsApp', valor: 61, color: '#10B981' },
-  { fuente: 'GeoScraper', valor: 38, color: '#06B6D4' },
-  { fuente: 'Referido', valor: 17, color: '#A855F7' },
-  { fuente: 'Manual', valor: 9, color: '#94A3B8' },
-];
-
-// ─── Leads ─────────────────────────────────────────────────────────────────
-
-const LEADS_BASE: Omit<Lead, 'id' | 'creado' | 'historial' | 'temperatura'>[] = [
-  { nombre: 'Rosa Huamán', empresa: 'Lavadero El Rápido', telefono: '944 556 677', email: null, fuente: 'WHATSAPP', campana: 'Servicio técnico Karcher e hidrolavadoras', score: 86, estado: 'NUEVO', servicio: 'Reparación de hidrolavadora Karcher HD 6/15', distrito: 'Ate', notas: 'Equipo detenido, necesita atención esta semana.' },
-  { nombre: 'Jorge Medina', empresa: 'Taller Industrial ABC S.A.C.', telefono: '987 654 321', email: 'jmedina@tallerabc.pe', fuente: 'META_ADS', campana: 'Motores eléctricos trifásicos · Industrias', score: 78, estado: 'NUEVO', servicio: 'Rebobinado de motor trifásico 15 HP', distrito: 'Santa Anita', notas: '' },
-  { nombre: 'Lucía Paredes', empresa: null, telefono: '956 112 233', email: 'lucia.paredes@gmail.com', fuente: 'META_ADS', campana: 'Mantenimiento de aire acondicionado · Lima Este', score: 64, estado: 'NUEVO', servicio: 'Mantenimiento de 2 splits de 12 000 BTU', distrito: 'La Molina', notas: '' },
-  { nombre: 'Carlos Rivas', empresa: 'Grifo Los Andes', telefono: '998 877 665', email: null, fuente: 'GEOSCRAPER', campana: null, score: 41, estado: 'NUEVO', servicio: 'Mantenimiento de compresora', distrito: 'Santa Anita', notas: 'Prospecto del geo-scraper, aún sin contacto.' },
-  { nombre: 'Andrea Salcedo', empresa: 'Clínica San Gabriel', telefono: '945 667 788', email: 'mantenimiento@sangabriel.pe', fuente: 'META_ADS', campana: 'Mantenimiento de aire acondicionado · Lima Este', score: 82, estado: 'CONTACTADO', servicio: 'Contrato de mantenimiento preventivo de 8 equipos AA', distrito: 'Ate', notas: 'Pidió visita técnica para inventario.' },
-  { nombre: 'Miguel Ángel Torres', empresa: 'Constructora Torres & Hijos', telefono: '999 234 567', email: 'mtorres@torreshijos.pe', fuente: 'REFERIDO', campana: null, score: 71, estado: 'CONTACTADO', servicio: 'Alquiler de hidrolavadora industrial (1 mes)', distrito: 'San Luis', notas: '' },
-  { nombre: 'Patricia Quispe', empresa: null, telefono: '912 345 678', email: null, fuente: 'WHATSAPP', campana: 'Instalación de minisplit · Temporada verano', score: 58, estado: 'CONTACTADO', servicio: 'Instalación de minisplit 18 000 BTU', distrito: 'Surco', notas: '' },
-  { nombre: 'Frigorífico Ceres', empresa: 'Frigorífico Industrial Ceres S.A.', telefono: '01 356 2211', email: 'compras@ceres.pe', fuente: 'GEOSCRAPER', campana: null, score: 49, estado: 'CONTACTADO', servicio: 'Mantenimiento de cámara de refrigeración', distrito: 'Ate', notas: '' },
-  { nombre: 'Luis Fernández', empresa: 'Panificadora La Espiga', telefono: '963 214 587', email: 'lfernandez@laespiga.pe', fuente: 'META_ADS', campana: 'Motores eléctricos trifásicos · Industrias', score: 88, estado: 'CALIFICADO', servicio: 'Mantenimiento de amasadora y horno eléctrico', distrito: 'El Agustino', notas: 'Presupuesto aprobado internamente, espera cotización.' },
-  { nombre: 'Hotel Costa Verde', empresa: 'Inversiones Costa Verde E.I.R.L.', telefono: '01 445 7788', email: 'gerencia@hotelcostaverde.pe', fuente: 'META_ADS', campana: 'Mantenimiento de aire acondicionado · Lima Este', score: 91, estado: 'CALIFICADO', servicio: 'Mantenimiento de 14 equipos AA + bombas de agua', distrito: 'Miraflores', notas: 'Decisor: gerente general.' },
-  { nombre: 'Ernesto Vílchez', empresa: 'Transportes Vílchez', telefono: '947 852 369', email: null, fuente: 'WHATSAPP', campana: 'Servicio técnico Karcher e hidrolavadoras', score: 69, estado: 'CALIFICADO', servicio: 'Hidrolavadora para flota de buses', distrito: 'Ate', notas: '' },
-  { nombre: 'Minimarket Don Pepe', empresa: 'Comercial Don Pepe', telefono: '981 236 547', email: null, fuente: 'GEOSCRAPER', campana: null, score: 55, estado: 'CALIFICADO', servicio: 'Revisión de congeladoras y exhibidoras', distrito: 'Santa Anita', notas: '' },
-  { nombre: 'Gimnasio Power Fit', empresa: 'Power Fit S.A.C.', telefono: '958 741 236', email: 'admin@powerfit.pe', fuente: 'META_ADS', campana: 'Instalación de minisplit · Temporada verano', score: 84, estado: 'EN_NEGOCIACION', servicio: 'Instalación de 4 equipos de 24 000 BTU', distrito: 'La Molina', notas: 'Cotización COT-2026-014 enviada: S/ 11 400.' },
-  { nombre: 'Colegio San Martín', empresa: 'Asociación Educativa San Martín', telefono: '01 348 1122', email: 'logistica@csm.edu.pe', fuente: 'REFERIDO', campana: null, score: 76, estado: 'EN_NEGOCIACION', servicio: 'Mantenimiento de bombas y cisternas', distrito: 'Ate', notas: 'Negociando forma de pago en 2 cuotas.' },
-  { nombre: 'Avícola San Fernando', empresa: 'Avícola San Fernando del Centro S.A.', telefono: '01 612 9900', email: 'mantenimiento@avicolasf.pe', fuente: 'MANUAL', campana: null, score: 93, estado: 'CONVERTIDO', servicio: 'Rodajes y balanceo de extractor', distrito: 'Lurín', notas: 'OT-2026-002 completada.' },
-  { nombre: 'Restaurante El Tambo', empresa: 'El Tambo Criollo S.A.C.', telefono: '954 123 698', email: 'eltambo@gmail.com', fuente: 'META_ADS', campana: 'Mantenimiento de aire acondicionado · Lima Este', score: 80, estado: 'CONVERTIDO', servicio: 'Mantenimiento de campana extractora y 3 splits', distrito: 'Santa Anita', notas: '' },
-];
-
-export const LEADS: Lead[] = LEADS_BASE.map((l, i) => ({
-  ...l,
-  id: `l${i + 1}`,
-  temperatura: l.score >= 75 ? 'HOT' : l.score >= 50 ? 'WARM' : 'COLD',
-  creado: diasAtras(Math.round(semilla(i + 7) * 20)).toISOString(),
-  historial: [
-    { fecha: diasAtras(Math.round(semilla(i + 7) * 20)).toISOString(), texto: `Lead ingresó por ${l.fuente.replace('_', ' ').toLowerCase()}`, autor: 'SISTEMA' },
-    { fecha: diasAtras(Math.max(0, Math.round(semilla(i + 7) * 20) - 1)).toISOString(), texto: `Agente de Calificación asignó puntaje ${l.score}/100: ${l.score >= 75 ? 'urgencia alta y presupuesto confirmado' : l.score >= 50 ? 'interés real, falta confirmar presupuesto' : 'solo consulta de precios'}`, autor: 'AGENTE' },
-    ...(l.estado !== 'NUEVO'
-      ? [{ fecha: diasAtras(Math.max(0, Math.round(semilla(i + 7) * 20) - 2)).toISOString(), texto: 'Asesor aprobó la respuesta propuesta por el agente y contactó al cliente', autor: 'HUMANO' as const }]
-      : []),
-  ],
-}));
-
-export const ETAPAS_LEAD: { id: EstadoLead; titulo: string; color: string }[] = [
-  { id: 'NUEVO', titulo: 'Nuevo', color: '#94A3B8' },
-  { id: 'CONTACTADO', titulo: 'Contactado', color: '#3B82F6' },
-  { id: 'CALIFICADO', titulo: 'Calificado', color: '#A855F7' },
-  { id: 'EN_NEGOCIACION', titulo: 'En negociación', color: '#F59E0B' },
-  { id: 'CONVERTIDO', titulo: 'Convertido', color: '#10B981' },
-];
-
-export const FUENTES: Record<FuenteLead, { etiqueta: string; clase: string }> = {
-  META_ADS: { etiqueta: 'Meta Ads', clase: 'bg-blue-500/15 text-blue-400' },
-  WHATSAPP: { etiqueta: 'WhatsApp', clase: 'bg-emerald-500/15 text-emerald-400' },
-  GEOSCRAPER: { etiqueta: 'GeoScraper', clase: 'bg-cyan-500/15 text-cyan-400' },
-  REFERIDO: { etiqueta: 'Referido', clase: 'bg-purple-500/15 text-purple-400' },
-  MANUAL: { etiqueta: 'Manual', clase: 'bg-slate-500/15 text-slate-300' },
-};
 
 export const TEMPERATURA: Record<Temperatura, { etiqueta: string; clase: string }> = {
   HOT: { etiqueta: 'HOT', clase: 'bg-red-500/15 text-red-400' },

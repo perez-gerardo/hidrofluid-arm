@@ -3,10 +3,10 @@ import Credentials from 'next-auth/providers/credentials';
 
 const API_URL = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
+export const { handlers, auth } = NextAuth({
   secret: process.env.NEXTAUTH_SECRET,
-  // Self-hosted en Railway (no Vercel): Auth.js v5 exige trustHost explícito en
-  // producción o lanza "UntrustedHost" y rompe sesión/login (no se ve en `next dev`).
+  // Detrás del proxy de Render: Auth.js v5 exige trustHost explícito en producción
+  // o lanza "UntrustedHost" y rompe sesión/login (no se ve en `next dev`).
   trustHost: true,
   providers: [
     Credentials({
@@ -41,7 +41,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             accessToken,
           };
         } catch (error) {
-          console.error('Error al iniciar sesion con API local:', error);
+          console.error('Error al iniciar sesión con la API:', error);
           return null;
         }
       },

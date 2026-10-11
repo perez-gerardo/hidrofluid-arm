@@ -38,9 +38,12 @@ services:
         value: 7d
       - key: AGENTS_ENCRYPTION_KEY
         generateValue: true
+      - key: TZ
+        value: America/Lima     # el servidor de Render va en UTC; Hidrofluid trabaja en hora de Lima
       - key: FRONTEND_URL
-        value: https://hidrofluid.vercel.app  # CAMBIAR por tu URL real de Vercel
+        value: https://hidrofluid-web.onrender.com   # URL real de la web (la usa el logo del correo y el CORS)
       # ── Agregar estas manualmente en el dashboard de Render ──────────────────
+      # ADMIN_PASSWORD                    (contraseña inicial del admin; si falta, el seed genera una y la muestra en los logs)
       # BREVO_API_KEY
       # BREVO_FROM_EMAIL                  (ej: noreply@hidrofluid.com)
       # BREVO_FROM_NAME                   (ej: Hidrofluid Service S.A.C.)

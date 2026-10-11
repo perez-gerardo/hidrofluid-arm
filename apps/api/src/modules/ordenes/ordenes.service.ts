@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EstadoCotizacion, EstadoOT, Prisma, Rol } from '@prisma/client';
-import { EventEmitter2 } from '@nestjs/event-emitter';
+import { siguienteNumero } from '@/common/numeracion';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { UsuarioAutenticado } from '@/modules/auth/interfaces/jwt-payload.interface';
 import { CreateOrdenDto } from './dto/create-orden.dto';
@@ -19,32 +19,20 @@ const ORDEN_INCLUDE = {
   equipo: { select: { id: true, nombre: true, marca: true, modelo: true } },
 } satisfies Prisma.OrdenTrabajoInclude;
 
-// Genera número correlativo formato OT-YYYY-NNN
-async function generarNumero(tx: Prisma.TransactionClient): Promise<string> {
-  const año = new Date().getFullYear();
-  // Advisory lock transaccional: el count()+create() dentro de una transacción NO es suficiente
-  // bajo READ COMMITTED — dos OTs creadas en paralelo pueden leer el mismo count antes del commit
-  // (confirmado con test E2E de concurrencia). Serializa la generación del número para este año.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`orden-${año}`}))`;
-  const count = await tx.ordenTrabajo.count({
-    where: { numero: { startsWith: `OT-${año}-` } },
-  });
-  const correlativo = String(count + 1).padStart(3, '0');
-  return `OT-${año}-${correlativo}`;
-}
-
 @Injectable()
 export class OrdenesService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly eventEmitter: EventEmitter2,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** El técnico asignado tiene que existir y estar activo (antes se podía asignar una cuenta desactivada) */
+  private async validarTecnico(tecnicoId: string, db: Pick<PrismaService, 'user'> = this.prisma) {
+    const tecnico = await db.user.findUnique({ where: { id: tecnicoId } });
+    if (!tecnico) throw new NotFoundException(`Técnico con id ${tecnicoId} no encontrado`);
+    if (!tecnico.activo) throw new BadRequestException('El técnico seleccionado está desactivado');
+  }
 
   async crear(dto: CreateOrdenDto) {
-    // count() + create() del número correlativo va dentro de la misma transacción
-    // que la creación de la OT, igual que en CotizacionesService — evita que dos OTs
-    // concurrentes generen el mismo número (antes el conteo se hacía fuera de cualquier transacción).
-    const orden = await this.prisma.$transaction(async (tx) => {
+    // El número se genera dentro de la misma transacción que la OT (ver common/numeracion.ts)
+    return this.prisma.$transaction(async (tx) => {
       // Verificar que la cotización existe y está APROBADA
       const cotizacion = await tx.cotizacion.findUnique({
         where: { id: dto.cotizacionId },
@@ -69,16 +57,9 @@ export class OrdenesService {
         throw new BadRequestException('Ya existe una OT para esta cotización');
       }
 
-      // Verificar que el técnico existe
-      const tecnico = await tx.user.findUnique({
-        where: { id: dto.tecnicoId },
-      });
+      await this.validarTecnico(dto.tecnicoId, tx);
 
-      if (!tecnico) {
-        throw new NotFoundException(`Técnico con id ${dto.tecnicoId} no encontrado`);
-      }
-
-      const numero = await generarNumero(tx);
+      const numero = await siguienteNumero(tx, 'OT');
 
       const creada = await tx.ordenTrabajo.create({
         data: {
@@ -104,10 +85,6 @@ export class OrdenesService {
 
       return creada;
     });
-
-    // Emitir evento para que otros módulos reaccionen (ej: email al técnico)
-    this.eventEmitter.emit('ot.creada', { otId: orden.id, tecnicoId: orden.tecnicoId });
-    return orden;
   }
 
   async listar(tecnicoId?: string, estado?: EstadoOT) {
@@ -176,35 +153,33 @@ export class OrdenesService {
       throw new BadRequestException('No se puede cambiar el estado de una OT ya completada o cancelada');
     }
 
-    const datos: Prisma.OrdenTrabajoUpdateInput = { ...dto };
-
-    // fechaFin SIEMPRE la fija el servidor cuando se completa, sin importar el rol — nunca se confía
-    // en el valor enviado por el cliente, para que nadie (ni un admin distraído) pueda "adelantar" o
-    // "atrasar" el cierre y maquillar el KPI de días de demora.
-    if (dto.estado === EstadoOT.COMPLETADA) {
-      datos.fechaFin = new Date();
-    } else if (dto.fechaFin) {
-      datos.fechaFin = new Date(dto.fechaFin);
+    // Reasignar a otro técnico (solo ADMIN/GERENTE llegan hasta aquí): el nuevo debe existir y estar activo
+    if (dto.tecnicoId !== undefined && dto.tecnicoId !== orden.tecnicoId) {
+      await this.validarTecnico(dto.tecnicoId);
     }
 
-    const actualizada = await this.prisma.ordenTrabajo.update({
+    const { fechaFin, ...resto } = dto;
+    const datos: Prisma.OrdenTrabajoUpdateInput = { ...resto };
+
+    // fechaFin la fija el servidor en el momento en que la OT pasa a COMPLETADA — nunca se confía en el
+    // valor del cliente, para que nadie pueda "adelantar" o "atrasar" el cierre y maquillar el KPI de días
+    // de demora. Solo en la transición: volver a guardar una OT ya completada no debe mover la fecha de cierre
+    // (antes, apretar "Completar" otra vez la reiniciaba a "ahora"). Un técnico nunca fija fechas a mano.
+    const completando = dto.estado === EstadoOT.COMPLETADA && orden.estado !== EstadoOT.COMPLETADA;
+    if (completando) {
+      datos.fechaFin = new Date();
+    } else if (fechaFin && usuario?.rol !== Rol.TECNICO) {
+      datos.fechaFin = new Date(fechaFin);
+    }
+
+    return this.prisma.ordenTrabajo.update({
       where: { id },
       data: datos,
       include: ORDEN_INCLUDE,
     });
-
-    if (dto.estado === EstadoOT.COMPLETADA) {
-      this.eventEmitter.emit('ot.completada', {
-        otId: actualizada.id,
-        clienteId: actualizada.clienteId,
-        tecnicoId: actualizada.tecnicoId,
-      });
-    }
-
-    return actualizada;
   }
 
-  // Mis órdenes asignadas — endpoint para el técnico en la app mobile
+  // Órdenes pendientes o en proceso del técnico autenticado (pantalla "Órdenes de trabajo" del técnico)
   async misOrdenes(tecnicoId: string) {
     return this.prisma.ordenTrabajo.findMany({
       where: {

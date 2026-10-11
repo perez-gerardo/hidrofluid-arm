@@ -85,7 +85,17 @@ describe('DashboardService — cálculo de KPIs (sin DB real)', () => {
     expect(kpis30.serviciosPorDia).toHaveLength(30);
   });
 
-  it('usa la caché de Redis cuando hay un valor guardado, sin tocar la base de datos', async () => {
+  it('solo suma cotizaciones en soles: los dólares no se mezclan en los montos del panel', async () => {
+    mockConsultasVacias();
+    await service.obtenerKpis(7);
+    for (const [args] of prisma.cotizacion.findMany.mock.calls) {
+      expect((args as any).where.moneda).toBe('PEN');
+    }
+    const completadas = prisma.ordenTrabajo.findMany.mock.calls.map(([a]) => a as any).find((a) => a.select?.cotizacion);
+    expect(completadas.where.cotizacion).toEqual({ moneda: 'PEN' });
+  });
+
+  it('usa la caché en memoria cuando hay un valor guardado, sin tocar la base de datos', async () => {
     const cacheado = { ordenesDelDia: 99 } as any;
     cache.obtener.mockResolvedValue(cacheado);
 

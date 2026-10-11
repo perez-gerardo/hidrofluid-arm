@@ -100,7 +100,7 @@ export class MetaCredencialesService {
     }
   }
 
-  /** BD cifrada → fallback .env, mismo patrón que AgentesService.obtenerApiKeyGemini() */
+  /** Primero lo guardado (cifrado) en la base de datos; si no hay, las variables META_* del .env */
   async obtenerCredencialesDescifradas(): Promise<{
     pageId: string;
     pageAccessToken: string;

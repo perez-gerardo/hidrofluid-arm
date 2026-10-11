@@ -19,7 +19,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { aInputLocal, cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import type { Cotizacion, EstadoCotizacion, Prioridad, User } from '@/types/domain';
@@ -62,7 +62,7 @@ function ModalAprobarYCrearOT({
   const [tecnicoId, setTecnicoId] = useState(tecnicos[0]?.id ?? '');
   const [prioridad, setPrioridad] = useState<Prioridad>('MEDIA');
   const [problemaReportado, setProblemaReportado] = useState(cotizacion.descripcion);
-  const [fechaInicio, setFechaInicio] = useState(() => new Date().toISOString().slice(0, 16));
+  const [fechaInicio, setFechaInicio] = useState(() => aInputLocal());
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
 
@@ -96,8 +96,8 @@ function ModalAprobarYCrearOT({
 
       onConvertida(orden.numero);
       onClose();
-    } catch {
-      setError('No se pudo crear la OT. Verifica que la cotización no tenga ya una OT asociada.');
+    } catch (err: unknown) {
+      setError(mensajeDeError(err, 'No se pudo crear la OT. Verifica que la cotización no tenga ya una OT asociada.'));
     } finally {
       setGuardando(false);
     }
@@ -208,7 +208,9 @@ function CotizacionCard({
   onEnviar,
   onAprobar,
   onRechazar,
+  onReenviar,
   onReabrir,
+  onRenovar,
   onEliminar,
   onDescargar,
 }: {
@@ -217,13 +219,20 @@ function CotizacionCard({
   onEnviar: (id: string) => void;
   onAprobar: (cotizacion: Cotizacion) => void;
   onRechazar: (id: string) => void;
+  /** Vuelve a mandar el correo con el PDF (no cambia el estado) */
+  onReenviar: (id: string) => void;
+  /** RECHAZADA → BORRADOR */
   onReabrir: (id: string) => void;
-  onEliminar: (id: string) => void;
+  /** VENCIDA → ENVIADA con vigencia nueva */
+  onRenovar: (id: string) => void;
+  onEliminar: (cotizacion: Cotizacion) => void;
   onDescargar: (cotizacion: Cotizacion, tipo: 'pdf' | 'docx') => void;
 }) {
   const badge = ESTADO_BADGE[cotizacion.estado];
   const ocupado = procesando === cotizacion.id;
-  const vencida = cotizacion.estado !== 'CONVERTIDA_OT' && new Date(cotizacion.validaHasta) < new Date();
+  const vencida =
+    cotizacion.estado === 'VENCIDA' ||
+    (cotizacion.estado !== 'CONVERTIDA_OT' && new Date(cotizacion.validaHasta) < new Date());
 
   return (
     <div className="glass-card flex flex-col gap-3 p-5">
@@ -288,22 +297,34 @@ function CotizacionCard({
 
         <div className="flex-1" />
 
+        {/* BORRADOR: eliminar (nunca salió al cliente) + enviar */}
         {cotizacion.estado === 'BORRADOR' && (
-          <button
-            onClick={() => onEnviar(cotizacion.id)}
-            disabled={ocupado}
-            className="flex items-center gap-1.5 rounded-lg bg-brand-copper px-3 py-1.5 text-xs font-bold text-bg-main hover:opacity-90 disabled:opacity-50"
-          >
-            {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-            Enviar al cliente
-          </button>
+          <>
+            <button
+              onClick={() => onEliminar(cotizacion)}
+              disabled={ocupado}
+              title="Eliminar este borrador"
+              aria-label="Eliminar este borrador"
+              className="flex items-center rounded-lg border border-red-500/30 p-1.5 text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => onEnviar(cotizacion.id)}
+              disabled={ocupado}
+              className="flex items-center gap-1.5 rounded-lg bg-brand-copper px-3 py-1.5 text-xs font-bold text-bg-main hover:opacity-90 disabled:opacity-50"
+            >
+              {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+              Enviar al cliente
+            </button>
+          </>
         )}
 
         {/* ENVIADA: reenviar email + rechazar + aprobar */}
         {cotizacion.estado === 'ENVIADA' && (
           <>
             <button
-              onClick={() => onReabrir(cotizacion.id)}
+              onClick={() => onReenviar(cotizacion.id)}
               disabled={ocupado}
               title="Reenviar cotización por email"
               className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs text-text-secondary hover:bg-white/5 disabled:opacity-50"
@@ -334,7 +355,7 @@ function CotizacionCard({
         {cotizacion.estado === 'APROBADA' && (
           <>
             <button
-              onClick={() => onReabrir(cotizacion.id)}
+              onClick={() => onReenviar(cotizacion.id)}
               disabled={ocupado}
               title="Reenviar cotización por email"
               className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs text-text-secondary hover:bg-white/5 disabled:opacity-50"
@@ -358,7 +379,7 @@ function CotizacionCard({
         {/* CONVERTIDA_OT: solo reenviar email */}
         {cotizacion.estado === 'CONVERTIDA_OT' && (
           <button
-            onClick={() => onReabrir(cotizacion.id)}
+            onClick={() => onReenviar(cotizacion.id)}
             disabled={ocupado}
             title="Reenviar cotización por email"
             className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs text-text-secondary hover:bg-white/5 disabled:opacity-50"
@@ -368,16 +389,52 @@ function CotizacionCard({
           </button>
         )}
 
-        {/* RECHAZADA: solo eliminar */}
+        {/* RECHAZADA: reabrir como borrador o eliminar */}
         {cotizacion.estado === 'RECHAZADA' && (
-          <button
-            onClick={() => onEliminar(cotizacion.id)}
-            disabled={ocupado}
-            className="flex items-center gap-1.5 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50"
-          >
-            {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-            Eliminar
-          </button>
+          <>
+            <button
+              onClick={() => onEliminar(cotizacion)}
+              disabled={ocupado}
+              title="Eliminar esta cotización"
+              aria-label="Eliminar esta cotización"
+              className="flex items-center rounded-lg border border-red-500/30 p-1.5 text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+            >
+              {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              onClick={() => onReabrir(cotizacion.id)}
+              disabled={ocupado}
+              title="Volver a dejarla como borrador (por ejemplo, si el cliente cambió de opinión)"
+              className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs text-text-secondary hover:bg-white/5 disabled:opacity-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Reabrir
+            </button>
+          </>
+        )}
+
+        {/* VENCIDA: pasó su vigencia; se renueva (queda ENVIADA con 15 días nuevos) o se elimina */}
+        {cotizacion.estado === 'VENCIDA' && (
+          <>
+            <button
+              onClick={() => onEliminar(cotizacion)}
+              disabled={ocupado}
+              title="Eliminar esta cotización"
+              aria-label="Eliminar esta cotización"
+              className="flex items-center rounded-lg border border-red-500/30 p-1.5 text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+            >
+              {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              onClick={() => onRenovar(cotizacion.id)}
+              disabled={ocupado}
+              title="Darle 15 días más de vigencia y dejarla como enviada"
+              className="flex items-center gap-1.5 rounded-lg bg-brand-copper px-3 py-1.5 text-xs font-bold text-bg-main hover:opacity-90 disabled:opacity-50"
+            >
+              {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              Renovar 15 días
+            </button>
+          </>
         )}
       </div>
     </div>
@@ -443,12 +500,15 @@ export default function QuotesView() {
     [cotizaciones, filtro],
   );
 
-  const accionEstado = async (id: string, endpoint: 'enviar' | 'rechazar', texto: string) => {
+  const accionEstado = async (id: string, endpoint: 'enviar' | 'rechazar' | 'reabrir' | 'renovar', texto: string) => {
     setProcesando(id);
     setMensaje('');
     try {
       const { data } = await api.patch<Cotizacion>(`/api/v1/cotizaciones/${id}/${endpoint}`);
-      setCotizaciones((prev) => prev.map((c) => (c.id === id ? { ...c, estado: data.estado } : c)));
+      // "renovar" también cambia la fecha de vigencia
+      setCotizaciones((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, estado: data.estado, validaHasta: data.validaHasta ?? c.validaHasta } : c)),
+      );
 
       // Al marcar como ENVIADA también enviar email al cliente automáticamente
       if (endpoint === 'enviar') {
@@ -458,16 +518,13 @@ export default function QuotesView() {
           );
           setMensaje(`${texto} Email enviado a ${emailRes.data.emailDestino}.`);
         } catch (emailErr: unknown) {
-          const msg =
-            (emailErr as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensaje ??
-            'el cliente no tiene email registrado';
-          setMensaje(`${texto} (Email no enviado: ${msg})`);
+          setMensaje(`${texto} (Email no enviado: ${mensajeDeError(emailErr, 'el cliente no tiene email registrado')})`);
         }
       } else {
         setMensaje(texto);
       }
-    } catch {
-      setMensaje('No se pudo actualizar el estado de la cotización.');
+    } catch (err: unknown) {
+      setMensaje(mensajeDeError(err, 'No se pudo actualizar el estado de la cotización.'));
     } finally {
       setProcesando(null);
     }
@@ -482,24 +539,22 @@ export default function QuotesView() {
       );
       setMensaje(`Email reenviado a ${res.data.emailDestino}.`);
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { mensaje?: string } } })?.response?.data?.mensaje ??
-        'el cliente no tiene email registrado';
-      setMensaje(`No se pudo reenviar: ${msg}`);
+      setMensaje(`No se pudo reenviar: ${mensajeDeError(err, 'el cliente no tiene email registrado')}`);
     } finally {
       setProcesando(null);
     }
   };
 
-  const eliminarCotizacion = async (id: string) => {
-    if (!confirm('¿Eliminar esta cotización rechazada? Esta acción no se puede deshacer.')) return;
-    setProcesando(id);
+  const eliminarCotizacion = async (cotizacion: Cotizacion) => {
+    const que = cotizacion.estado === 'BORRADOR' ? 'este borrador' : `esta cotización ${cotizacion.estado === 'VENCIDA' ? 'vencida' : 'rechazada'}`;
+    if (!confirm(`¿Eliminar ${que} (${cotizacion.numero})? Esta acción no se puede deshacer.`)) return;
+    setProcesando(cotizacion.id);
     try {
-      await api.delete(`/api/v1/cotizaciones/${id}`);
-      setCotizaciones((prev) => prev.filter((c) => c.id !== id));
+      await api.delete(`/api/v1/cotizaciones/${cotizacion.id}`);
+      setCotizaciones((prev) => prev.filter((c) => c.id !== cotizacion.id));
       setMensaje('Cotización eliminada.');
-    } catch {
-      setMensaje('No se pudo eliminar la cotización.');
+    } catch (err: unknown) {
+      setMensaje(mensajeDeError(err, 'No se pudo eliminar la cotización.'));
     } finally {
       setProcesando(null);
     }
@@ -625,8 +680,10 @@ export default function QuotesView() {
               onEnviar={(id) => void accionEstado(id, 'enviar', 'Cotización marcada como ENVIADA al cliente.')}
               onAprobar={(c) => setAprobarCotizacion(c)}
               onRechazar={(id) => void accionEstado(id, 'rechazar', 'Cotización marcada como RECHAZADA.')}
-              onReabrir={(id) => void reenviarEmail(id)}
-              onEliminar={(id) => void eliminarCotizacion(id)}
+              onReenviar={(id) => void reenviarEmail(id)}
+              onReabrir={(id) => void accionEstado(id, 'reabrir', 'Cotización reabierta como BORRADOR. Revísala y envíala de nuevo.')}
+              onRenovar={(id) => void accionEstado(id, 'renovar', 'Cotización renovada: quedó ENVIADA con 15 días de vigencia.')}
+              onEliminar={(c) => void eliminarCotizacion(c)}
               onDescargar={(c, tipo) => void descargar(c, tipo)}
             />
           ))}

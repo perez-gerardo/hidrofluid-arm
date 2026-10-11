@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Briefcase, ClipboardList, Clock, Loader2, PiggyBank, Plus, Timer, TrendingUp, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { cachedGet } from '@/lib/api';
@@ -66,12 +66,13 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
     }
   }, [rango]);
 
+  // El servidor ya trajo los KPIs de 7 días con la página: esa primera carga se omite
+  const omitirPrimeraCarga = useRef(Boolean(initialKpis));
   useEffect(() => {
-    if (rango === '7d' && initialKpis && kpis === initialKpis) {
-      return;
-    }
-    void cargarDashboard();
-  }, [cargarDashboard, initialKpis, rango]);
+    const omitir = omitirPrimeraCarga.current && rango === '7d';
+    omitirPrimeraCarga.current = false;
+    if (!omitir) void cargarDashboard();
+  }, [cargarDashboard, rango]);
 
   useTiempoReal(['dashboard'], () => void cargarDashboard({ silencioso: true }));
 
@@ -90,7 +91,7 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
 
     return {
       stats: [
-        { label: 'Ordenes del dia', value: String(k.ordenesDelDia), icon: ClipboardList, color: 'text-brand-copper' },
+        { label: 'Órdenes del día', value: String(k.ordenesDelDia), icon: ClipboardList, color: 'text-brand-copper' },
         { label: 'Ingresos mensuales', value: moneda(k.ingresosMensuales), icon: TrendingUp, color: 'text-brand-verdigris' },
         { label: 'Clientes activos', value: String(k.clientesActivos), icon: Users, color: 'text-brand-copper' },
         { label: 'Servicios pendientes', value: String(k.serviciosPendientes), icon: Clock, color: 'text-brand-copper' },
@@ -172,8 +173,8 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
               onChange={(e) => setRango(e.target.value as '7d' | '30d')}
               className="rounded-lg border border-border-subtle bg-white/5 px-3 py-1 text-xs text-text-secondary focus:outline-none"
             >
-              <option value="7d">Ultimos 7 dias</option>
-              <option value="30d">Ultimo mes</option>
+              <option value="7d">Últimos 7 días</option>
+              <option value="30d">Último mes</option>
             </select>
           </div>
           <div className="h-[300px] min-h-[300px] w-full">
@@ -183,7 +184,7 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
 
         <div className="glass-card p-6 min-w-0">
           <div className="mb-4 flex items-center justify-between h-[28px]">
-            <h3 className="text-lg font-semibold text-text-primary">Servicios por Dia</h3>
+            <h3 className="text-lg font-semibold text-text-primary">Servicios por día</h3>
           </div>
           <div className="h-[300px] min-h-[300px] w-full">
             <ServiciosChart data={datos.serviciosChart} />

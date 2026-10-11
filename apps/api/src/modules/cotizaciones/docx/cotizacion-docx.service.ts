@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+// El proyecto no usa esModuleInterop: pizzip solo se importa así
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 import PizZip = require('pizzip');
 
 interface ItemCotizacionDocx {

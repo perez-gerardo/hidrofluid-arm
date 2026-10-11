@@ -17,6 +17,7 @@ import { Rol } from '@prisma/client';
 import { CotizacionesService } from './cotizaciones.service';
 import { CreateCotizacionDto } from './dto/create-cotizacion.dto';
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
+import { RenovarCotizacionDto } from './dto/renovar-cotizacion.dto';
 import { CotizacionDocxService } from './docx/cotizacion-docx.service';
 import { CotizacionPdfService } from './pdf/cotizacion-pdf.service';
 import { VistaPreviaCotizacionDto } from './dto/vista-previa-cotizacion.dto';
@@ -102,7 +103,14 @@ export class CotizacionesController {
     return this.cotizacionesService.reabrir(id);
   }
 
-  // DELETE /api/v1/cotizaciones/:id — solo RECHAZADA
+  // PATCH /api/v1/cotizaciones/:id/renovar — VENCIDA → ENVIADA con vigencia nueva (por defecto 15 días)
+  @Patch(':id/renovar')
+  @HttpCode(HttpStatus.OK)
+  renovar(@Param('id') id: string, @Body() dto: RenovarCotizacionDto) {
+    return this.cotizacionesService.renovar(id, dto.dias);
+  }
+
+  // DELETE /api/v1/cotizaciones/:id — solo BORRADOR, RECHAZADA o VENCIDA
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   eliminar(@Param('id') id: string) {
