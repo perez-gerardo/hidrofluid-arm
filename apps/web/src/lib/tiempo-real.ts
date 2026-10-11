@@ -5,7 +5,7 @@ import { invalidarRecursos, type Recurso } from './api';
 
 export type { Recurso };
 
-const TODOS: Recurso[] = ['clientes', 'cotizaciones', 'ordenes', 'calendario', 'dashboard', 'users'];
+const TODOS: Recurso[] = ['clientes', 'cotizaciones', 'ordenes', 'calendario', 'dashboard', 'users', 'campanas', 'whatsapp', 'agentes'];
 
 type Oyente = { recursos: Set<Recurso>; avisar: () => void };
 

@@ -19,3 +19,12 @@ export function mensajeDeError(error: unknown, porDefecto: string): string {
   const mensaje = (error as { response?: { data?: { mensaje?: string | string[] } } })?.response?.data?.mensaje;
   return Array.isArray(mensaje) ? mensaje.join('. ') : (mensaje ?? porDefecto);
 }
+
+export const soles = (n: number) =>
+  `S/ ${n.toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+
+export const soles2 = (n: number) =>
+  `S/ ${n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export const compacto = (n: number) =>
+  n >= 1000 ? `${(n / 1000).toLocaleString('es-PE', { maximumFractionDigits: 1 })}k` : String(n);

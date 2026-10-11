@@ -16,6 +16,9 @@ import { ProspeccionModule } from './modules/prospeccion/prospeccion.module';
 import { ActividadesModule } from './modules/actividades/actividades.module';
 import { TiempoRealModule } from './modules/tiempo-real/tiempo-real.module';
 import { IntegracionesModule } from './modules/integraciones/integraciones.module';
+import { CampanasModule } from './modules/campanas/campanas.module';
+import { WhatsappModule } from './modules/whatsapp/whatsapp.module';
+import { AgentesModule } from './modules/agentes/agentes.module';
 
 @Module({
   imports: [
@@ -56,6 +59,9 @@ import { IntegracionesModule } from './modules/integraciones/integraciones.modul
 
     // Estado real de las integraciones (pantalla Configuración)
     IntegracionesModule,
+    CampanasModule,
+    WhatsappModule,
+    AgentesModule,
   ],
   providers: [
     // ThrottlerModule.forRoot() solo registra la configuración — sin este guard global,

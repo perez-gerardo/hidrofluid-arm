@@ -1,57 +1,131 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ArrowRight, Bot, Brain, Check, Eye, Pencil, Sparkles, X, Zap } from 'lucide-react';
-import { DemoBadge, LiveBadge, PageHeader, Panel, useToast } from '@/components/arm/ui';
-import { AGENTES, EVENTOS_AGENTES, NUEVOS_EVENTOS, PROPUESTAS, type EventoAgente, type Propuesta } from '@/lib/mock/arm';
-import { cn } from '@/lib/utils';
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowRight, Bot, Brain, Check, Eye, Loader2, RefreshCw, Sparkles, X, Zap } from 'lucide-react';
+import api, { cachedGet } from '@/lib/api';
+import { useTiempoReal } from '@/lib/tiempo-real';
+import { LiveBadge, PageHeader, Panel, useToast } from '@/components/arm/ui';
+import { cn, mensajeDeError } from '@/lib/utils';
 
-const agentePorId = Object.fromEntries(AGENTES.map((a) => [a.id, a]));
+type AgenteId = 'calificacion' | 'seguimiento' | 'reactivacion' | 'meta';
 
-const ESTADO_AGENTE = {
-  ACTIVO: { texto: 'Activo', clase: 'bg-emerald-500/15 text-emerald-400' },
-  EN_ESPERA: { texto: 'Esperando API', clase: 'bg-amber-500/15 text-amber-400' },
-  CONFIGURAR: { texto: 'Configurar', clase: 'bg-slate-500/15 text-slate-300' },
-};
+interface Propuesta {
+  id: string;
+  agente: AgenteId;
+  titulo: string;
+  contexto: string;
+  evidencia: string;
+  razonamiento: string;
+  confianza: number;
+  creadaAt: string;
+}
+
+interface Resumen {
+  pendientes: number;
+  propuestasHoy: number;
+  aprobadasHoy: number;
+  tasaAprobacion: number | null;
+  porAgente: Partial<Record<AgenteId, { propuestas: number; aprobadas: number; hoy: number }>>;
+  actividad: { id: string; estado: string; agente: AgenteId; titulo: string; revisor: string | null; fecha: string; error: string | null }[];
+}
+
+// Quién es cada agente y qué hace. Las cifras que se muestran salen de la base de datos.
+const AGENTES: {
+  id: AgenteId;
+  nombre: string;
+  rol: string;
+  color: string;
+  descripcion: string;
+  observa: string;
+  razona: string;
+  actua: string;
+}[] = [
+  {
+    id: 'calificacion', nombre: 'Agente de Calificación', rol: 'Prioriza a quién llamar', color: '#EF4444',
+    descripcion: 'Revisa los prospectos del GeoScraper y propone llamar primero a los mejor calificados que nadie ha contactado.',
+    observa: 'Prospectos con puntaje alto y sin actividades', razona: 'Puntaje de rubro y cercanía', actua: 'Agenda la primera llamada',
+  },
+  {
+    id: 'seguimiento', nombre: 'Agente de Seguimiento', rol: 'Mueve las cotizaciones', color: '#3B82F6',
+    descripcion: 'Vigila las cotizaciones enviadas que siguen sin respuesta y propone dar seguimiento antes de que venzan.',
+    observa: 'Cotizaciones ENVIADAS vigentes', razona: 'Días sin respuesta y fecha de vencimiento', actua: 'Agenda el seguimiento en el calendario',
+  },
+  {
+    id: 'reactivacion', nombre: 'Agente de Reactivación', rol: 'Recupera clientes dormidos', color: '#A855F7',
+    descripcion: 'Detecta clientes cuyo último servicio terminó hace más de 6 meses y propone ofrecerles mantenimiento preventivo.',
+    observa: 'Órdenes de trabajo completadas', razona: 'Meses desde el último servicio', actua: 'Agenda una llamada de reactivación',
+  },
+  {
+    id: 'meta', nombre: 'Agente de Meta Ads', rol: 'Cuida el presupuesto', color: '#06B6D4',
+    descripcion: 'Revisa el gasto de los últimos 7 días y propone pausar campañas que gastan sin traer leads o con un costo por lead muy alto.',
+    observa: 'Métricas diarias de las campañas activas', razona: 'Gasto, leads y costo por lead', actua: 'Pausa la campaña en el sistema',
+  },
+];
+
+const agentePorId = Object.fromEntries(AGENTES.map((a) => [a.id, a])) as Record<AgenteId, (typeof AGENTES)[number]>;
+
+function hace(iso: string) {
+  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (min < 1) return 'ahora';
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  return `hace ${Math.floor(h / 24)} d`;
+}
+
+const VERBO: Record<string, string> = { EJECUTADA: 'Aprobó', APROBADA: 'Aprobó', RECHAZADA: 'Rechazó', FALLIDA: 'Aprobó (con error)' };
 
 export default function AgentesView() {
   const toast = useToast();
-  const [propuestas, setPropuestas] = useState<Propuesta[]>(PROPUESTAS);
-  const [eventos, setEventos] = useState<EventoAgente[]>(EVENTOS_AGENTES);
-  const [aprobadas, setAprobadas] = useState(17);
+  const [propuestas, setPropuestas] = useState<Propuesta[] | null>(null);
+  const [resumen, setResumen] = useState<Resumen | null>(null);
+  const [fallo, setFallo] = useState(false);
+  const [buscando, setBuscando] = useState(false);
+  const [decidiendo, setDecidiendo] = useState<string | null>(null);
 
-  // Simula la actividad en vivo de la "tripulación" de agentes
-  useEffect(() => {
-    let i = 0;
-    const timer = setInterval(() => {
-      const nuevo = NUEVOS_EVENTOS[i % NUEVOS_EVENTOS.length];
-      i += 1;
-      setEventos((prev) => [{ ...nuevo, id: `n${Date.now()}`, hace: 'ahora' }, ...prev.map((e) => (e.hace === 'ahora' ? { ...e, hace: 'hace un momento' } : e))].slice(0, 9));
-    }, 7000);
-    return () => clearInterval(timer);
+  const cargar = useCallback(async () => {
+    try {
+      const [p, r] = await Promise.all([
+        cachedGet<Propuesta[]>('/api/v1/agentes/propuestas', { ttlMs: 0 }),
+        cachedGet<Resumen>('/api/v1/agentes/resumen', { ttlMs: 0 }),
+      ]);
+      setPropuestas(p.data);
+      setResumen(r.data);
+      setFallo(false);
+    } catch {
+      setFallo(true);
+    }
   }, []);
 
-  const decidir = (p: Propuesta, decision: 'aprobar' | 'rechazar' | 'editar') => {
-    if (decision === 'editar') {
-      toast('Abrirás el borrador para editarlo antes de enviarlo (disponible al conectar Claude API).');
-      return;
+  const buscar = useCallback(async (avisar: boolean) => {
+    setBuscando(true);
+    try {
+      const { data } = await api.post<{ nuevas: number }>('/api/v1/agentes/ejecutar');
+      if (avisar) toast(data.nuevas > 0 ? `Los agentes encontraron ${data.nuevas} oportunidad(es) nueva(s).` : 'Sin novedades: no hay oportunidades nuevas.');
+    } catch (e) {
+      if (avisar) toast(mensajeDeError(e, 'No se pudo revisar el negocio.'), 'error');
+    } finally {
+      setBuscando(false);
     }
-    setPropuestas((prev) => prev.filter((x) => x.id !== p.id));
-    const agente = agentePorId[p.agenteId];
-    setEventos((prev) => [
-      {
-        id: `d${Date.now()}`,
-        agenteId: 'asesor',
-        texto: `${decision === 'aprobar' ? 'Aprobó' : 'Rechazó'} la propuesta de ${agente.nombre}: ${p.titulo}`,
-        hace: 'ahora',
-      },
-      ...prev,
-    ]);
-    if (decision === 'aprobar') {
-      setAprobadas((n) => n + 1);
-      toast(`Aprobado. ${agente.nombre} ejecutará la acción.`);
-    } else {
-      toast('Propuesta rechazada. El agente aprende de esta decisión.', 'error');
+  }, [toast]);
+
+  // Al entrar, los agentes revisan el negocio y luego se muestra la bandeja
+  useEffect(() => {
+    void buscar(false).then(cargar);
+  }, [buscar, cargar]);
+
+  useTiempoReal(['agentes'], () => void cargar());
+
+  const decidir = async (p: Propuesta, decision: 'aprobar' | 'rechazar') => {
+    setDecidiendo(p.id);
+    try {
+      await api.post(`/api/v1/agentes/propuestas/${p.id}/${decision}`);
+      toast(decision === 'aprobar' ? 'Aprobado y ejecutado.' : 'Propuesta rechazada.', decision === 'aprobar' ? 'exito' : 'error');
+    } catch (e) {
+      toast(mensajeDeError(e, 'No se pudo completar la acción.'), 'error');
+    } finally {
+      setDecidiendo(null);
+      await cargar();
     }
   };
 
@@ -60,15 +134,20 @@ export default function AgentesView() {
       <PageHeader
         seccion="ARM · Agentic Relationship Management"
         titulo="Centro de Agentes"
-        descripcion="Tu equipo de agentes observa, razona y propone; el asesor humano decide."
-        badge={<DemoBadge api="Claude API" />}
+        descripcion="Tu equipo de agentes observa el negocio y propone; el asesor humano decide."
+        badge={<LiveBadge texto="Motor de reglas · Claude por conectar" />}
+        acciones={
+          <button onClick={() => buscar(true).then(cargar)} disabled={buscando} className="flex items-center gap-2 rounded-xl border border-border-subtle px-4 py-2 text-sm font-semibold text-text-primary hover:bg-white/5 disabled:opacity-50">
+            <RefreshCw className={cn('h-4 w-4', buscando && 'animate-spin')} />
+            Buscar oportunidades
+          </button>
+        }
       />
 
-      {/* Ciclo ARM */}
       <div className="glass-card grid grid-cols-1 gap-3 p-5 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] md:items-center">
         {[
-          { icono: Eye, titulo: 'Observar', texto: 'WhatsApp, formularios de Meta, cotizaciones y órdenes', color: '#06B6D4' },
-          { icono: Brain, titulo: 'Razonar', texto: 'Claude interpreta urgencia, intención y presupuesto', color: '#A855F7' },
+          { icono: Eye, titulo: 'Observar', texto: 'Prospectos, cotizaciones, órdenes y campañas', color: '#06B6D4' },
+          { icono: Brain, titulo: 'Razonar', texto: 'Reglas de negocio (Claude se sumará después)', color: '#A855F7' },
           { icono: Sparkles, titulo: 'Proponer', texto: 'Cada agente arma una acción con su evidencia', color: '#3B82F6' },
           { icono: Zap, titulo: 'Actuar', texto: 'Solo se ejecuta cuando el asesor la aprueba', color: '#10B981' },
         ].map((paso, i, arr) => (
@@ -87,63 +166,66 @@ export default function AgentesView() {
         ))}
       </div>
 
+      {fallo && (
+        <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+          No se pudo cargar el Centro de Agentes. Verifica que la API esté encendida.
+        </p>
+      )}
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="glass-card p-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Acciones hoy</p>
-          <p className="mt-1 text-3xl font-extrabold text-brand-copper">{AGENTES.reduce((a, x) => a + x.accionesHoy, 0)}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Propuestas hoy</p>
+          <p className="mt-1 text-3xl font-extrabold text-brand-copper">{resumen?.propuestasHoy ?? '–'}</p>
         </div>
         <div className="glass-card p-4">
           <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Esperan tu decisión</p>
-          <p className="mt-1 text-3xl font-extrabold text-amber-400">{propuestas.length}</p>
+          <p className="mt-1 text-3xl font-extrabold text-amber-400">{resumen?.pendientes ?? '–'}</p>
         </div>
         <div className="glass-card p-4">
           <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Aprobadas hoy</p>
-          <p className="mt-1 text-3xl font-extrabold text-emerald-400">{aprobadas}</p>
+          <p className="mt-1 text-3xl font-extrabold text-emerald-400">{resumen?.aprobadasHoy ?? '–'}</p>
         </div>
         <div className="glass-card p-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">1.ª respuesta promedio</p>
-          <p className="mt-1 text-3xl font-extrabold text-cyan-400">2 min</p>
-          <p className="text-xs text-text-secondary">antes: 3 h 40 min (manual)</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tasa de aprobación</p>
+          <p className="mt-1 text-3xl font-extrabold text-cyan-400">{resumen?.tasaAprobacion != null ? `${resumen.tasaAprobacion}%` : '–'}</p>
+          <p className="text-xs text-text-secondary">de lo ya decidido</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
-        {/* Bandeja de decisiones */}
-        <Panel titulo={`Requiere tu decisión · ${propuestas.length}`} extra={<span className="text-xs text-text-secondary">Humano en el bucle</span>}>
-          {propuestas.length === 0 && (
+        <Panel titulo={`Requiere tu decisión · ${propuestas?.length ?? 0}`} extra={<span className="text-xs text-text-secondary">Humano en el bucle</span>}>
+          {propuestas === null && !fallo && <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-text-secondary" /></div>}
+          {propuestas?.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-text-secondary">
               <Check className="h-8 w-8 text-emerald-400" />
-              Todo al día. Los agentes seguirán trabajando.
+              Todo al día. No hay nada que decidir por ahora.
             </div>
           )}
           <div className="space-y-3">
-            {propuestas.map((p) => {
-              const a = agentePorId[p.agenteId];
+            {propuestas?.map((p) => {
+              const a = agentePorId[p.agente];
               return (
                 <div key={p.id} className="rounded-xl border border-border-subtle p-4 transition-colors hover:border-brand-copper/40">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="flex items-center gap-2 font-semibold" style={{ color: a.color }}>
+                    <span className="flex items-center gap-2 font-semibold" style={{ color: a?.color }}>
                       <Bot className="h-3.5 w-3.5" />
-                      {a.nombre}
+                      {a?.nombre ?? p.agente}
                     </span>
-                    <span className="text-text-secondary">{p.hace}</span>
+                    <span className="text-text-secondary">{hace(p.creadaAt)}</span>
                   </div>
                   <p className="mt-2 text-sm font-bold text-text-primary">{p.titulo}</p>
                   <p className="mt-1 text-xs text-text-secondary">{p.contexto}</p>
+                  <p className="mt-1 text-xs text-text-secondary">💡 {p.razonamiento}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-text-secondary">
                     <span>📎 {p.evidencia}</span>
                     <span className="font-semibold text-text-primary">Confianza {p.confianza}%</span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button onClick={() => decidir(p, 'aprobar')} className="flex items-center gap-1.5 rounded-lg bg-brand-copper px-3 py-1.5 text-xs font-bold text-white hover:opacity-90">
-                      <Check className="h-3.5 w-3.5" />
+                    <button onClick={() => decidir(p, 'aprobar')} disabled={decidiendo !== null} className="flex items-center gap-1.5 rounded-lg bg-brand-copper px-3 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50">
+                      {decidiendo === p.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                       Aprobar
                     </button>
-                    <button onClick={() => decidir(p, 'editar')} className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-3 py-1.5 text-xs text-text-secondary hover:bg-white/5">
-                      <Pencil className="h-3.5 w-3.5" />
-                      Editar
-                    </button>
-                    <button onClick={() => decidir(p, 'rechazar')} className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-3 py-1.5 text-xs text-text-secondary hover:bg-white/5">
+                    <button onClick={() => decidir(p, 'rechazar')} disabled={decidiendo !== null} className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-3 py-1.5 text-xs text-text-secondary hover:bg-white/5 disabled:opacity-50">
                       <X className="h-3.5 w-3.5" />
                       Rechazar
                     </button>
@@ -154,19 +236,20 @@ export default function AgentesView() {
           </div>
         </Panel>
 
-        {/* Actividad en vivo */}
-        <Panel titulo="Actividad de los agentes" extra={<LiveBadge texto="En vivo" />}>
+        <Panel titulo="Decisiones recientes">
+          {resumen?.actividad.length === 0 && <p className="py-6 text-center text-sm text-text-secondary">Aún no has aprobado ni rechazado propuestas.</p>}
           <ul className="space-y-3">
-            {eventos.map((e) => {
-              const a = agentePorId[e.agenteId];
+            {resumen?.actividad.map((e) => {
+              const a = agentePorId[e.agente];
               return (
                 <li key={e.id} className="flex gap-3">
-                  <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: a.color }} />
+                  <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: a?.color }} />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-text-primary">
-                      <span className="font-semibold" style={{ color: a.color }}>{a.nombre.replace('Agente de ', '')}</span> · {e.texto}
+                      <span className="font-semibold">{VERBO[e.estado] ?? e.estado}</span> · {e.titulo}
                     </p>
-                    <p className="text-xs text-text-secondary">{e.hace}</p>
+                    {e.error && <p className="text-xs text-red-300">{e.error}</p>}
+                    <p className="text-xs text-text-secondary">{e.revisor ? `${e.revisor} · ` : ''}{hace(e.fecha)}</p>
                   </div>
                 </li>
               );
@@ -175,13 +258,14 @@ export default function AgentesView() {
         </Panel>
       </div>
 
-      {/* Tripulación */}
       <div>
         <h2 className="mb-3 text-lg font-bold text-text-primary">Tripulación de agentes</h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {AGENTES.map((a) => (
-            <div key={a.id} className="glass-card flex flex-col p-5">
-              <div className="flex items-start justify-between gap-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {AGENTES.map((a) => {
+            const cifras = resumen?.porAgente[a.id];
+            const tasa = cifras && cifras.propuestas ? Math.round((cifras.aprobadas / cifras.propuestas) * 100) : null;
+            return (
+              <div key={a.id} className="glass-card flex flex-col p-5">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: `${a.color}22` }}>
                     <Bot className="h-5 w-5" style={{ color: a.color }} />
@@ -191,20 +275,18 @@ export default function AgentesView() {
                     <p className="text-xs text-text-secondary">{a.rol}</p>
                   </div>
                 </div>
-                <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-bold', ESTADO_AGENTE[a.estado].clase)}>{ESTADO_AGENTE[a.estado].texto}</span>
+                <p className="mt-3 text-xs text-text-secondary">{a.descripcion}</p>
+                <dl className="mt-3 space-y-1.5 text-xs">
+                  <div className="flex gap-2"><dt className="w-16 shrink-0 font-bold text-cyan-400">Observa</dt><dd className="text-text-secondary">{a.observa}</dd></div>
+                  <div className="flex gap-2"><dt className="w-16 shrink-0 font-bold text-purple-400">Razona</dt><dd className="text-text-secondary">{a.razona}</dd></div>
+                  <div className="flex gap-2"><dt className="w-16 shrink-0 font-bold text-emerald-400">Actúa</dt><dd className="text-text-secondary">{a.actua}</dd></div>
+                </dl>
+                <p className="mt-auto border-t border-border-subtle pt-3 text-xs text-text-secondary">
+                  {cifras ? `${cifras.propuestas} propuestas · ${tasa}% aprobadas` : 'Sin propuestas todavía'}
+                </p>
               </div>
-              <p className="mt-3 text-xs text-text-secondary">{a.descripcion}</p>
-              <dl className="mt-3 space-y-1.5 text-xs">
-                <div className="flex gap-2"><dt className="w-16 shrink-0 font-bold text-cyan-400">Observa</dt><dd className="text-text-secondary">{a.observa}</dd></div>
-                <div className="flex gap-2"><dt className="w-16 shrink-0 font-bold text-purple-400">Razona</dt><dd className="text-text-secondary">{a.razona}</dd></div>
-                <div className="flex gap-2"><dt className="w-16 shrink-0 font-bold text-emerald-400">Actúa</dt><dd className="text-text-secondary">{a.actua}</dd></div>
-              </dl>
-              <div className="mt-auto flex items-center justify-between border-t border-border-subtle pt-3 text-xs">
-                <span className="text-text-secondary">{a.accionesHoy} acciones hoy · {a.tasaAprobacion}% aprobadas</span>
-              </div>
-              <p className="mt-1 text-[11px] text-text-secondary/80">🔌 {a.integracion}</p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

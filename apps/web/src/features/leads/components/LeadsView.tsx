@@ -7,11 +7,11 @@ import { Bot, Building2, CalendarClock, FileText, Loader2, Mail, MapPin, Phone, 
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { BarraScore, LiveBadge, PageHeader, useToast } from '@/components/arm/ui';
-import { TEMPERATURA, type Temperatura } from '@/lib/mock/arm';
+import { TEMPERATURA, temperaturaDe as temperatura } from '@/lib/temperatura';
 import { cn } from '@/lib/utils';
 import type { Actividad, Cliente, EtapaComercial, OrigenContacto } from '@/types/domain';
 
-/** Columnas = etapas reales del cliente (campo `etapa`). Antes eran leads de ejemplo (lib/mock/arm.ts). */
+/** Columnas = etapas reales del cliente (campo `etapa`). Antes eran leads de ejemplo. */
 const ETAPAS: { id: EtapaComercial; titulo: string; color: string }[] = [
   { id: 'PROSPECTO', titulo: 'Prospecto', color: '#94A3B8' },
   { id: 'LEAD', titulo: 'Lead', color: '#3B82F6' },
@@ -27,14 +27,6 @@ const ORIGENES: Record<OrigenContacto, { etiqueta: string; clase: string }> = {
   REFERIDO: { etiqueta: 'Referido', clase: 'bg-purple-500/15 text-purple-400' },
   MANUAL: { etiqueta: 'Manual', clase: 'bg-slate-500/15 text-slate-300' },
 };
-
-/**
- * Hoy el puntaje solo tiene la mitad de "ajuste" (0–50, reglas del GeoScraper). La otra mitad
- * (intención de compra) la sumará el agente de Claude, por eso los umbrales están sobre 100.
- */
-function temperatura(puntaje: number): Temperatura {
-  return puntaje >= 70 ? 'HOT' : puntaje >= 40 ? 'WARM' : 'COLD';
-}
 
 function fechaCorta(iso: string) {
   return new Date(iso).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' });

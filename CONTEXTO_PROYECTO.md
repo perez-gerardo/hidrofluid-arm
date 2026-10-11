@@ -602,3 +602,9 @@ Estas cosas **no están en GitHub** y se pierden si no las respaldas:
 - Para correr e2e hay que crear la BD `hidrofluid_test` y aplicar migraciones (`DATABASE_URL` de `.env.test`).
 - Producción: definir `ADMIN_PASSWORD` y `TZ=America/Lima`; el seed ya no trae contraseña fija.
 - Lint: `npm run lint` en api y web. Pruebas: 99 unitarias + 97 e2e en verde.
+
+## Módulos demo → datos reales (2026-10-11)
+- Ya no queda ningún dato ficticio en el frontend (se borró `lib/mock/arm.ts`).
+- Endpoints nuevos (todos ADMIN/GERENTE): `/campanas` (CRUD, `/metricas`, `/rendimiento`, `/:id/metricas`), `/whatsapp/conversaciones` (bandeja, abrir, registrar mensajes), `/agentes` (`ejecutar`, `propuestas`, `resumen`, `propuestas/:id/aprobar|rechazar`).
+- Agentes = reglas de negocio (`reglas-v1`); WhatsApp = registro + enlace `wa.me`; Campañas = carga manual de métricas hasta conectar Meta.
+- Tests: 99 unitarios + 118 e2e.

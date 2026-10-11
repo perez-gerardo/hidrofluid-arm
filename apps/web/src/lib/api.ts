@@ -184,7 +184,7 @@ export function clearApiCache(prefix?: string) {
 }
 
 /** Conjuntos de datos que se invalidan juntos (mismos nombres que TiempoRealService en la API) */
-export type Recurso = 'clientes' | 'cotizaciones' | 'ordenes' | 'calendario' | 'dashboard' | 'users';
+export type Recurso = 'clientes' | 'cotizaciones' | 'ordenes' | 'calendario' | 'dashboard' | 'users' | 'campanas' | 'whatsapp' | 'agentes';
 
 const PREFIJOS_CACHE: Record<Recurso, string[]> = {
   clientes: ['/api/v1/clientes'],
@@ -193,6 +193,9 @@ const PREFIJOS_CACHE: Record<Recurso, string[]> = {
   calendario: ['/api/v1/calendario', '/api/v1/actividades'],
   dashboard: ['/api/v1/dashboard'],
   users: ['/api/v1/users'],
+  campanas: ['/api/v1/campanas'],
+  whatsapp: ['/api/v1/whatsapp'],
+  agentes: ['/api/v1/agentes'],
 };
 
 // Espejo de AFECTADOS en apps/api/src/modules/tiempo-real/tiempo-real.service.ts
@@ -203,6 +206,9 @@ const AFECTADOS: Record<string, Recurso[]> = {
   ordenes: ['ordenes', 'cotizaciones', 'calendario', 'dashboard'],
   actividades: ['calendario', 'clientes'],
   users: ['users', 'ordenes'],
+  campanas: ['campanas', 'dashboard'],
+  whatsapp: ['whatsapp', 'clientes', 'dashboard'],
+  agentes: ['agentes', 'calendario', 'clientes', 'campanas', 'dashboard'],
 };
 
 const SIN_CAMBIOS = [/^cotizaciones\/vista-previa$/, /^prospeccion\/buscar$/, /^meta\/credenciales\/probar$/];

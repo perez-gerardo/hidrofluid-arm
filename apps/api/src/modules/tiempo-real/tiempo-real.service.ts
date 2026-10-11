@@ -3,7 +3,7 @@ import { Observable, Subject } from 'rxjs';
 import { CacheService } from '@/modules/cache/cache.service';
 
 /** Conjuntos de datos que el frontend puede volver a pedir cuando cambian */
-export type Recurso = 'clientes' | 'cotizaciones' | 'ordenes' | 'calendario' | 'dashboard' | 'users';
+export type Recurso = 'clientes' | 'cotizaciones' | 'ordenes' | 'calendario' | 'dashboard' | 'users' | 'campanas' | 'whatsapp' | 'agentes';
 
 export interface CambioDatos {
   recursos: Recurso[];
@@ -22,6 +22,9 @@ const AFECTADOS: Record<string, Recurso[]> = {
   ordenes: ['ordenes', 'cotizaciones', 'calendario', 'dashboard'],
   actividades: ['calendario', 'clientes'],
   users: ['users', 'ordenes'],
+  campanas: ['campanas', 'dashboard'],
+  whatsapp: ['whatsapp', 'clientes', 'dashboard'],
+  agentes: ['agentes', 'calendario', 'clientes', 'campanas', 'dashboard'],
 };
 
 /** Operaciones que no modifican datos aunque usen POST */

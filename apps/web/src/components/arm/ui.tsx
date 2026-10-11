@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useState } from 'react';
-import { CheckCircle2, PlugZap, TrendingDown, TrendingUp, X, XCircle } from 'lucide-react';
+import { CheckCircle2, TrendingDown, TrendingUp, X, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // ─── Tarjeta KPI grande (estilo "Campañas activas / ROI / Leads / Conversiones") ───
@@ -46,23 +46,6 @@ export function StatCard({
         {detalle && <span className="text-text-secondary">{detalle}</span>}
       </div>
     </div>
-  );
-}
-
-// ─── Badge de integración pendiente ───
-
-export function DemoBadge({ api, className }: { api: string; className?: string }) {
-  return (
-    <span
-      title={`Datos de demostración. Se reemplazan al conectar ${api}.`}
-      className={cn(
-        'inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-400',
-        className,
-      )}
-    >
-      <PlugZap className="h-3 w-3" />
-      Demo · {api} por conectar
-    </span>
   );
 }
 

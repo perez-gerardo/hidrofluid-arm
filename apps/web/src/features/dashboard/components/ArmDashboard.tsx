@@ -7,7 +7,8 @@ import { ArrowRight, CalendarClock, Clock, FileText, Handshake, Loader2, Percent
 import { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, Panel, StatCard, TOOLTIP_ESTILO } from '@/components/arm/ui';
-import { TEMPERATURA, soles } from '@/lib/mock/arm';
+import { TEMPERATURA, temperaturaDe as temperatura } from '@/lib/temperatura';
+import { soles } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import type { EtapaComercial, OrigenContacto } from '@/types/domain';
 
@@ -35,7 +36,6 @@ const FUENTE: Record<OrigenContacto, { etiqueta: string; color: string; clase: s
   MANUAL: { etiqueta: 'Manual', color: '#94A3B8', clase: 'bg-slate-500/15 text-slate-300' },
 };
 
-const temperatura = (p: number) => (p >= 70 ? 'HOT' : p >= 40 ? 'WARM' : 'COLD');
 
 function horasLegibles(h: number | null) {
   if (h === null) return '—';

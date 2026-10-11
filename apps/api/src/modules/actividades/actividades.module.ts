@@ -5,5 +5,6 @@ import { ActividadesService } from './actividades.service';
 @Module({
   controllers: [ActividadesController],
   providers: [ActividadesService],
+  exports: [ActividadesService],
 })
 export class ActividadesModule {}
