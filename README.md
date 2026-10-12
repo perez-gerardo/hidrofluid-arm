@@ -66,6 +66,7 @@ hidrofluid-service-ai/
 | Web | http://localhost:3000 |
 | API | http://localhost:3001/api/v1 |
 | Usuario | `admin@hidrofluid.com` / `Admin123!` (solo en desarrollo) |
+| Apagar todo | `npm run stop` |
 
 ---
 

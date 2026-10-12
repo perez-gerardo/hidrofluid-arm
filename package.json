@@ -17,7 +17,8 @@
     "demo": "powershell -ExecutionPolicy Bypass -File scripts/start-demo.ps1",
     "dev:win": "powershell -ExecutionPolicy Bypass -File scripts/start-dev.ps1",
     "simulacion": "node scripts/simulacion.mjs",
-    "cotizaciones": "node scripts/generar-cotizaciones.mjs"
+    "cotizaciones": "node scripts/generar-cotizaciones.mjs",
+    "stop": "powershell -ExecutionPolicy Bypass -File scripts/stop.ps1"
   },
   "devDependencies": {
     "prettier": "^3.0.0",
