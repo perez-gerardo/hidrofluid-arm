@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowRight, CalendarClock, Clock, FileText, Handshake, Loader2, Percent, Target, Wallet } from 'lucide-react';
 import { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
-import { LiveBadge, Panel, StatCard, TOOLTIP_ESTILO } from '@/components/arm/ui';
+import { LiveBadge, Panel, StatCard } from '@/components/arm/ui';
+import { ContactosPorFuente, ContactosPorMes, CotizadoVsAprobado } from '@/components/arm/graficos-dinamicos';
 import { TEMPERATURA, temperaturaDe as temperatura } from '@/lib/temperatura';
 import { soles } from '@/lib/utils';
 import { cn } from '@/lib/utils';
@@ -102,27 +102,7 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Panel titulo="Contactos nuevos · últimos 6 meses" className="xl:col-span-2">
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 300 }}>
-              <AreaChart data={datos.porMes}>
-                <defs>
-                  <linearGradient id="gLeads" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#A855F7" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="#A855F7" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="gConv" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10B981" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="#10B981" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-                <XAxis dataKey="mes" tick={{ fill: '#94A3B8', fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fill: '#94A3B8', fontSize: 12 }} />
-                <Tooltip {...TOOLTIP_ESTILO} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Area type="monotone" dataKey="contactos" name="Contactos" stroke="#A855F7" fill="url(#gLeads)" strokeWidth={2} />
-                <Area type="monotone" dataKey="convertidos" name="Ya son clientes" stroke="#10B981" fill="url(#gConv)" strokeWidth={2} />
-              </AreaChart>
-            </ResponsiveContainer>
+            <ContactosPorMes datos={datos.porMes} />
           </div>
         </Panel>
         <Panel titulo="Contactos por fuente">
@@ -130,15 +110,7 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
             {fuentes.length === 0 ? (
               <p className="pt-20 text-center text-sm text-text-secondary">Sin contactos todavía.</p>
             ) : (
-              <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 300 }}>
-                <PieChart>
-                  <Pie data={fuentes} dataKey="valor" nameKey="fuente" innerRadius={55} outerRadius={85} paddingAngle={3}>
-                    {fuentes.map((f) => <Cell key={f.fuente} fill={f.color} stroke="none" />)}
-                  </Pie>
-                  <Tooltip {...TOOLTIP_ESTILO} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                </PieChart>
-              </ResponsiveContainer>
+              <ContactosPorFuente fuentes={fuentes} />
             )}
           </div>
         </Panel>
@@ -147,17 +119,7 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Panel titulo="Cotizado vs aprobado por mes (S/)" className="xl:col-span-2">
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 300 }}>
-              <BarChart data={datos.porMes}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-                <XAxis dataKey="mes" tick={{ fill: '#94A3B8', fontSize: 12 }} />
-                <YAxis tick={{ fill: '#94A3B8', fontSize: 12 }} />
-                <Tooltip {...TOOLTIP_ESTILO} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="cotizado" name="Cotizado" fill="#06B6D4" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="aprobado" name="Aprobado" fill="#10B981" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <CotizadoVsAprobado datos={datos.porMes} />
           </div>
         </Panel>
         <Panel titulo="Requiere tu decisión">

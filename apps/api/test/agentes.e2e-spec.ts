@@ -134,6 +134,20 @@ describe('Agentes (e2e)', () => {
     expect((await pendientes()).filter((x) => x.clienteId === p.id)).toHaveLength(1);
   });
 
+  it('más candidatos que el tope por revisión: los de la segunda tanda no quedan tapados por los ya propuestos', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const c = await prisma.cliente.create({
+        data: { tipoCliente: 'EMPRESA', nombre: `Prospecto Tanda ${sufijo}-${i}`, telefono: '987333444', etapa: 'PROSPECTO', origen: 'GEO', puntaje: 99 },
+      });
+      ids.push(c.id);
+    }
+    await ejecutar();
+    await ejecutar();
+    const pendientesIds = new Set((await pendientes()).map((x) => x.clienteId));
+    expect(ids.every((id) => pendientesIds.has(id))).toBe(true);
+  });
+
   it('el resumen cuenta lo decidido', async () => {
     const res = await http().get('/api/v1/agentes/resumen').set(authHeader(adminToken)).expect(200);
     expect(res.body.datos.aprobadasHoy).toBeGreaterThanOrEqual(2);

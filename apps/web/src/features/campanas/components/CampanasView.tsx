@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CloudUpload, DollarSign, Loader2, MousePointerClick, Pause, Pencil, Play, Plus, RefreshCw, Target, Trash2, Users, X } from 'lucide-react';
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
-import { LiveBadge, PageHeader, Panel, StatCard, TOOLTIP_ESTILO, useToast } from '@/components/arm/ui';
+import { LiveBadge, PageHeader, Panel, StatCard, useToast } from '@/components/arm/ui';
+import { ClicsPorDia, GastoVsLeadsBarras } from '@/components/arm/graficos-dinamicos';
 import { compacto, soles, soles2, cn, mensajeDeError } from '@/lib/utils';
 
 export type EstadoCampana = 'ACTIVA' | 'PAUSADA' | 'FINALIZADA' | 'BORRADOR';
@@ -365,31 +365,14 @@ function DetalleCampana({ campana, onClose, onCambio }: { campana: Campana; onCl
             </p>
           ) : (
             <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 256 }}>
-                <ComposedChart data={datos}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-                  <XAxis dataKey="etiqueta" tick={{ fill: '#94A3B8', fontSize: 11 }} />
-                  <YAxis yAxisId="g" tick={{ fill: '#94A3B8', fontSize: 11 }} />
-                  <YAxis yAxisId="l" orientation="right" tick={{ fill: '#94A3B8', fontSize: 11 }} />
-                  <Tooltip {...TOOLTIP_ESTILO} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar yAxisId="g" dataKey="gastado" name="Gasto (S/)" fill="#3B82F6" radius={[4, 4, 0, 0]} />
-                  <Line yAxisId="l" type="monotone" dataKey="leads" name="Leads" stroke="#10B981" strokeWidth={2} dot={false} />
-                </ComposedChart>
-              </ResponsiveContainer>
+              <GastoVsLeadsBarras datos={datos} />
             </div>
           )}
         </Panel>
         {hayDatos && (
           <Panel titulo="Clics por día" className="mt-4">
             <div className="h-40">
-              <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 160 }}>
-                <AreaChart data={datos ?? []}>
-                  <XAxis dataKey="etiqueta" tick={{ fill: '#94A3B8', fontSize: 11 }} />
-                  <Tooltip {...TOOLTIP_ESTILO} />
-                  <Area type="monotone" dataKey="clics" name="Clics" stroke="#06B6D4" fill="#06B6D4" fillOpacity={0.15} />
-                </AreaChart>
-              </ResponsiveContainer>
+              <ClicsPorDia datos={datos ?? []} />
             </div>
           </Panel>
         )}

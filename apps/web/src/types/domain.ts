@@ -7,7 +7,6 @@ export type EtapaComercial = 'PROSPECTO' | 'LEAD' | 'CALIFICADO' | 'CLIENTE' | '
 export type OrigenContacto = 'GEO' | 'META_LEAD' | 'WHATSAPP' | 'REFERIDO' | 'MANUAL';
 export type TipoActividad = 'LLAMADA' | 'VISITA' | 'SEGUIMIENTO' | 'REUNION';
 export type EstadoActividad = 'PENDIENTE' | 'HECHA' | 'CANCELADA';
-export type EstadoAgente = 'CONECTADO' | 'ERROR' | 'NO_CONFIGURADO' | 'INACTIVO';
 export type Moneda = 'PEN' | 'USD';
 export type TipoComprobante = 'FACTURA' | 'BOLETA';
 
@@ -105,20 +104,6 @@ export interface OrdenTrabajo {
   fechaInicio: string;
   fechaFin?: string;
   createdAt: string;
-}
-
-export interface ConfiguracionMeta {
-  appId: string | null;
-  appSecretEnmascarado: string | null;
-  pageAccessTokenEnmascarado: string | null;
-  pageId: string | null;
-  igBusinessAccountId: string | null;
-  pageNombreCache: string | null;
-  igUsernameCache: string | null;
-  estado: EstadoAgente;
-  ultimoError: string | null;
-  ultimaPruebaAt: string | null;
-  configurado: boolean;
 }
 
 /** Negocio encontrado por el geo-scraper (todavía no está en el CRM) */

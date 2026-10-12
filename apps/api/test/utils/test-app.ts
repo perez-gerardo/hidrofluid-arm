@@ -1,26 +1,16 @@
 import { Test } from '@nestjs/testing';
-import { ClassSerializerInterceptor, INestApplication, ValidationPipe } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
+import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { AppModule } from '../../src/app.module';
-import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter';
-import { ResponseInterceptor } from '../../src/common/interceptors/response.interceptor';
+import { configurarApp } from '../../src/app.setup';
 
-// Replica el bootstrap real de main.ts (prefijo, ValidationPipe, filtro, interceptores)
-// para que las pruebas E2E vean exactamente el mismo comportamiento que producción.
+// Usa la misma configuración que main.ts (configurarApp): prefijo, helmet, compresión, validación, filtros e
+// interceptores, para que las pruebas E2E vean exactamente el mismo comportamiento que producción.
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication({ rawBody: true });
 
-  app.setGlobalPrefix('api/v1');
-  app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-  );
-  app.useGlobalFilters(new HttpExceptionFilter());
-  app.useGlobalInterceptors(
-    new ClassSerializerInterceptor(app.get(Reflector)),
-    new ResponseInterceptor(),
-  );
+  configurarApp(app);
 
   await app.init();
   return app;

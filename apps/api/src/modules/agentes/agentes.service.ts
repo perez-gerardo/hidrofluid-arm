@@ -55,7 +55,13 @@ const DIAS_ENTRE_PROPUESTAS = 7;
 const PUNTAJE_CALIFICADO = 40;
 const GASTO_MINIMO_SIN_LEADS = 50;
 const CPL_MAXIMO = 30;
+/** Propuestas nuevas que deja cada agente por revisión (la bandeja no debe inundarse) */
 const MAX_POR_REGLA = 10;
+/**
+ * Candidatos que se leen de la BD por regla. Es mayor que MAX_POR_REGLA a propósito: lo ya propuesto se descarta
+ * después, y si solo se leyeran 10, los más antiguos (ya propuestos) taparían para siempre a los más nuevos.
+ */
+const LIMITE_CONSULTA = 50;
 const DIA_MS = 86_400_000;
 
 const limitar = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
@@ -109,7 +115,13 @@ export class AgentesService {
     ).flat();
     if (candidatas.length === 0) return { nuevas: 0 };
 
-    const nuevas = candidatas.filter((c) => !yaVistas.has(c.payload.clave));
+    const porAgente = new Map<string, number>();
+    const nuevas = candidatas.filter((c) => {
+      if (yaVistas.has(c.payload.clave)) return false;
+      const usadas = porAgente.get(c.payload.agente) ?? 0;
+      porAgente.set(c.payload.agente, usadas + 1);
+      return usadas < MAX_POR_REGLA;
+    });
     if (nuevas.length > 0) {
       await this.prisma.accionAgente.createMany({
         data: nuevas.map((n) => ({
@@ -268,7 +280,7 @@ export class AgentesService {
     const cotizaciones = await this.prisma.cotizacion.findMany({
       where: { estado: EstadoCotizacion.ENVIADA, updatedAt: { lte: limite }, validaHasta: { gte: ahora } },
       orderBy: { updatedAt: 'asc' },
-      take: MAX_POR_REGLA,
+      take: LIMITE_CONSULTA,
       include: { cliente: { select: { id: true, nombre: true, activo: true } } },
     });
     return cotizaciones
@@ -304,7 +316,7 @@ export class AgentesService {
       this.prisma.cliente.findMany({
         where: { activo: true, etapa: EtapaComercial.PROSPECTO, puntaje: { gte: PUNTAJE_CALIFICADO }, actividades: { none: {} } },
         orderBy: { puntaje: 'desc' },
-        take: MAX_POR_REGLA,
+        take: LIMITE_CONSULTA,
         select: { id: true, nombre: true, puntaje: true, rubro: true, distrito: true, telefono: true },
       }),
       this.prisma.cliente.findMany({
@@ -316,7 +328,7 @@ export class AgentesService {
           actividades: { none: {} },
         },
         orderBy: { createdAt: 'desc' },
-        take: MAX_POR_REGLA,
+        take: LIMITE_CONSULTA,
         select: { id: true, nombre: true, puntaje: true, origen: true, telefono: true, createdAt: true },
       }),
     ]);
@@ -369,7 +381,7 @@ export class AgentesService {
     const conversaciones = await this.prisma.conversacion.findMany({
       where: { ultimoMensajeAt: { lte: esperaDesde, gte: hasta }, ventanaHasta: { gt: ahora } },
       orderBy: { ultimoMensajeAt: 'asc' },
-      take: MAX_POR_REGLA,
+      take: LIMITE_CONSULTA,
       include: {
         cliente: { select: { id: true, nombre: true, rubro: true, activo: true } },
         mensajes: { orderBy: { createdAt: 'desc' }, take: 12 },
@@ -378,6 +390,7 @@ export class AgentesService {
 
     const propuestas: PropuestaNueva[] = [];
     for (const c of conversaciones) {
+      if (propuestas.length >= MAX_POR_REGLA) break;
       const ultimo = c.mensajes[0];
       if (!ultimo || ultimo.direccion !== DireccionMensaje.ENTRANTE || !c.cliente.activo) continue;
       // Antes de gastar tokens en un borrador: si ya se propuso, no se repite
@@ -432,7 +445,7 @@ export class AgentesService {
         ordenes: { some: { estado: EstadoOT.COMPLETADA }, none: { OR: [{ fechaFin: { gt: limite } }, { estado: { in: [EstadoOT.PENDIENTE, EstadoOT.EN_PROCESO] } }] } },
         actividades: { none: { estado: 'PENDIENTE' } },
       },
-      take: MAX_POR_REGLA,
+      take: LIMITE_CONSULTA,
       select: { id: true, nombre: true, ordenes: { where: { estado: EstadoOT.COMPLETADA }, orderBy: { fechaFin: 'desc' }, take: 1, select: { numero: true, fechaFin: true } } },
     });
     return clientes.flatMap((c) => {

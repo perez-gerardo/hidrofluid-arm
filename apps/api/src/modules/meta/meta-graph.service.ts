@@ -3,8 +3,8 @@ import { MetaGraphError } from './errors/meta-graph.error';
 
 // Meta publica una versión nueva cada ~6 meses y mantiene cada una ~2 años. Los cambios de la v26
 // (29-jul-2026) aplican a todas las versiones desde el 27-oct-2026: revisar antes de esa fecha.
-export const GRAPH_VERSION = 'v25.0';
-export const GRAPH_BASE = `https://graph.facebook.com/${GRAPH_VERSION}`;
+const GRAPH_VERSION = 'v25.0';
+const GRAPH_BASE = `https://graph.facebook.com/${GRAPH_VERSION}`;
 const TIMEOUT_MS = 20_000;
 
 export type ParametrosGraph = Record<string, string | number | boolean | undefined>;

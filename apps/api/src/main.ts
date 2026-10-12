@@ -4,25 +4,17 @@ process.env.TZ ??= 'America/Lima';
 
 import { config as dotenvConfig } from 'dotenv';
 dotenvConfig(); // carga .env ANTES de que cualquier módulo instancie PrismaClient
-import helmet from 'helmet';
-import { NestFactory, Reflector } from '@nestjs/core';
-import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
-import { HttpExceptionFilter } from './common/filters/http-exception.filter';
-import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+import { configurarApp } from './app.setup';
 
 async function bootstrap(): Promise<void> {
   // rawBody: la firma de los webhooks de Meta se calcula sobre el cuerpo exacto que llega
   const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
 
-  // Cabeceras de seguridad HTTP (X-Content-Type-Options, X-Frame-Options, HSTS, etc.)
-  // No había ninguna protección de este tipo antes.
-  app.use(helmet());
-
-  // Prefijo global para todos los endpoints
-  app.setGlobalPrefix('api/v1');
+  configurarApp(app); // helmet, compresión, prefijo api/v1, validación, filtros e interceptores
 
   // CORS — permite solicitudes desde el frontend. La web vive en Render (*.onrender.com); Vercel ya no se usa.
   const frontendUrl = config.get<string>('FRONTEND_URL', 'http://localhost:3000');
@@ -40,24 +32,6 @@ async function bootstrap(): Promise<void> {
     },
     credentials: true,
   });
-
-  // Validación global de DTOs
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
-
-  // Filtro global de excepciones HTTP
-  app.useGlobalFilters(new HttpExceptionFilter());
-
-  // Interceptor global de respuestas exitosas
-  app.useGlobalInterceptors(
-    new ClassSerializerInterceptor(app.get(Reflector)),
-    new ResponseInterceptor(),
-  );
 
   // Health check para Render (verifica que el servicio está vivo)
   const expressApp = app.getHttpAdapter().getInstance() as import('express').Express;

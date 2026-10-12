@@ -3,6 +3,8 @@ import DashboardView from '@/features/dashboard/components/DashboardView';
 import ArmDashboard from '@/features/dashboard/components/ArmDashboard';
 import { serverFetch } from '@/lib/server-api';
 
+export const metadata = { title: 'Dashboard' };
+
 interface DashboardKpisResponse {
   ordenesDelDia: number;
   ingresosMensuales: number;

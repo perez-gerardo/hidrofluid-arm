@@ -205,6 +205,9 @@ model Cliente {
   @@index([activo])
   @@index([etapa])
   @@index([campanaOrigenId])
+  @@index([whatsapp])
+  @@index([telefono])
+  @@index([createdAt])
   @@map("clientes")
 }
 
@@ -247,6 +250,7 @@ model Actividad {
 
   @@index([inicio])
   @@index([responsableId])
+  @@index([clienteId])
   @@map("actividades")
 }
 
@@ -437,6 +441,7 @@ model MetricaDiaria {
 
   @@unique([entidadId, fecha])
   @@index([campanaId, fecha])
+  @@index([fecha])
   @@map("metricas_diarias")
 }
 

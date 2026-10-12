@@ -1,4 +1,4 @@
-import { Controller, Get, Headers, HttpStatus, Post, Query, RawBodyRequest, Req, Res } from '@nestjs/common';
+import { Controller, Get, Headers, HttpStatus, Logger, Post, Query, RawBodyRequest, Req, Res } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { PayloadWebhook, WebhooksService } from './webhooks.service';
@@ -11,6 +11,8 @@ import { PayloadWebhook, WebhooksService } from './webhooks.service';
 @Controller('webhooks/meta')
 @SkipThrottle()
 export class WebhooksController {
+  private readonly logger = new Logger(WebhooksController.name);
+
   constructor(private readonly webhooks: WebhooksService) {}
 
   // GET /api/v1/webhooks/meta?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…
@@ -40,6 +42,11 @@ export class WebhooksController {
     }
     // Se responde 200 enseguida: si Meta no recibe respuesta rápida, reintenta y duplica las entregas
     res.sendStatus(HttpStatus.OK);
-    await this.webhooks.procesar(req.body as PayloadWebhook);
+    // La respuesta ya salió: un fallo aquí no debe intentar responder de nuevo (ni quedar como promesa sin capturar)
+    try {
+      await this.webhooks.procesar(req.body as PayloadWebhook);
+    } catch (error) {
+      this.logger.error(`Entrega de Meta no procesada: ${error instanceof Error ? error.message : error}`);
+    }
   }
 }

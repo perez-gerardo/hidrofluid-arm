@@ -10,7 +10,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Hidrofluid Service AI',
+  title: { default: 'Hidrofluid Service AI', template: '%s · Hidrofluid' },
   description: 'Sistema de gestión comercial y operativa — HIDROFLUID SERVICE S.A.C.',
 };
 

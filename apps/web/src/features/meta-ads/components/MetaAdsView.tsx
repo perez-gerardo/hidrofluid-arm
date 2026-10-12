@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { DollarSign, Eye, Loader2, MousePointerClick, Percent, Target, Wallet } from 'lucide-react';
 import { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
-import { LiveBadge, PageHeader, Panel, StatCard, TOOLTIP_ESTILO } from '@/components/arm/ui';
+import { LiveBadge, PageHeader, Panel, StatCard } from '@/components/arm/ui';
+import { GastoVsLeadsArea, LeadsPorCampana } from '@/components/arm/graficos-dinamicos';
 import { compacto, soles, soles2, cn } from '@/lib/utils';
 import type { Campana } from '@/features/campanas/components/CampanasView';
 
@@ -118,37 +118,12 @@ export default function MetaAdsView() {
               extra={<span className="text-xs text-text-secondary">Costo por lead: <b className="text-text-primary">{leads ? soles2(gasto / leads) : '–'}</b></span>}
             >
               <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 700, height: 288 }}>
-                  <ComposedChart data={datos}>
-                    <defs>
-                      <linearGradient id="gGasto" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#3B82F6" stopOpacity={0.35} />
-                        <stop offset="100%" stopColor="#3B82F6" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-                    <XAxis dataKey="etiqueta" tick={{ fill: '#94A3B8', fontSize: 11 }} interval="preserveStartEnd" />
-                    <YAxis yAxisId="g" tick={{ fill: '#94A3B8', fontSize: 11 }} />
-                    <YAxis yAxisId="l" orientation="right" tick={{ fill: '#94A3B8', fontSize: 11 }} />
-                    <Tooltip {...TOOLTIP_ESTILO} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Area yAxisId="g" type="monotone" dataKey="gastado" name="Gasto (S/)" stroke="#3B82F6" fill="url(#gGasto)" strokeWidth={2} />
-                    <Line yAxisId="l" type="monotone" dataKey="leads" name="Leads" stroke="#10B981" strokeWidth={2} dot={false} />
-                  </ComposedChart>
-                </ResponsiveContainer>
+                <GastoVsLeadsArea datos={datos} />
               </div>
             </Panel>
             <Panel titulo="Leads por campaña">
               <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 400, height: 288 }}>
-                  <BarChart data={porCampana} layout="vertical" margin={{ left: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
-                    <XAxis type="number" allowDecimals={false} tick={{ fill: '#94A3B8', fontSize: 11 }} />
-                    <YAxis type="category" dataKey="nombre" width={120} tick={{ fill: '#94A3B8', fontSize: 11 }} />
-                    <Tooltip {...TOOLTIP_ESTILO} />
-                    <Bar dataKey="Leads" fill="#10B981" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                <LeadsPorCampana datos={porCampana} />
               </div>
             </Panel>
           </div>

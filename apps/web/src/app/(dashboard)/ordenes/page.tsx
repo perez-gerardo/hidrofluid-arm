@@ -3,6 +3,8 @@ import WorkOrdersView from '@/features/ordenes/components/WorkOrdersView';
 import { serverFetch } from '@/lib/server-api';
 import type { Cotizacion, OrdenTrabajo, User } from '@/types/domain';
 
+export const metadata = { title: 'Órdenes de trabajo' };
+
 export default async function OrdenesPage() {
   const session = await auth();
   const esTecnico = (session?.user as { rol?: string })?.rol === 'TECNICO';
