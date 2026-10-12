@@ -1,6 +1,9 @@
 # Arranca el sistema en modo producción (rápido) para demos y grabaciones en Windows
-# Uso: .\start-demo.ps1   (requiere Docker Desktop encendido)
-# Para programar con recarga automática usa .\start-dev.ps1 (más lento: compila cada página al abrirla)
+# Uso: .\scripts\start-demo.ps1   (requiere Docker Desktop encendido)
+# Para programar con recarga automática usa .\scripts\start-dev.ps1 (más lento: compila cada página al abrirla)
+
+# Siempre se trabaja desde la raíz del repositorio, se ejecute desde donde se ejecute
+Set-Location (Split-Path -Parent $PSScriptRoot)
 
 Write-Host "Levantando PostgreSQL (Docker)..." -ForegroundColor Cyan
 docker compose up -d postgres

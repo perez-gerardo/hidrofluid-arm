@@ -1,5 +1,8 @@
 # Arranca el entorno de desarrollo en Windows
-# Uso: .\start-dev.ps1   (requiere Docker Desktop encendido y apps/api/.env configurado)
+# Uso: .\scripts\start-dev.ps1   (requiere Docker Desktop encendido y apps/api/.env configurado)
+
+# Siempre se trabaja desde la raíz del repositorio, se ejecute desde donde se ejecute
+Set-Location (Split-Path -Parent $PSScriptRoot)
 
 Write-Host "Levantando PostgreSQL (Docker)..." -ForegroundColor Cyan
 docker compose up -d postgres
