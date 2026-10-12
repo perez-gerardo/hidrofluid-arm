@@ -80,8 +80,23 @@ export class AgentesService {
     private readonly nube: WhatsappCloudService,
   ) {}
 
-  /** Corre todas las reglas y guarda las propuestas nuevas. Es idempotente: no repite lo ya propuesto. */
-  async ejecutar(ahora = new Date()): Promise<{ nuevas: number }> {
+  private ejecucion: Promise<{ nuevas: number }> | null = null;
+
+  /**
+   * Corre todas las reglas y guarda las propuestas nuevas. Es idempotente: no repite lo ya propuesto.
+   * Dos llamadas simultáneas (dos pestañas, o el doble efecto de React en desarrollo) comparten la misma
+   * ejecución; si no, ambas verían "nada propuesto" y duplicarían las propuestas.
+   */
+  ejecutar(ahora = new Date()): Promise<{ nuevas: number }> {
+    if (!this.ejecucion) {
+      this.ejecucion = this.ejecutarReglas(ahora).finally(() => {
+        this.ejecucion = null;
+      });
+    }
+    return this.ejecucion;
+  }
+
+  private async ejecutarReglas(ahora: Date): Promise<{ nuevas: number }> {
     const desde = new Date(ahora.getTime() - DIAS_ENTRE_PROPUESTAS * DIA_MS);
     const previas = await this.prisma.accionAgente.findMany({
       where: { OR: [{ estado: EstadoAccion.PROPUESTA }, { createdAt: { gte: desde } }] },

@@ -126,6 +126,14 @@ describe('Agentes (e2e)', () => {
     });
   });
 
+  it('varias ejecuciones simultáneas no duplican propuestas', async () => {
+    const p = await prisma.cliente.create({
+      data: { tipoCliente: 'EMPRESA', nombre: `Lavadero Concurrente ${sufijo}`, telefono: '987555444', etapa: 'PROSPECTO', origen: 'GEO', puntaje: 70 },
+    });
+    await Promise.all([ejecutar(), ejecutar(), ejecutar()]);
+    expect((await pendientes()).filter((x) => x.clienteId === p.id)).toHaveLength(1);
+  });
+
   it('el resumen cuenta lo decidido', async () => {
     const res = await http().get('/api/v1/agentes/resumen').set(authHeader(adminToken)).expect(200);
     expect(res.body.datos.aprobadasHoy).toBeGreaterThanOrEqual(2);
