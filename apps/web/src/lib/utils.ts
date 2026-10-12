@@ -20,6 +20,12 @@ export function mensajeDeError(error: unknown, porDefecto: string): string {
   return Array.isArray(mensaje) ? mensaje.join('. ') : (mensaje ?? porDefecto);
 }
 
+/**
+ * Versión legible de un color fijo (p. ej. el cian de un icono) sobre el fondo del tema: lo mezcla con el color
+ * de texto, así se oscurece en modo claro y se aclara en modo oscuro.
+ */
+export const legible = (color: string) => `color-mix(in srgb, ${color} 72%, var(--theme-text-primary))`;
+
 export const soles = (n: number) =>
   `S/ ${n.toLocaleString('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 

@@ -41,7 +41,7 @@ export default function ThemeColorPicker({ compact = false, collapsible = false 
             )}
             style={
               mode === value
-                ? { backgroundColor: 'var(--accent-primary)', color: '#fff' }
+                ? { backgroundColor: 'var(--accent-primary)', color: 'var(--accent-on)' }
                 : undefined
             }
           >

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -22,9 +22,11 @@ import {
   TrendingUp,
   UserCog,
   Users,
+  X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ThemeColorPicker from '@/components/settings/ThemeColorPicker';
+import { useEsMovil, useMenuMovil } from '@/components/layout/MenuMovil';
 import type { Rol } from '@/types/domain';
 
 type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; roles: Rol[] };
@@ -60,10 +62,17 @@ const secciones: { titulo: string | null; items: NavItem[] }[] = [
 ];
 
 export default function Sidebar() {
-  const [open, setOpen] = useState(true);
+  const [abiertoEscritorio, setOpen] = useState(true);
+  const esMovil = useEsMovil();
+  const { abierto: cajonAbierto, setAbierto: setCajonAbierto } = useMenuMovil();
+  // En teléfono el menú es un cajón que siempre se muestra completo; la versión compacta es solo de escritorio
+  const open = abiertoEscritorio || esMovil;
   const pathname = usePathname();
   const { data: session } = useSession();
   const rol = (session?.user as { rol?: Rol })?.rol;
+
+  // Al elegir una pantalla, el cajón se cierra
+  useEffect(() => { setCajonAbierto(false); }, [pathname, setCajonAbierto]);
 
   const seccionesVisibles = useMemo(
     () =>
@@ -74,10 +83,13 @@ export default function Sidebar() {
   );
 
   return (
+    <>
+    {cajonAbierto && <div className="fixed inset-0 z-40 bg-black/60 md:hidden" onClick={() => setCajonAbierto(false)} aria-hidden />}
     <aside
       className={cn(
-        'relative flex shrink-0 flex-col border-r border-border-subtle bg-bg-sidebar transition-[width] duration-200 ease-out',
-        open ? 'w-[248px]' : 'w-[64px]',
+        'fixed inset-y-0 left-0 z-50 flex w-[248px] shrink-0 flex-col border-r border-border-subtle bg-bg-sidebar transition-[width,transform] duration-200 ease-out md:static md:z-auto',
+        cajonAbierto ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
+        abiertoEscritorio ? 'md:w-[248px]' : 'md:w-[64px]',
       )}
     >
       {/* Logo / header */}
@@ -98,14 +110,14 @@ export default function Sidebar() {
           />
         )}
         <button
-          onClick={() => setOpen(!open)}
-          title={open ? 'Contraer menú' : 'Expandir menú'}
+          onClick={() => (esMovil ? setCajonAbierto(false) : setOpen(!abiertoEscritorio))}
+          title={esMovil ? 'Cerrar menú' : open ? 'Contraer menú' : 'Expandir menú'}
           className={cn(
             'flex items-center justify-center rounded-xl text-text-secondary transition-colors hover:bg-white/8 hover:text-text-primary',
             open ? 'h-8 w-8' : 'h-10 w-10',
           )}
         >
-          {open ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          {esMovil ? <X className="h-4 w-4" /> : open ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </button>
       </div>
 
@@ -165,5 +177,6 @@ export default function Sidebar() {
         </button>
       </div>
     </aside>
+    </>
   );
 }

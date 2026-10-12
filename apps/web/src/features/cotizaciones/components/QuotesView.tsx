@@ -276,7 +276,7 @@ function CotizacionCard({
       )}
 
       {/* Acciones según estado */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
+      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
         {/* Descargas siempre disponibles */}
         <button
           title="Abrir PDF"
@@ -586,7 +586,7 @@ export default function QuotesView() {
 
   const statCards = [
     { label: 'Borradores', value: contadores.BORRADOR, icon: FileText, color: 'text-text-secondary' },
-    { label: 'Enviadas (por aprobar)', value: contadores.ENVIADA, icon: Clock, color: 'text-brand-copper' },
+    { label: 'Por aprobar', value: contadores.ENVIADA, icon: Clock, color: 'text-brand-copper' },
     { label: 'Aprobadas', value: contadores.APROBADA, icon: CheckCircle2, color: 'text-blue-400' },
     { label: 'Convertidas a OT', value: contadores.CONVERTIDA_OT, icon: CheckCircle2, color: 'text-green-400' },
     { label: 'Rechazadas', value: contadores.RECHAZADA, icon: XCircle, color: 'text-red-400' },
@@ -595,9 +595,10 @@ export default function QuotesView() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-text-primary">Cotizaciones</h1>
+          <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">Convertir · Ventas</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-text-primary">Cotizaciones</h1>
           <p className="mt-1 text-text-secondary">
             Aprueba con el check verde y la Orden de Trabajo se crea automáticamente.
           </p>

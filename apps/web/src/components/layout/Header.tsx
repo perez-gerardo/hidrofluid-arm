@@ -3,11 +3,12 @@
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CalendarClock, FileText, Loader2, Search, UserRound, X } from 'lucide-react';
+import { Bell, CalendarClock, FileText, Loader2, Menu, Search, UserRound, X } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { mensajeDeError } from '@/lib/utils';
+import { useMenuMovil } from '@/components/layout/MenuMovil';
 
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
@@ -45,6 +46,7 @@ interface Pendiente {
 
 export default function Header() {
   const router = useRouter();
+  const { setAbierto: setCajonAbierto } = useMenuMovil();
   const { data: session, status, update } = useSession();
   const [query, setQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
@@ -167,8 +169,11 @@ export default function Header() {
 
   return (
     <>
-    <header className="h-16 border-b border-border-subtle flex items-center justify-between px-8 bg-bg-main/75 backdrop-blur-sm sticky top-0 z-40">
-      <div className="flex items-center gap-4 flex-1">
+    <header className="h-16 border-b border-border-subtle flex items-center justify-between gap-2 px-4 md:px-8 bg-bg-main/75 backdrop-blur-sm sticky top-0 z-30">
+      <div className="flex items-center gap-2 md:gap-4 flex-1 min-w-0">
+        <button type="button" onClick={() => setCajonAbierto(true)} title="Abrir menú" aria-label="Abrir menú" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle text-text-secondary hover:bg-white/5 md:hidden">
+          <Menu className="h-4 w-4" />
+        </button>
         <form onSubmit={buscar} className="relative max-w-md w-full">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary" />
           <input
@@ -239,7 +244,7 @@ export default function Header() {
             )}
           </button>
           {showNotifications && (
-            <div className="absolute right-0 top-12 w-80 rounded-2xl border border-border-subtle bg-bg-sidebar p-4 shadow-xl">
+            <div className="absolute right-0 top-12 w-[calc(100vw-2rem)] max-w-80 rounded-2xl border border-border-subtle bg-bg-sidebar p-4 shadow-xl">
               <div className="mb-3 flex items-center justify-between">
                 <p className="text-sm font-bold text-text-primary">Notificaciones</p>
                 <button onClick={() => setShowNotifications(false)} className="rounded-lg p-1 text-text-secondary hover:bg-white/5">

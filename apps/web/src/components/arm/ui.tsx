@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useState } from 'react';
 import { CheckCircle2, TrendingDown, TrendingUp, X, XCircle } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, legible } from '@/lib/utils';
 
 // ─── Tarjeta KPI grande (estilo "Campañas activas / ROI / Leads / Conversiones") ───
 
@@ -30,9 +30,9 @@ export function StatCard({
       />
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-semibold text-text-primary">{titulo}</p>
-        {Icono && <Icono className="h-4 w-4 shrink-0" style={{ color }} />}
+        {Icono && <Icono className="h-4 w-4 shrink-0" style={{ color: legible(color) }} />}
       </div>
-      <p className="mt-2 text-3xl font-extrabold tracking-tight" style={{ color }}>
+      <p className="mt-2 text-3xl font-extrabold tracking-tight" style={{ color: legible(color) }}>
         {valor}
       </p>
       <div className="mt-1 flex items-center gap-2 text-xs">
@@ -161,11 +161,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
 export const TOOLTIP_ESTILO = {
   contentStyle: {
-    backgroundColor: '#111827',
-    border: '1px solid rgba(226,232,240,0.12)',
+    backgroundColor: 'var(--theme-bg-card)',
+    border: '1px solid var(--theme-border-subtle)',
     borderRadius: 12,
     fontSize: 12,
-    color: '#EFF6FF',
+    color: 'var(--theme-text-primary)',
+    boxShadow: '0 4px 16px rgba(0,0,0,0.18)',
   },
-  labelStyle: { color: '#94A3B8' },
+  itemStyle: { color: 'var(--theme-text-primary)' },
+  labelStyle: { color: 'var(--theme-text-secondary)' },
 };

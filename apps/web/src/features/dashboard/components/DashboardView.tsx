@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Briefcase, ClipboardList, Clock, Loader2, PiggyBank, Plus, Timer, TrendingUp, Users } from 'lucide-react';
+import { Briefcase, ClipboardList, Clock, Loader2, PiggyBank, Plus, Timer, TrendingUp, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
@@ -109,9 +109,10 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-text-primary">Dashboard</h1>
+          <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">Operación · datos reales del sistema</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-tight text-text-primary">Órdenes, ingresos y servicios</h2>
           <p className="mt-1 text-text-secondary">Resumen de la actividad operativa de Hidrofluid.</p>
         </div>
         <button
@@ -130,7 +131,6 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
               <div className={cn('rounded-lg bg-white/5 p-2', stat.color)}>
                 <stat.icon className="h-5 w-5" />
               </div>
-              <Activity className="h-4 w-4 text-text-secondary opacity-40" />
             </div>
             <p className="text-sm font-medium text-text-secondary">{stat.label}</p>
             <h3 className="mt-1 text-2xl font-bold text-text-primary">{stat.value}</h3>

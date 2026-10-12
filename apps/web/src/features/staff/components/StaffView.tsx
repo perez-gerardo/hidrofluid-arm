@@ -490,9 +490,10 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-text-primary tracking-tight">Usuarios</h1>
+          <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">Sistema · Accesos</p>
+          <h1 className="mt-1 text-3xl font-bold text-text-primary tracking-tight">Usuarios</h1>
           <p className="text-text-secondary mt-1">
             Gestiona usuarios, roles y accesos al sistema.
           </p>

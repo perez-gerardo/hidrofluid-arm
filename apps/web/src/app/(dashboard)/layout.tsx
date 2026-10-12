@@ -1,10 +1,12 @@
 import Sidebar from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
 import { ToastProvider } from '@/components/arm/ui';
+import { MenuMovilProvider } from '@/components/layout/MenuMovil';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <ToastProvider>
+      <MenuMovilProvider>
       <div className="flex h-screen bg-bg-main overflow-hidden">
         <Sidebar />
         <main className="flex-1 flex flex-col min-w-0 relative">
@@ -14,6 +16,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </main>
       </div>
+      </MenuMovilProvider>
     </ToastProvider>
   );
 }

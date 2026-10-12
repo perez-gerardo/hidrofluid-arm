@@ -122,7 +122,7 @@ export default function LeadsView() {
             {ETAPAS.map((etapa) => {
               const columna = visibles.filter((c) => c.etapa === etapa.id);
               return (
-                <div key={etapa.id} className="flex w-72 shrink-0 flex-col">
+                <div key={etapa.id} className="flex min-w-[230px] flex-1 basis-0 flex-col">
                   <div className="mb-2 flex items-center justify-between px-1">
                     <div className="flex items-center gap-2">
                       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: etapa.color }} />
@@ -150,15 +150,15 @@ export default function LeadsView() {
                                   className={cn('glass-card cursor-grab p-3 transition-shadow', s.isDragging && 'shadow-2xl ring-2 ring-brand-copper')}
                                 >
                                   <div className="flex items-start justify-between gap-2">
-                                    <p className="text-sm font-bold text-text-primary">{c.nombre}</p>
-                                    <span className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold', TEMPERATURA[temp].clase)}>{temp}</span>
+                                    <p className="min-w-0 break-words text-sm font-bold text-text-primary">{c.nombre}</p>
+                                    {c.puntaje > 0 && <span className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold', TEMPERATURA[temp].clase)}>{temp}</span>}
                                   </div>
-                                  {empresaDe(c) && empresaDe(c) !== c.nombre && <p className="text-xs text-text-secondary">{empresaDe(c)}</p>}
+                                  {empresaDe(c) && empresaDe(c) !== c.nombre && <p className="truncate text-xs text-text-secondary">{empresaDe(c)}</p>}
                                   <p className="mt-1 line-clamp-2 text-xs text-text-primary/80">{c.rubro ?? 'Sin rubro registrado'}</p>
                                   <div className="mt-2"><BarraScore valor={c.puntaje} /></div>
                                   <div className="mt-2 flex items-center justify-between text-[11px] text-text-secondary">
                                     <span className={cn('rounded-full px-2 py-0.5 font-semibold', ORIGENES[c.origen].clase)}>{ORIGENES[c.origen].etiqueta}</span>
-                                    <span>{c.telefono ?? 'sin teléfono'} · {fechaCorta(c.createdAt)}</span>
+                                    <span className="min-w-0 truncate">{c.telefono ?? 'sin teléfono'} · {fechaCorta(c.createdAt)}</span>
                                   </div>
                                 </div>
                               )}

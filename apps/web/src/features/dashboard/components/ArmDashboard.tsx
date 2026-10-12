@@ -205,8 +205,12 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
                     </td>
                     <td className="py-3 pr-4 text-text-secondary">{c.rubro ?? '—'}</td>
                     <td className="py-3 pr-4"><span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', FUENTE[c.origen].clase)}>{FUENTE[c.origen].etiqueta}</span></td>
-                    <td className="py-3 pr-4"><span className={cn('rounded-full px-2 py-0.5 text-xs font-extrabold', TEMPERATURA[temp].clase)}>{temp} · {c.puntaje}</span></td>
-                    <td className="py-3 text-xs text-text-secondary">{c.etapa.toLowerCase()}</td>
+                    <td className="py-3 pr-4">
+                      {c.puntaje > 0
+                        ? <span className={cn('rounded-full px-2 py-0.5 text-xs font-extrabold', TEMPERATURA[temp].clase)}>{temp} · {c.puntaje}</span>
+                        : <span className="text-xs text-text-secondary" title="Todavía no se calificó">Sin puntaje</span>}
+                    </td>
+                    <td className="py-3 text-xs capitalize text-text-secondary">{c.etapa.toLowerCase()}</td>
                   </tr>
                 );
               })}

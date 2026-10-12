@@ -21,6 +21,9 @@ interface Palette {
   bodyGlowA: string;
   bodyGlowB: string;
   inputBg: string;
+  /** Color del texto sobre un relleno de acento (botones): blanco u oscuro según cuál se lea mejor */
+  primaryOn: string;
+  secondaryOn: string;
 }
 
 function clamp(n: number, min = 0, max = 1) {
@@ -103,6 +106,46 @@ export function hslToHex(h: number, s: number, l: number): string {
   return rgbToHex(r, g, b);
 }
 
+/** Luminancia relativa WCAG de un color #rrggbb */
+function luminance(hex: string): number {
+  const { r, g, b } = hexToRgb(hex);
+  const canal = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b);
+}
+
+/** Relación de contraste WCAG entre dos colores (1 = iguales, 21 = blanco sobre negro) */
+export function contrastRatio(a: string, b: string): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/**
+ * Mueve la luminosidad del color (sin cambiar su tono) hasta que se lea sobre TODOS los fondos con al
+ * menos `minimo` de contraste: en modo oscuro lo aclara, en claro lo oscurece. Sin esto, un acento
+ * oscuro en modo oscuro (o amarillo en modo claro) dejaba textos, iconos y etiquetas invisibles.
+ */
+export function asegurarContraste(hex: string, fondos: string[], minimo: number, mode: ThemeMode): string {
+  const { r, g, b } = hexToRgb(hex);
+  const { h, s, l } = rgbToHsl(r, g, b);
+  let actual = hex;
+  let luz = l;
+  for (let i = 0; i < 60; i++) {
+    if (fondos.every((f) => contrastRatio(actual, f) >= minimo)) return actual;
+    luz = clamp(luz + (mode === 'dark' ? 0.02 : -0.02), 0.04, 0.96);
+    actual = hslToHex(h, s, luz);
+  }
+  return actual;
+}
+
+/** Texto sobre un relleno de color: blanco si contrasta lo suficiente, si no casi negro */
+export function textoSobre(relleno: string): string {
+  return contrastRatio('#FFFFFF', relleno) >= 3 ? '#FFFFFF' : '#0F172A';
+}
+
 function mixHex(a: string, b: string, t: number): string {
   const c1 = hexToRgb(a);
   const c2 = hexToRgb(b);
@@ -126,17 +169,22 @@ function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
   const primaryHover = hslToHex(h, s, mode === 'dark' ? 0.48 : 0.42);
 
   if (mode === 'dark') {
+    const fondos = [mixHex('#0F1117', hex, 0.06), mixHex('#12151F', hex, 0.08), mixHex('#0A0C12', hex, 0.05)];
+    const legible = asegurarContraste(hex, fondos, 4.5, mode);
+    const legible2 = asegurarContraste(secondary, fondos, 4.5, mode);
     return {
-      primary: hex,
-      primaryHover,
-      primaryBg: withAlphaHex(hex, 0.12),
-      primaryGlow: withAlphaHex(hex, 0.3),
-      secondary,
-      secondaryHover: mixHex(secondary, '#000000', 0.15),
-      secondaryBg: withAlphaHex(secondary, 0.12),
-      bgMain: mixHex('#0F1117', hex, 0.06),
-      bgCard: withAlphaHex(mixHex('#12151F', hex, 0.08), 0.85),
-      bgSidebar: withAlphaHex(mixHex('#0A0C12', hex, 0.05), 0.96),
+      primary: legible,
+      primaryHover: asegurarContraste(primaryHover, fondos, 3, mode),
+      primaryBg: withAlphaHex(legible, 0.12),
+      primaryGlow: withAlphaHex(legible, 0.3),
+      secondary: legible2,
+      secondaryHover: mixHex(legible2, '#000000', 0.15),
+      secondaryBg: withAlphaHex(legible2, 0.12),
+      primaryOn: textoSobre(legible),
+      secondaryOn: textoSobre(legible2),
+      bgMain: fondos[0],
+      bgCard: withAlphaHex(fondos[1], 0.85),
+      bgSidebar: withAlphaHex(fondos[2], 0.96),
       borderSubtle: withAlphaHex(hex, 0.12),
       textPrimary: '#F1F5F9',
       textSecondary: '#94A3B8',
@@ -146,14 +194,19 @@ function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
     };
   }
 
+  const fondosClaros = [mixHex('#F8FAFC', hex, 0.04), '#FFFFFF', mixHex('#FFFFFF', hex, 0.03)];
+  const legible = asegurarContraste(hex, fondosClaros, 4.5, mode);
+  const legible2 = asegurarContraste(secondary, fondosClaros, 4.5, mode);
   return {
-    primary: hex,
-    primaryHover,
-    primaryBg: withAlphaHex(hex, 0.1),
-    primaryGlow: withAlphaHex(hex, 0.22),
-    secondary,
-    secondaryHover: mixHex(secondary, '#000000', 0.12),
-    secondaryBg: withAlphaHex(secondary, 0.1),
+    primary: legible,
+    primaryHover: asegurarContraste(primaryHover, fondosClaros, 4.5, mode),
+    primaryBg: withAlphaHex(legible, 0.1),
+    primaryGlow: withAlphaHex(legible, 0.22),
+    secondary: legible2,
+    secondaryHover: mixHex(legible2, '#000000', 0.12),
+    secondaryBg: withAlphaHex(legible2, 0.1),
+    primaryOn: textoSobre(legible),
+    secondaryOn: textoSobre(legible2),
     bgMain: mixHex('#F8FAFC', hex, 0.04),
     bgCard: 'rgba(255,255,255,0.95)',
     bgSidebar: mixHex('#FFFFFF', hex, 0.03),
@@ -178,6 +231,8 @@ function applyPalette(palette: Palette) {
   set('--accent-secondary', palette.secondary);
   set('--accent-secondary-hover', palette.secondaryHover);
   set('--accent-secondary-bg', palette.secondaryBg);
+  set('--accent-on', palette.primaryOn);
+  set('--accent-secondary-on', palette.secondaryOn);
   set('--theme-bg-main', palette.bgMain);
   set('--theme-bg-card', palette.bgCard);
   set('--theme-bg-sidebar', palette.bgSidebar);

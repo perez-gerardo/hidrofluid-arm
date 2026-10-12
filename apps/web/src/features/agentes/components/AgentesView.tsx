@@ -5,7 +5,7 @@ import { ArrowRight, Bot, Brain, Check, Eye, Loader2, RefreshCw, Sparkles, X, Za
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, Panel, useToast } from '@/components/arm/ui';
-import { cn, mensajeDeError } from '@/lib/utils';
+import { cn, legible, mensajeDeError } from '@/lib/utils';
 
 type AgenteId = 'calificacion' | 'seguimiento' | 'reactivacion' | 'meta' | 'atencion';
 
@@ -177,7 +177,7 @@ export default function AgentesView() {
           <div key={paso.titulo} className="contents">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `${paso.color}22` }}>
-                <paso.icono className="h-5 w-5" style={{ color: paso.color }} />
+                <paso.icono className="h-5 w-5" style={{ color: legible(paso.color) }} />
               </div>
               <div>
                 <p className="text-sm font-bold text-text-primary">{paso.titulo}</p>
@@ -230,7 +230,7 @@ export default function AgentesView() {
               return (
                 <div key={p.id} className="rounded-xl border border-border-subtle p-4 transition-colors hover:border-brand-copper/40">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="flex items-center gap-2 font-semibold" style={{ color: a?.color }}>
+                    <span className="flex items-center gap-2 font-semibold" style={{ color: a ? legible(a.color) : undefined }}>
                       <Bot className="h-3.5 w-3.5" />
                       {a?.nombre ?? p.agente}
                     </span>
@@ -303,7 +303,7 @@ export default function AgentesView() {
               <div key={a.id} className="glass-card flex flex-col p-5">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: `${a.color}22` }}>
-                    <Bot className="h-5 w-5" style={{ color: a.color }} />
+                    <Bot className="h-5 w-5" style={{ color: legible(a.color) }} />
                   </div>
                   <div>
                     <p className="text-sm font-bold text-text-primary">{a.nombre}</p>

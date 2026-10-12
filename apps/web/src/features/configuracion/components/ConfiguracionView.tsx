@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Bot, Building2, ChevronRight, Database, Loader2, Mail, Map, Megaphone, MessageCircle, UserCog } from 'lucide-react';
 import { cachedGet } from '@/lib/api';
 import { LiveBadge, PageHeader, Panel } from '@/components/arm/ui';
-import { cn } from '@/lib/utils';
+import { cn, legible } from '@/lib/utils';
 import ConexionesMeta from './ConexionesMeta';
 
 type Estado = 'CONECTADO' | 'ERROR' | 'PENDIENTE';
@@ -118,7 +118,7 @@ export default function ConfiguracionView() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: `${i.color}22` }}>
-                        <i.icono className="h-4 w-4" style={{ color: i.color }} />
+                        <i.icono className="h-4 w-4" style={{ color: legible(i.color) }} />
                       </div>
                       <p className="text-sm font-bold text-text-primary">{i.nombre}</p>
                     </div>

@@ -25,8 +25,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-10">
       <ArmDashboard nombre={nombre?.split(' ')[0]} />
-      <section className="space-y-2 border-t border-border-subtle pt-8">
-        <p className="text-xs font-bold uppercase tracking-widest text-emerald-400">Operación · datos reales del sistema</p>
+      <section className="border-t border-border-subtle pt-8">
         <DashboardView initialKpis={initialKpis} />
       </section>
     </div>

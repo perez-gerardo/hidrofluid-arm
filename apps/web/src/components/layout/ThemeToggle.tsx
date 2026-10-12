@@ -39,12 +39,12 @@ export default function ThemeToggle({ compact = false }: { compact?: boolean }) 
               'flex items-center justify-center rounded-lg transition-all',
               compact ? 'h-8 w-8' : 'h-9 gap-2 px-3',
               active
-                ? 'text-bg-main shadow-sm'
+                ? 'shadow-sm'
                 : 'text-text-secondary hover:bg-white/10 hover:text-text-primary',
             )}
             style={
               active
-                ? { backgroundColor: 'var(--accent-primary)', boxShadow: '0 0 14px var(--accent-primary-glow)' }
+                ? { backgroundColor: 'var(--accent-primary)', color: 'var(--accent-on)', boxShadow: '0 0 14px var(--accent-primary-glow)' }
                 : undefined
             }
           >
