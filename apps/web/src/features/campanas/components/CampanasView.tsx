@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { DollarSign, Loader2, MousePointerClick, Pause, Pencil, Play, Plus, Target, Trash2, Users, X } from 'lucide-react';
+import { CloudUpload, DollarSign, Loader2, MousePointerClick, Pause, Pencil, Play, Plus, RefreshCw, Target, Trash2, Users, X } from 'lucide-react';
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, Panel, StatCard, TOOLTIP_ESTILO, useToast } from '@/components/arm/ui';
@@ -63,6 +63,8 @@ export default function CampanasView() {
   const [plataforma, setPlataforma] = useState<'TODAS' | Plataforma>('TODAS');
   const [detalleId, setDetalleId] = useState<string | null>(null);
   const [edicion, setEdicion] = useState<Campana | 'nueva' | null>(null);
+  const [sincronizando, setSincronizando] = useState(false);
+  const [publicando, setPublicando] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -102,6 +104,33 @@ export default function CampanasView() {
     }
   };
 
+  const sincronizar = async () => {
+    setSincronizando(true);
+    try {
+      const { data } = await api.post<{ campanas: number; metricas: number }>('/api/v1/campanas/sincronizar');
+      toast(`Meta sincronizado: ${data.campanas} campaña(s) y ${data.metricas} registro(s) de métricas.`);
+      await cargar();
+    } catch (e) {
+      toast(mensajeDeError(e, 'No se pudo sincronizar con Meta.'), 'error');
+    } finally {
+      setSincronizando(false);
+    }
+  };
+
+  const publicar = async (c: Campana) => {
+    if (!window.confirm(`Se creará la campaña "${c.nombre}" en tu cuenta publicitaria de Meta, pausada. Los anuncios (imágenes y textos) se arman allá. ¿Continuar?`)) return;
+    setPublicando(c.id);
+    try {
+      await api.post(`/api/v1/campanas/${c.id}/publicar`);
+      toast('Campaña creada en Meta (pausada). Ármale los anuncios en el Administrador de anuncios.');
+      await cargar();
+    } catch (e) {
+      toast(mensajeDeError(e, 'No se pudo publicar la campaña en Meta.'), 'error');
+    } finally {
+      setPublicando(null);
+    }
+  };
+
   const eliminar = async (c: Campana) => {
     if (!window.confirm(`¿Eliminar la campaña "${c.nombre}"?`)) return;
     try {
@@ -121,10 +150,16 @@ export default function CampanasView() {
         descripcion="Gestiona tus campañas y mide cuántos contactos y ventas genera cada sol invertido."
         badge={<LiveBadge texto="Datos de tu base de datos" />}
         acciones={
+          <>
+          <button onClick={sincronizar} disabled={sincronizando} className="flex items-center gap-2 rounded-xl border border-border-subtle px-4 py-2 text-sm font-semibold text-text-primary hover:bg-white/5 disabled:opacity-50">
+            <RefreshCw className={cn('h-4 w-4', sincronizando && 'animate-spin')} />
+            Sincronizar con Meta
+          </button>
           <button onClick={() => setEdicion('nueva')} className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-white hover:opacity-90">
             <Plus className="h-4 w-4" />
             Nueva campaña
           </button>
+          </>
         }
       />
 
@@ -216,6 +251,11 @@ export default function CampanasView() {
                           </button>
                         )}
                         <button title="Editar" onClick={() => setEdicion(c)} className="rounded-lg p-2 text-text-secondary hover:bg-white/10"><Pencil className="h-4 w-4" /></button>
+                        {c.local && c.plataforma === 'META' && (
+                          <button title="Crear esta campaña en Meta" onClick={() => publicar(c)} disabled={publicando !== null} className="rounded-lg p-2 text-text-secondary hover:bg-white/10 disabled:opacity-50">
+                            {publicando === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CloudUpload className="h-4 w-4" />}
+                          </button>
+                        )}
                         {c.local && (
                           <button title="Eliminar" onClick={() => eliminar(c)} className="rounded-lg p-2 text-text-secondary hover:bg-white/10 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
                         )}
@@ -230,7 +270,7 @@ export default function CampanasView() {
       </div>
       <p className="text-xs text-text-secondary">
         ROAS = ventas aprobadas en el CRM de los contactos que trajo la campaña ÷ gasto del mes. No depende de lo que reporte Meta.
-        Mientras Meta no esté conectado, el gasto y las métricas diarias se registran a mano desde el detalle de cada campaña.
+        Con Meta conectado, las campañas y sus métricas se sincronizan solas (y con el botón). Mientras tanto puedes crear campañas y registrar el gasto a mano desde el detalle.
       </p>
 
       {detalle && <DetalleCampana campana={detalle} onClose={() => setDetalleId(null)} onCambio={cargar} />}
@@ -467,7 +507,7 @@ function FormCampana({ inicial, onClose, onGuardada }: { inicial: Campana | null
             <label className="block space-y-1 text-xs text-text-secondary">
               Estado
               <select className={campo} value={estado} onChange={(e) => setEstado(e.target.value as EstadoCampana)}>
-                <option value="BORRADOR">Borrador</option>
+                {!sincronizada && <option value="BORRADOR">Borrador</option>}
                 <option value="ACTIVA">Activa</option>
                 <option value="PAUSADA">Pausada</option>
                 <option value="FINALIZADA">Finalizada</option>

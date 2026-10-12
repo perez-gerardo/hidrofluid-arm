@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bot, ExternalLink, Loader2, MessageCirclePlus, Search, Send, UserRound, X } from 'lucide-react';
+import { Bot, ExternalLink, FileText, Loader2, MessageCirclePlus, Search, Send, Sparkles, UserRound, X } from 'lucide-react';
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, useToast } from '@/components/arm/ui';
@@ -40,6 +40,11 @@ interface MensajeChat {
   createdAt: string;
 }
 
+interface EstadoConexion {
+  nube: boolean;
+  claude: boolean;
+}
+
 interface DetalleConversacion {
   id: string;
   ventanaHasta: string | null;
@@ -68,6 +73,7 @@ export default function WhatsAppView() {
   const [detalle, setDetalle] = useState<DetalleConversacion | null>(null);
   const [buscar, setBuscar] = useState('');
   const [nueva, setNueva] = useState(false);
+  const [conexion, setConexion] = useState<EstadoConexion>({ nube: false, claude: false });
 
   const cargarLista = useCallback(async () => {
     try {
@@ -90,6 +96,9 @@ export default function WhatsAppView() {
   }, []);
 
   useEffect(() => { void cargarLista(); }, [cargarLista]);
+  useEffect(() => {
+    api.get<EstadoConexion>('/api/v1/whatsapp/conversaciones/estado').then((r) => setConexion(r.data)).catch(() => undefined);
+  }, []);
   useEffect(() => {
     if (activaId) void cargarDetalle(activaId);
     else setDetalle(null);
@@ -185,7 +194,7 @@ export default function WhatsAppView() {
               {activaId ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Elige una conversación o abre una nueva.'}
             </div>
           ) : (
-            <Chat key={abierta.id} detalle={abierta} onRegistrado={async () => { await Promise.all([cargarLista(), cargarDetalle(abierta.id)]); }} toast={toast} />
+            <Chat key={abierta.id} detalle={abierta} nube={conexion.nube} claude={conexion.claude} onRegistrado={async () => { await Promise.all([cargarLista(), cargarDetalle(abierta.id)]); }} toast={toast} />
           )}
         </section>
       </div>
@@ -200,10 +209,12 @@ export default function WhatsAppView() {
   );
 }
 
-function Chat({ detalle, onRegistrado, toast }: { detalle: DetalleConversacion; onRegistrado: () => Promise<void>; toast: ReturnType<typeof useToast> }) {
+function Chat({ detalle, nube, claude, onRegistrado, toast }: { detalle: DetalleConversacion; nube: boolean; claude: boolean; onRegistrado: () => Promise<void>; toast: ReturnType<typeof useToast> }) {
   const [modo, setModo] = useState<'SALIENTE' | 'ENTRANTE'>('SALIENTE');
   const [texto, setTexto] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [sugiriendo, setSugiriendo] = useState(false);
+  const [plantillas, setPlantillas] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
   const { cliente } = detalle;
   const temp = temperaturaDe(cliente.puntaje);
@@ -217,7 +228,7 @@ function Chat({ detalle, onRegistrado, toast }: { detalle: DetalleConversacion; 
     const contenido = texto.trim();
     if (!contenido || guardando) return;
     // El enlace se abre antes del await: si no, el navegador bloquea la ventana emergente
-    if (modo === 'SALIENTE' && cliente.numero) {
+    if (modo === 'SALIENTE' && cliente.numero && !nube) {
       window.open(`https://wa.me/${cliente.numero}?text=${encodeURIComponent(contenido)}`, '_blank', 'noopener,noreferrer');
     }
     setGuardando(true);
@@ -231,6 +242,23 @@ function Chat({ detalle, onRegistrado, toast }: { detalle: DetalleConversacion; 
       setGuardando(false);
     }
   };
+
+  const sugerir = async () => {
+    setSugiriendo(true);
+    try {
+      const { data } = await api.post<{ texto: string }>(`/api/v1/whatsapp/conversaciones/${detalle.id}/sugerencia`);
+      setModo('SALIENTE');
+      setTexto(data.texto);
+      toast('Claude redactó una respuesta. Revísala antes de enviar.');
+    } catch (e) {
+      toast(mensajeDeError(e, 'Claude no pudo redactar la respuesta.'), 'error');
+    } finally {
+      setSugiriendo(false);
+    }
+  };
+
+  // Con la Cloud API, WhatsApp solo deja escribir texto libre dentro de las 24 h; después, solo plantillas
+  const soloPlantilla = nube && modo === 'SALIENTE' && !ventanaAbierta;
 
   return (
     <>
@@ -260,6 +288,7 @@ function Chat({ detalle, onRegistrado, toast }: { detalle: DetalleConversacion; 
         {ventanaAbierta
           ? `Ventana de 24 h abierta hasta las ${hora(detalle.ventanaHasta as string)}: puedes responder sin plantilla.`
           : 'Sin ventana de 24 h abierta: si el cliente no ha escrito en el último día, WhatsApp solo permite plantillas aprobadas.'}
+        {nube && <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-400">Cloud API conectada</span>}
       </div>
 
       <div className="flex-1 space-y-2 overflow-y-auto p-4" style={{ backgroundImage: 'radial-gradient(rgba(148,163,184,0.06) 1px, transparent 1px)', backgroundSize: '18px 18px' }}>
@@ -288,7 +317,20 @@ function Chat({ detalle, onRegistrado, toast }: { detalle: DetalleConversacion; 
             </button>
           ))}
         </div>
+        {soloPlantilla ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-300">
+            <span>Pasaron más de 24 h desde el último mensaje del cliente. Solo puedes enviarle una plantilla aprobada.</span>
+            <button onClick={() => setPlantillas(true)} className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-white hover:opacity-90">
+              <FileText className="h-4 w-4" />Enviar plantilla
+            </button>
+          </div>
+        ) : (
         <form onSubmit={(e) => { e.preventDefault(); void enviar(); }} className="flex items-center gap-2">
+          {claude && modo === 'SALIENTE' && (
+            <button type="button" onClick={sugerir} disabled={sugiriendo} title="Que Claude redacte una respuesta" className="rounded-xl border border-purple-500/30 p-2.5 text-purple-400 hover:bg-purple-500/10 disabled:opacity-50">
+              {sugiriendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            </button>
+          )}
           <input
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
@@ -301,9 +343,20 @@ function Chat({ detalle, onRegistrado, toast }: { detalle: DetalleConversacion; 
             {modo === 'SALIENTE' ? 'Enviar' : 'Guardar'}
           </button>
         </form>
+        )}
         <p className="mt-1.5 text-[11px] text-text-secondary">
-          Hasta conectar la WhatsApp Cloud API, el envío se hace desde tu WhatsApp (se abre con el mensaje) y aquí queda el registro.
+          {nube
+            ? 'Los mensajes salen por la WhatsApp Cloud API y los del cliente llegan solos. "Respuesta del cliente" solo sirve para registrar algo que ocurrió fuera del sistema.'
+            : 'Hasta conectar la WhatsApp Cloud API, el envío se hace desde tu WhatsApp (se abre con el mensaje) y aquí queda el registro.'}
         </p>
+        {plantillas && (
+          <PlantillaModal
+            conversacionId={detalle.id}
+            nombre={cliente.nombre}
+            onClose={() => setPlantillas(false)}
+            onEnviada={async () => { setPlantillas(false); toast('Plantilla enviada.'); await onRegistrado(); }}
+          />
+        )}
       </div>
     </>
   );
@@ -361,6 +414,87 @@ function NuevaConversacion({ onClose, onAbierta }: { onClose: () => void; onAbie
             </li>
           ))}
         </ul>
+      </div>
+    </div>
+  );
+}
+
+interface PlantillaWhatsApp {
+  nombre: string;
+  idioma: string;
+  estado: string;
+  cuerpo: string;
+}
+
+/** Cuántas variables ({{1}}, {{2}}…) tiene el cuerpo de una plantilla */
+const variablesDe = (cuerpo: string) => new Set(cuerpo.match(/\{\{\d+\}\}/g) ?? []).size;
+
+function PlantillaModal({ conversacionId, nombre, onClose, onEnviada }: { conversacionId: string; nombre: string; onClose: () => void; onEnviada: () => Promise<void> }) {
+  const toast = useToast();
+  const [plantillas, setPlantillas] = useState<PlantillaWhatsApp[] | null>(null);
+  const [error, setError] = useState('');
+  const [elegida, setElegida] = useState<PlantillaWhatsApp | null>(null);
+  const [variables, setVariables] = useState<string[]>([]);
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    api
+      .get<PlantillaWhatsApp[]>('/api/v1/whatsapp/conversaciones/plantillas')
+      .then((r) => setPlantillas(r.data.filter((p) => p.estado === 'APPROVED')))
+      .catch((e) => { setError(mensajeDeError(e, 'No se pudieron cargar las plantillas.')); setPlantillas([]); });
+  }, []);
+
+  const elegir = (p: PlantillaWhatsApp) => {
+    setElegida(p);
+    setVariables(Array.from({ length: variablesDe(p.cuerpo) }, (_, i) => (i === 0 ? nombre.split(' ')[0] : '')));
+  };
+
+  const enviar = async () => {
+    if (!elegida) return;
+    if (variables.some((v) => !v.trim())) return toast('Completa todas las variables de la plantilla.', 'error');
+    setEnviando(true);
+    try {
+      await api.post(`/api/v1/whatsapp/conversaciones/${conversacionId}/plantilla`, { nombre: elegida.nombre, idioma: elegida.idioma, variables: variables.map((v) => v.trim()) });
+      await onEnviada();
+    } catch (e) {
+      toast(mensajeDeError(e, 'No se pudo enviar la plantilla.'), 'error');
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative z-10 flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl border border-border-subtle bg-bg-sidebar shadow-2xl">
+        <div className="flex items-center justify-between border-b border-border-subtle p-5">
+          <h2 className="text-lg font-bold text-text-primary">Enviar plantilla a {nombre}</h2>
+          <button onClick={onClose} className="rounded-lg p-2 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="flex-1 space-y-2 overflow-y-auto p-5">
+          {plantillas === null && <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-text-secondary" /></div>}
+          {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
+          {plantillas?.length === 0 && !error && <p className="text-sm text-text-secondary">No hay plantillas aprobadas. Créalas en el Administrador de WhatsApp de Meta y espera su aprobación.</p>}
+          {plantillas?.map((p) => (
+            <button key={`${p.nombre}-${p.idioma}`} onClick={() => elegir(p)} className={cn('w-full rounded-xl border p-3 text-left', elegida?.nombre === p.nombre && elegida.idioma === p.idioma ? 'border-brand-copper bg-brand-copper/10' : 'border-border-subtle hover:bg-white/5')}>
+              <p className="text-sm font-semibold text-text-primary">{p.nombre} <span className="text-xs font-normal text-text-secondary">({p.idioma})</span></p>
+              <p className="mt-1 whitespace-pre-wrap text-xs text-text-secondary">{p.cuerpo}</p>
+            </button>
+          ))}
+          {elegida && variables.length > 0 && (
+            <div className="space-y-2 pt-2">
+              {variables.map((v, i) => (
+                <input key={i} value={v} onChange={(e) => setVariables((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))} placeholder={`Valor de {{${i + 1}}}`} className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="flex justify-end gap-3 border-t border-border-subtle p-5">
+          <button onClick={onClose} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cancelar</button>
+          <button onClick={enviar} disabled={!elegida || enviando} className="flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-white hover:opacity-90 disabled:opacity-40">
+            {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
+            Enviar
+          </button>
+        </div>
       </div>
     </div>
   );

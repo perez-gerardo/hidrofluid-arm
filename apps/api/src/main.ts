@@ -13,7 +13,8 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  // rawBody: la firma de los webhooks de Meta se calcula sobre el cuerpo exacto que llega
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
 
   // Cabeceras de seguridad HTTP (X-Content-Type-Options, X-Frame-Options, HSTS, etc.)

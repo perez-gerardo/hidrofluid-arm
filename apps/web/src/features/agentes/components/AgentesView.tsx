@@ -7,10 +7,11 @@ import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, Panel, useToast } from '@/components/arm/ui';
 import { cn, mensajeDeError } from '@/lib/utils';
 
-type AgenteId = 'calificacion' | 'seguimiento' | 'reactivacion' | 'meta';
+type AgenteId = 'calificacion' | 'seguimiento' | 'reactivacion' | 'meta' | 'atencion';
 
 interface Propuesta {
   id: string;
+  tipo: string;
   agente: AgenteId;
   titulo: string;
   contexto: string;
@@ -18,6 +19,9 @@ interface Propuesta {
   razonamiento: string;
   confianza: number;
   creadaAt: string;
+  /** Respuestas de WhatsApp: texto que se enviará, editable (puede venir vacío si Claude no está conectado) */
+  borrador: string | null;
+  modelo: string | null;
 }
 
 interface Resumen {
@@ -56,6 +60,11 @@ const AGENTES: {
     observa: 'Órdenes de trabajo completadas', razona: 'Meses desde el último servicio', actua: 'Agenda una llamada de reactivación',
   },
   {
+    id: 'atencion', nombre: 'Agente de Atención', rol: 'Responde a tiempo', color: '#10B981',
+    descripcion: 'Detecta conversaciones de WhatsApp donde el cliente escribió y nadie respondió, y deja listo un borrador para que lo revises y lo envíes.',
+    observa: 'Conversaciones de WhatsApp sin respuesta (ventana de 24 h abierta)', razona: 'Qué preguntó el cliente (con Claude) y cuánto lleva esperando', actua: 'Envía tu respuesta por la WhatsApp Cloud API',
+  },
+  {
     id: 'meta', nombre: 'Agente de Meta Ads', rol: 'Cuida el presupuesto', color: '#06B6D4',
     descripcion: 'Revisa el gasto de los últimos 7 días y propone pausar campañas que gastan sin traer leads o con un costo por lead muy alto.',
     observa: 'Métricas diarias de las campañas activas', razona: 'Gasto, leads y costo por lead', actua: 'Pausa la campaña en el sistema',
@@ -82,6 +91,8 @@ export default function AgentesView() {
   const [fallo, setFallo] = useState(false);
   const [buscando, setBuscando] = useState(false);
   const [decidiendo, setDecidiendo] = useState<string | null>(null);
+  const [textos, setTextos] = useState<Record<string, string>>({});
+  const [claudeConectado, setClaudeConectado] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
@@ -114,12 +125,24 @@ export default function AgentesView() {
     void buscar(false).then(cargar);
   }, [buscar, cargar]);
 
+  useEffect(() => {
+    cachedGet<{ id: string; estado: string }[]>('/api/v1/integraciones', { ttlMs: 60_000 })
+      .then((r) => setClaudeConectado(r.data.some((i) => i.id === 'claude' && i.estado === 'CONECTADO')))
+      .catch(() => undefined);
+  }, []);
+
   useTiempoReal(['agentes'], () => void cargar());
 
+  const textoDe = (p: Propuesta) => textos[p.id] ?? p.borrador ?? '';
+
   const decidir = async (p: Propuesta, decision: 'aprobar' | 'rechazar') => {
+    if (decision === 'aprobar' && p.tipo === 'RESPONDER_WHATSAPP' && !textoDe(p).trim()) {
+      toast('Escribe el mensaje que se enviará al cliente.', 'error');
+      return;
+    }
     setDecidiendo(p.id);
     try {
-      await api.post(`/api/v1/agentes/propuestas/${p.id}/${decision}`);
+      await api.post(`/api/v1/agentes/propuestas/${p.id}/${decision}`, p.tipo === 'RESPONDER_WHATSAPP' && decision === 'aprobar' ? { texto: textoDe(p).trim() } : {});
       toast(decision === 'aprobar' ? 'Aprobado y ejecutado.' : 'Propuesta rechazada.', decision === 'aprobar' ? 'exito' : 'error');
     } catch (e) {
       toast(mensajeDeError(e, 'No se pudo completar la acción.'), 'error');
@@ -135,7 +158,7 @@ export default function AgentesView() {
         seccion="ARM · Agentic Relationship Management"
         titulo="Centro de Agentes"
         descripcion="Tu equipo de agentes observa el negocio y propone; el asesor humano decide."
-        badge={<LiveBadge texto="Motor de reglas · Claude por conectar" />}
+        badge={<LiveBadge texto={claudeConectado ? 'Claude conectado' : 'Motor de reglas · Claude por conectar'} />}
         acciones={
           <button onClick={() => buscar(true).then(cargar)} disabled={buscando} className="flex items-center gap-2 rounded-xl border border-border-subtle px-4 py-2 text-sm font-semibold text-text-primary hover:bg-white/5 disabled:opacity-50">
             <RefreshCw className={cn('h-4 w-4', buscando && 'animate-spin')} />
@@ -147,7 +170,7 @@ export default function AgentesView() {
       <div className="glass-card grid grid-cols-1 gap-3 p-5 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] md:items-center">
         {[
           { icono: Eye, titulo: 'Observar', texto: 'Prospectos, cotizaciones, órdenes y campañas', color: '#06B6D4' },
-          { icono: Brain, titulo: 'Razonar', texto: 'Reglas de negocio (Claude se sumará después)', color: '#A855F7' },
+          { icono: Brain, titulo: 'Razonar', texto: claudeConectado ? 'Reglas de negocio y Claude para entender los mensajes' : 'Reglas de negocio (Claude se sumará al conectarlo)', color: '#A855F7' },
           { icono: Sparkles, titulo: 'Proponer', texto: 'Cada agente arma una acción con su evidencia', color: '#3B82F6' },
           { icono: Zap, titulo: 'Actuar', texto: 'Solo se ejecuta cuando el asesor la aprueba', color: '#10B981' },
         ].map((paso, i, arr) => (
@@ -220,10 +243,22 @@ export default function AgentesView() {
                     <span>📎 {p.evidencia}</span>
                     <span className="font-semibold text-text-primary">Confianza {p.confianza}%</span>
                   </div>
+                  {p.tipo === 'RESPONDER_WHATSAPP' && (
+                    <label className="mt-3 block text-xs text-text-secondary">
+                      Mensaje que se enviará{p.borrador ? ' (borrador de Claude, puedes editarlo)' : ' (escríbelo tú)'}
+                      <textarea
+                        value={textoDe(p)}
+                        onChange={(e) => setTextos((t) => ({ ...t, [p.id]: e.target.value }))}
+                        rows={3}
+                        maxLength={4000}
+                        className="mt-1 w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary"
+                      />
+                    </label>
+                  )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button onClick={() => decidir(p, 'aprobar')} disabled={decidiendo !== null} className="flex items-center gap-1.5 rounded-lg bg-brand-copper px-3 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50">
                       {decidiendo === p.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                      Aprobar
+                      {p.tipo === 'RESPONDER_WHATSAPP' ? 'Aprobar y enviar' : 'Aprobar'}
                     </button>
                     <button onClick={() => decidir(p, 'rechazar')} disabled={decidiendo !== null} className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-3 py-1.5 text-xs text-text-secondary hover:bg-white/5 disabled:opacity-50">
                       <X className="h-3.5 w-3.5" />
@@ -260,7 +295,7 @@ export default function AgentesView() {
 
       <div>
         <h2 className="mb-3 text-lg font-bold text-text-primary">Tripulación de agentes</h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
           {AGENTES.map((a) => {
             const cifras = resumen?.porAgente[a.id];
             const tasa = cifras && cifras.propuestas ? Math.round((cifras.aprobadas / cifras.propuestas) * 100) : null;

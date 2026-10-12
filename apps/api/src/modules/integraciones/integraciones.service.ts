@@ -3,6 +3,7 @@ import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CacheService } from '@/modules/cache/cache.service';
 import { MetaCredencialesService } from '@/modules/meta/meta-credenciales.service';
 import { MetaGraphService } from '@/modules/meta/meta-graph.service';
+import { ClaudeService } from '@/modules/ai/claude.service';
 
 export type EstadoIntegracion = 'CONECTADO' | 'ERROR' | 'PENDIENTE';
 
@@ -26,6 +27,7 @@ export class IntegracionesService {
     private readonly cache: CacheService,
     private readonly metaCredenciales: MetaCredencialesService,
     private readonly metaGraph: MetaGraphService,
+    private readonly claude_: ClaudeService,
   ) {}
 
   async estado(): Promise<Integracion[]> {
@@ -83,34 +85,60 @@ export class IntegracionesService {
     }
   }
 
-  /** Distingue "no hay app", "hay app pero falta el token de la página" y "token que funciona o que falló" */
+  /** Distingue 'no hay app', 'hay app pero falta el token' y 'token que funciona o que falló' (página y anuncios) */
   async meta(): Promise<Integracion> {
     const hayApp = Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET);
-    const creds = await this.metaCredenciales.obtenerCredencialesDescifradas();
-    if (!creds) {
+    const a = await this.metaCredenciales.ajustes();
+    const hayPagina = Boolean(a.pageId && a.pageAccessToken);
+    const hayAnuncios = Boolean(a.adAccountId && a.tokenApi);
+    if (!hayPagina && !hayAnuncios) {
       return {
         id: 'meta',
         estado: 'PENDIENTE',
         detalle: hayApp
-          ? 'La app de Meta está configurada, pero falta el token de acceso de la página'
+          ? 'La app de Meta está configurada, pero falta el token de acceso y la cuenta publicitaria'
           : 'Falta crear la app de Meta y su token de acceso',
       };
     }
     try {
-      const pagina = await this.metaGraph.verificarPagina(creds.pageId, creds.pageAccessToken);
-      return { id: 'meta', estado: 'CONECTADO', detalle: `Página «${pagina.nombre}» accesible` };
+      const partes: string[] = [];
+      if (hayPagina) partes.push(`Página «${(await this.metaGraph.verificarPagina(a.pageId as string, a.pageAccessToken as string)).nombre}»`);
+      if (hayAnuncios) {
+        const c = await this.metaGraph.verificarCuentaPublicitaria(a.adAccountId as string, a.tokenApi as string);
+        partes.push(`Anuncios «${c.nombre}» (${c.moneda})`);
+      }
+      return { id: 'meta', estado: 'CONECTADO', detalle: `${partes.join(' · ')} accesible` };
     } catch (error) {
       return { id: 'meta', estado: 'ERROR', detalle: error instanceof Error ? error.message : 'Meta rechazó la conexión' };
     }
   }
 
-  private whatsapp(): Integracion {
-    return { id: 'whatsapp', estado: 'PENDIENTE', detalle: 'Falta el número de WhatsApp Business y la verificación del negocio en Meta' };
+  async whatsapp(): Promise<Integracion> {
+    const a = await this.metaCredenciales.ajustes();
+    if (!a.phoneNumberId || !a.tokenApi) {
+      return { id: 'whatsapp', estado: 'PENDIENTE', detalle: 'Falta el número de WhatsApp Business (ID del número) y el token en Configuración' };
+    }
+    try {
+      const n = await this.metaGraph.verificarNumeroWhatsApp(a.phoneNumberId, a.tokenApi);
+      return { id: 'whatsapp', estado: 'CONECTADO', detalle: `Número ${n.numero} (${n.nombre})${a.appSecret ? '' : '. Falta el secreto de la app para recibir mensajes'}` };
+    } catch (error) {
+      return { id: 'whatsapp', estado: 'ERROR', detalle: error instanceof Error ? error.message : 'Meta rechazó el número de WhatsApp' };
+    }
   }
 
-  private claude(): Integracion {
-    return process.env.ANTHROPIC_API_KEY
-      ? { id: 'claude', estado: 'CONECTADO', detalle: 'Clave configurada (todavía no se usa: los agentes llegan en el sprint 5)' }
-      : { id: 'claude', estado: 'PENDIENTE', detalle: 'Falta ANTHROPIC_API_KEY y créditos' };
+  /** Comprueba la clave con una consulta gratuita (lista de modelos): no gasta créditos */
+  async claude(): Promise<Integracion> {
+    if (!this.claude_.disponible()) return { id: 'claude', estado: 'PENDIENTE', detalle: 'Falta ANTHROPIC_API_KEY y créditos' };
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/models?limit=1', {
+        headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY as string, 'anthropic-version': '2023-06-01' },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (res.ok) return { id: 'claude', estado: 'CONECTADO', detalle: `Clave válida · modelo ${this.claude_.modelo}` };
+      if (res.status === 401) return { id: 'claude', estado: 'ERROR', detalle: 'Claude rechazó la clave de API (incorrecta o revocada)' };
+      return { id: 'claude', estado: 'ERROR', detalle: `Claude respondió con el error ${res.status}` };
+    } catch {
+      return { id: 'claude', estado: 'ERROR', detalle: 'No se pudo comunicar con Claude' };
+    }
   }
 }

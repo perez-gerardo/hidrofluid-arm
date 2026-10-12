@@ -7,5 +7,6 @@ import { TiempoRealService } from './tiempo-real.service';
 @Module({
   controllers: [TiempoRealController],
   providers: [TiempoRealService, { provide: APP_INTERCEPTOR, useClass: TiempoRealInterceptor }],
+  exports: [TiempoRealService],
 })
 export class TiempoRealModule {}

@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { WhatsappService } from './whatsapp.service';
-import { AbrirConversacionDto, RegistrarMensajeDto } from './dto/whatsapp.dto';
+import { AbrirConversacionDto, EnviarPlantillaDto, RegistrarMensajeDto } from './dto/whatsapp.dto';
 
 @Controller('whatsapp/conversaciones')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -16,6 +16,18 @@ export class WhatsappController {
   @Get()
   listar() {
     return this.whatsapp.listar();
+  }
+
+  // GET /api/v1/whatsapp/conversaciones/estado — qué está conectado (Cloud API, Claude)
+  @Get('estado')
+  estado() {
+    return this.whatsapp.estado();
+  }
+
+  // GET /api/v1/whatsapp/conversaciones/plantillas — plantillas aprobadas de la cuenta
+  @Get('plantillas')
+  plantillas() {
+    return this.whatsapp.plantillas();
   }
 
   // POST /api/v1/whatsapp/conversaciones — abre (o recupera) la conversación de un cliente
@@ -35,5 +47,18 @@ export class WhatsappController {
   @Post(':id/mensajes')
   registrarMensaje(@Param('id') id: string, @Body() dto: RegistrarMensajeDto) {
     return this.whatsapp.registrarMensaje(id, dto);
+  }
+
+  // POST /api/v1/whatsapp/conversaciones/:id/plantilla
+  @Post(':id/plantilla')
+  enviarPlantilla(@Param('id') id: string, @Body() dto: EnviarPlantillaDto) {
+    return this.whatsapp.enviarPlantilla(id, dto);
+  }
+
+  // POST /api/v1/whatsapp/conversaciones/:id/sugerencia — borrador de respuesta escrito por Claude
+  @Post(':id/sugerencia')
+  @HttpCode(HttpStatus.OK)
+  sugerencia(@Param('id') id: string) {
+    return this.whatsapp.sugerirRespuesta(id);
   }
 }

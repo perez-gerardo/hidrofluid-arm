@@ -102,7 +102,7 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Panel titulo="Contactos nuevos · últimos 6 meses" className="xl:col-span-2">
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 300 }}>
               <AreaChart data={datos.porMes}>
                 <defs>
                   <linearGradient id="gLeads" x1="0" y1="0" x2="0" y2="1">
@@ -130,7 +130,7 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
             {fuentes.length === 0 ? (
               <p className="pt-20 text-center text-sm text-text-secondary">Sin contactos todavía.</p>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 300 }}>
                 <PieChart>
                   <Pie data={fuentes} dataKey="valor" nameKey="fuente" innerRadius={55} outerRadius={85} paddingAngle={3}>
                     {fuentes.map((f) => <Cell key={f.fuente} fill={f.color} stroke="none" />)}
@@ -147,7 +147,7 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Panel titulo="Cotizado vs aprobado por mes (S/)" className="xl:col-span-2">
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 300 }}>
               <BarChart data={datos.porMes}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.1)" />
                 <XAxis dataKey="mes" tick={{ fill: '#94A3B8', fontSize: 12 }} />

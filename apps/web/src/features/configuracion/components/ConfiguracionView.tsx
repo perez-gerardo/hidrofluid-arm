@@ -6,6 +6,7 @@ import { Bot, Building2, ChevronRight, Database, Loader2, Mail, Map, Megaphone, 
 import { cachedGet } from '@/lib/api';
 import { LiveBadge, PageHeader, Panel } from '@/components/arm/ui';
 import { cn } from '@/lib/utils';
+import ConexionesMeta from './ConexionesMeta';
 
 type Estado = 'CONECTADO' | 'ERROR' | 'PENDIENTE';
 type IdIntegracion = 'postgres' | 'osm' | 'brevo' | 'meta' | 'whatsapp' | 'claude';
@@ -50,9 +51,9 @@ export default function ConfiguracionView() {
   const [estados, setEstados] = useState<Record<string, EstadoIntegracion> | null>(null);
   const [fallo, setFallo] = useState(false);
 
-  const comprobar = useCallback(async () => {
+  const comprobar = useCallback(async (forzar = false) => {
     try {
-      const { data } = await cachedGet<EstadoIntegracion[]>('/api/v1/integraciones', { ttlMs: 30_000 });
+      const { data } = await cachedGet<EstadoIntegracion[]>('/api/v1/integraciones', { ttlMs: 30_000, force: forzar });
       setEstados(Object.fromEntries(data.map((e) => [e.id, e])));
       setFallo(false);
     } catch {
@@ -61,6 +62,7 @@ export default function ConfiguracionView() {
   }, []);
 
   useEffect(() => { void comprobar(); }, [comprobar]);
+  const recomprobar = useCallback(() => { setEstados(null); void comprobar(true); }, [comprobar]);
 
   const conectadas = estados ? Object.values(estados).filter((e) => e.estado === 'CONECTADO').length : 0;
 
@@ -141,6 +143,8 @@ export default function ConfiguracionView() {
           </div>
         </Panel>
       </div>
+
+      <ConexionesMeta onCambio={recomprobar} />
     </div>
   );
 }

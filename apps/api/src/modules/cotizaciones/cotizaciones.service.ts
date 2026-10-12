@@ -2,10 +2,12 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { EstadoCotizacion, Prisma, TipoComprobante } from '@prisma/client';
 import { siguienteNumero } from '@/common/numeracion';
 import { PrismaService } from '@/modules/prisma/prisma.service';
+import { MetaConversionesService } from '@/modules/meta/meta-conversiones.service';
 import { CreateCotizacionDto, ItemCotizacionDto } from './dto/create-cotizacion.dto';
 import { VistaPreviaCotizacionDto } from './dto/vista-previa-cotizacion.dto';
 import { CotizacionPdfService, DatosPdfCotizacion } from './pdf/cotizacion-pdf.service';
@@ -101,6 +103,7 @@ export class CotizacionesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pdfService: CotizacionPdfService,
+    @Optional() private readonly conversiones?: MetaConversionesService,
   ) {}
 
   async crear(dto: CreateCotizacionDto) {
@@ -279,10 +282,13 @@ export class CotizacionesService {
     if (cotizacion.estado !== EstadoCotizacion.ENVIADA) {
       throw new BadRequestException('Solo se pueden aprobar cotizaciones en estado ENVIADA');
     }
-    return this.prisma.cotizacion.update({
+    const aprobada = await this.prisma.cotizacion.update({
       where: { id },
       data: { estado: EstadoCotizacion.APROBADA },
     });
+    // Si el contacto llegó por un anuncio, Meta se entera de la venta (no bloquea ni falla la aprobación)
+    void this.conversiones?.reportarCompra(id);
+    return aprobada;
   }
 
   // Transición de estado: VENCIDA → ENVIADA con una vigencia nueva (contada desde hoy)

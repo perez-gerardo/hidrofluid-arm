@@ -49,6 +49,9 @@ services:
       # BREVO_FROM_NAME                   (ej: Hidrofluid Service S.A.C.)
       # META_APP_ID                       (Marketing API + WhatsApp Cloud API)
       # META_APP_SECRET
+      # META_SYSTEM_USER_TOKEN / META_AD_ACCOUNT_ID / META_PHONE_NUMBER_ID / META_WABA_ID   (o pégalos en Configuración → Conectar Meta y WhatsApp)
+      # META_DATASET_ID                   (Conversions API, opcional)
+      # ANTHROPIC_API_KEY                 (Claude: borradores y calificación de mensajes)
 
 # ─── Base de datos PostgreSQL ──────────────────────────────────────────────────
 databases:

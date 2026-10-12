@@ -2,11 +2,25 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { randomUUID } from 'node:crypto';
 import { EstadoCotizacion, Prisma } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
-import { CreateCampanaDto, RegistrarMetricaDto, UpdateCampanaDto } from './dto/campana.dto';
+import { MetaCredencialesService } from '@/modules/meta/meta-credenciales.service';
+import { MetaGraphService } from '@/modules/meta/meta-graph.service';
+import { MetaMarketingService } from '@/modules/meta/meta-marketing.service';
+import { CreateCampanaDto, ESTADOS_CAMPANA, RegistrarMetricaDto, UpdateCampanaDto } from './dto/campana.dto';
 
 const DIAS_POR_MES = 30;
 const APROBADAS: EstadoCotizacion[] = [EstadoCotizacion.APROBADA, EstadoCotizacion.CONVERTIDA_OT];
 const PREFIJO_LOCAL = 'LOCAL-';
+const ESTADO_META: Partial<Record<(typeof ESTADOS_CAMPANA)[number], 'ACTIVE' | 'PAUSED' | 'ARCHIVED'>> = {
+  ACTIVA: 'ACTIVE',
+  PAUSADA: 'PAUSED',
+  FINALIZADA: 'ARCHIVED',
+};
+const OBJETIVO_META: Record<string, string> = {
+  MENSAJES: 'OUTCOME_ENGAGEMENT',
+  LEADS: 'OUTCOME_LEADS',
+  CONVERSIONES: 'OUTCOME_SALES',
+  BRANDING: 'OUTCOME_AWARENESS',
+};
 
 export interface CampanaResumen {
   id: string;
@@ -50,7 +64,12 @@ function inicioDeMes(ahora = new Date()) {
 
 @Injectable()
 export class CampanasService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly credenciales: MetaCredencialesService,
+    private readonly marketing: MetaMarketingService,
+    private readonly graph: MetaGraphService,
+  ) {}
 
   /** Campañas con sus métricas del mes en curso y las ventas del CRM atribuidas a cada una */
   async listar(desde: Date = inicioDeMes()): Promise<CampanaResumen[]> {
@@ -135,18 +154,61 @@ export class CampanasService {
     if (!esLocal(actual.externalId) && (dto.plataforma || dto.presupuestoMensual != null || dto.objetivo)) {
       throw new BadRequestException('Esta campaña viene de la plataforma; cambia esos datos allá y se sincronizarán.');
     }
+    if (dto.estado !== undefined && dto.estado !== actual.estado) await this.cambiarEstado(id, dto.estado);
     await this.prisma.campana.update({
       where: { id },
       data: {
         ...(dto.nombre !== undefined && { nombre: dto.nombre.trim() }),
         ...(dto.plataforma !== undefined && { plataforma: dto.plataforma }),
         ...(dto.objetivo !== undefined && { objetivo: dto.objetivo }),
-        ...(dto.estado !== undefined && { estado: dto.estado }),
         ...(dto.presupuestoMensual !== undefined && { presupuestoDiario: redondear2(dto.presupuestoMensual / DIAS_POR_MES) }),
         ...(dto.inicio !== undefined && { inicio: aFecha(dto.inicio) }),
         ...(dto.fin !== undefined && { fin: aFecha(dto.fin) }),
       },
     });
+    return this.obtenerResumen(id);
+  }
+
+  /**
+   * Cambia el estado. En una campaña de Meta primero se pausa/activa allá y solo si Meta acepta se
+   * guarda aquí, para que el sistema nunca diga "pausada" mientras sigue gastando.
+   */
+  async cambiarEstado(id: string, estado: (typeof ESTADOS_CAMPANA)[number]) {
+    const c = await this.buscar(id);
+    if (!esLocal(c.externalId) && c.plataforma === 'META') {
+      const destino = ESTADO_META[estado];
+      if (!destino) throw new BadRequestException('Una campaña de Meta solo puede estar activa, pausada o finalizada.');
+      const a = await this.credenciales.ajustes();
+      if (!a.tokenApi) throw new BadRequestException('Conecta Meta en Configuración para cambiar el estado de esta campaña.');
+      await this.marketing.cambiarEstado(c.externalId, a.tokenApi, destino);
+    }
+    await this.prisma.campana.update({ where: { id }, data: { estado } });
+    return this.obtenerResumen(id);
+  }
+
+  /** Crea en Meta una campaña local (queda pausada allá) y desde entonces se sincroniza con ella */
+  async publicarEnMeta(id: string) {
+    const c = await this.buscar(id);
+    if (!esLocal(c.externalId)) throw new ConflictException('Esta campaña ya está en Meta.');
+    if (c.plataforma !== 'META') throw new BadRequestException('Solo se pueden publicar campañas de Meta.');
+    const a = await this.credenciales.ajustes();
+    if (!a.adAccountId || !a.tokenApi) {
+      throw new BadRequestException('Conecta Meta en Configuración (cuenta publicitaria y token) para publicar campañas.');
+    }
+    const cuenta = await this.graph.verificarCuentaPublicitaria(a.adAccountId, a.tokenApi);
+    if (cuenta.moneda !== c.moneda) {
+      throw new BadRequestException(`La cuenta publicitaria cobra en ${cuenta.moneda} y la campaña está en ${c.moneda}.`);
+    }
+    const externalId = await this.marketing.crearCampana(a.adAccountId, a.tokenApi, {
+      nombre: c.nombre,
+      objetivo: OBJETIVO_META[c.objetivo ?? 'MENSAJES'] ?? 'OUTCOME_ENGAGEMENT',
+      presupuestoDiarioCentimos: Math.round(aNumero(c.presupuestoDiario) * 100),
+    });
+    // Las métricas ya cargadas a mano pasan a colgar del id real de Meta
+    await this.prisma.$transaction([
+      this.prisma.metricaDiaria.updateMany({ where: { campanaId: id }, data: { entidadId: externalId } }),
+      this.prisma.campana.update({ where: { id }, data: { externalId, estado: 'PAUSADA', sincronizadaAt: new Date() } }),
+    ]);
     return this.obtenerResumen(id);
   }
 

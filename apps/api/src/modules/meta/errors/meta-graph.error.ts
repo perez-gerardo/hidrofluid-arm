@@ -1,11 +1,16 @@
-/** Error de Meta Graph API ya traducido a un mensaje legible en español */
-export class MetaGraphError extends Error {
+import { HttpException, HttpStatus } from '@nestjs/common';
+
+/**
+ * Error de Meta Graph API ya traducido a un mensaje legible en español. Es una HttpException (502: el fallo
+ * está en el servicio externo) para que el usuario vea el motivo y no un "Error interno" genérico.
+ */
+export class MetaGraphError extends HttpException {
   constructor(
     message: string,
     public readonly codigoMeta?: number,
     public readonly subcodigoMeta?: number,
   ) {
-    super(message);
+    super(message, HttpStatus.BAD_GATEWAY);
     this.name = 'MetaGraphError';
   }
 

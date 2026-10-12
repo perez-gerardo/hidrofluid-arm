@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
 import { Rol } from '@prisma/client';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
@@ -6,6 +6,7 @@ import { Roles } from '@/common/decorators/roles.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { UsuarioAutenticado } from '@/modules/auth/interfaces/jwt-payload.interface';
 import { AgentesService } from './agentes.service';
+import { AprobarPropuestaDto } from './dto/aprobar-propuesta.dto';
 
 @Controller('agentes')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -34,8 +35,8 @@ export class AgentesController {
 
   @Post('propuestas/:id/aprobar')
   @HttpCode(HttpStatus.OK)
-  aprobar(@Param('id') id: string, @CurrentUser() usuario: UsuarioAutenticado) {
-    return this.agentes.aprobar(id, usuario);
+  aprobar(@Param('id') id: string, @Body() dto: AprobarPropuestaDto, @CurrentUser() usuario: UsuarioAutenticado) {
+    return this.agentes.aprobar(id, usuario, dto.texto);
   }
 
   @Post('propuestas/:id/rechazar')

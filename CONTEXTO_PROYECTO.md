@@ -608,3 +608,11 @@ Estas cosas **no están en GitHub** y se pierden si no las respaldas:
 - Endpoints nuevos (todos ADMIN/GERENTE): `/campanas` (CRUD, `/metricas`, `/rendimiento`, `/:id/metricas`), `/whatsapp/conversaciones` (bandeja, abrir, registrar mensajes), `/agentes` (`ejecutar`, `propuestas`, `resumen`, `propuestas/:id/aprobar|rechazar`).
 - Agentes = reglas de negocio (`reglas-v1`); WhatsApp = registro + enlace `wa.me`; Campañas = carga manual de métricas hasta conectar Meta.
 - Tests: 99 unitarios + 118 e2e.
+
+## Integraciones listas para claves (2026-10-11, parte 2)
+- Ver `GUIA_CONEXIONES.md`: qué clave activa qué y dónde se pega (Configuración → Conectar Meta y WhatsApp, o variables de Render).
+- Código nuevo: `modules/ai` (Claude), `modules/webhooks` (receptor de Meta), `modules/meta/meta-marketing.service.ts` y `meta-conversiones.service.ts`, `modules/campanas/campanas-sync.service.ts`, `modules/whatsapp/whatsapp-cloud.service.ts`.
+- Endpoints nuevos: `POST /campanas/sincronizar`, `POST /campanas/:id/publicar`, `GET /whatsapp/conversaciones/estado|plantillas`, `POST /whatsapp/conversaciones/:id/plantilla|sugerencia`, `GET|POST /webhooks/meta` (público, firmado).
+- Variables nuevas (todas opcionales): `META_SYSTEM_USER_TOKEN`, `META_AD_ACCOUNT_ID`, `META_PHONE_NUMBER_ID`, `META_WABA_ID`, `META_DATASET_ID`, `META_WEBHOOK_VERIFY_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`.
+- La API arranca con `rawBody: true` (necesario para validar la firma de los webhooks).
+- Tests: 121 unitarios + 135 e2e.

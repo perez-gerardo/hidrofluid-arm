@@ -10,7 +10,7 @@ import { ResponseInterceptor } from '../../src/common/interceptors/response.inte
 // para que las pruebas E2E vean exactamente el mismo comportamiento que producción.
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication({ rawBody: true });
 
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
