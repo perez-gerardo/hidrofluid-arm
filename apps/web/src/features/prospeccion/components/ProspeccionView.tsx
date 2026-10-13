@@ -241,7 +241,7 @@ export default function ProspeccionView() {
           <MapaProspectos
             centro={resultado?.centro ?? null}
             miUbicacion={miUbicacion}
-            radioMetros={resultado?.radioMetros ?? radioKm * 1000}
+            radioMetros={radioKm * 1000}
             negocios={negocios}
             rubros={rubros}
             seleccion={seleccion}

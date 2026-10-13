@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import L from 'leaflet';
-import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { Circle, CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { IconType } from 'react-icons';
 import { iconoDeRubro } from './iconosRubro';
 import type { NegocioEncontrado } from '@/types/domain';
@@ -30,14 +30,26 @@ interface Props {
   onToggle: (osmId: string) => void;
 }
 
-function Encuadre({ centro, radioMetros }: { centro: { lat: number; lng: number } | null; radioMetros: number }) {
+function Encuadre({ centro, radioMetros }: { centro: { lat: number; lng: number }; radioMetros: number }) {
   const map = useMap();
   useEffect(() => {
-    if (!centro) return;
-    const zoom = radioMetros <= 3000 ? 14 : radioMetros <= 7000 ? 13 : radioMetros <= 12000 ? 12 : 11;
-    map.flyTo([centro.lat, centro.lng], zoom, { duration: 0.6 });
-  }, [centro, radioMetros, map]);
+    // Encuadra el círculo completo para que se vea el alcance real, sin importar el radio elegido
+    const dLat = radioMetros / 111_320;
+    const dLng = radioMetros / (111_320 * Math.cos((centro.lat * Math.PI) / 180));
+    map.flyToBounds(L.latLngBounds([centro.lat - dLat, centro.lng - dLng], [centro.lat + dLat, centro.lng + dLng]), { padding: [24, 24], duration: 0.6 });
+  }, [centro.lat, centro.lng, radioMetros, map]);
   return null;
+}
+
+/** Punto en el borde este del círculo, donde va la etiqueta con el radio */
+function bordeEste(centro: { lat: number; lng: number }, radioMetros: number): [number, number] {
+  const metrosPorGradoLng = 111_320 * Math.cos((centro.lat * Math.PI) / 180);
+  return [centro.lat, centro.lng + radioMetros / metrosPorGradoLng];
+}
+
+function etiquetaRadio(radioMetros: number) {
+  const km = radioMetros / 1000;
+  return `${Number.isInteger(km) ? km : km.toFixed(1)} km`;
 }
 
 function EnfocarActivo({ negocio }: { negocio: NegocioEncontrado | undefined }) {
@@ -75,6 +87,9 @@ function crearIcono(Icono: IconType, color: string, elegido: boolean, activo: bo
 
 export default function MapaProspectos({ centro, miUbicacion, radioMetros, negocios, rubros, seleccion, activoId, onToggle }: Props) {
   const activo = negocios.find((n) => n.osmId === activoId);
+  // Sin búsqueda previa el círculo se dibuja alrededor de tu ubicación (si la compartiste) o de la sede
+  const centroCirculo = centro ?? miUbicacion ?? SEDE;
+  const borde = bordeEste(centroCirculo, radioMetros);
 
   return (
     <MapContainer center={[SEDE.lat, SEDE.lng]} zoom={12} scrollWheelZoom className="h-full w-full" style={{ minHeight: 420 }}>
@@ -82,16 +97,21 @@ export default function MapaProspectos({ centro, miUbicacion, radioMetros, negoc
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <Encuadre centro={centro ?? miUbicacion} radioMetros={radioMetros} />
+      <Encuadre centro={centroCirculo} radioMetros={radioMetros} />
       <EnfocarActivo negocio={activo} />
 
-      {centro && (
-        <Circle
-          center={[centro.lat, centro.lng]}
-          radius={radioMetros}
-          pathOptions={{ color: '#3B82F6', weight: 1, fillOpacity: 0.05 }}
-        />
-      )}
+      {/* Área que se va a escanear: círculo azul translúcido con la medida del radio, como en los anuncios de Facebook */}
+      <Circle
+        center={[centroCirculo.lat, centroCirculo.lng]}
+        radius={radioMetros}
+        pathOptions={{ color: '#1877F2', weight: 2, fillColor: '#1877F2', fillOpacity: 0.14 }}
+      />
+      <Polyline positions={[[centroCirculo.lat, centroCirculo.lng], borde]} pathOptions={{ color: '#1877F2', weight: 2, dashArray: '6 6' }} />
+      <CircleMarker center={borde} radius={6} pathOptions={{ color: '#FFFFFF', weight: 2, fillColor: '#1877F2', fillOpacity: 1 }}>
+        <Tooltip permanent direction="top" offset={[0, -6]}>
+          <strong>Radio {etiquetaRadio(radioMetros)}</strong>
+        </Tooltip>
+      </CircleMarker>
 
       <CircleMarker center={[SEDE.lat, SEDE.lng]} radius={9} pathOptions={{ color: '#1D4ED8', fillColor: '#3B82F6', fillOpacity: 1, weight: 3 }}>
         <Tooltip direction="top" permanent>Sede Hidrofluid</Tooltip>
