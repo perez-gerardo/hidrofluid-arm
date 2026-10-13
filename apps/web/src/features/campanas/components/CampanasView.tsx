@@ -6,6 +6,7 @@ import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, Panel, StatCard, useToast } from '@/components/arm/ui';
 import { ClicsPorDia, GastoVsLeadsBarras } from '@/components/arm/graficos-dinamicos';
+import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
 import { compacto, soles, soles2, cn, mensajeDeError } from '@/lib/utils';
 
 export type EstadoCampana = 'ACTIVA' | 'PAUSADA' | 'FINALIZADA' | 'BORRADOR';
@@ -82,6 +83,7 @@ export default function CampanasView() {
   useTiempoReal(['campanas'], () => void cargar());
 
   const filtradas = campanas.filter((c) => (estado === 'TODAS' || c.estado === estado) && (plataforma === 'TODAS' || c.plataforma === plataforma));
+  const pag = usePaginacion(filtradas, `${estado}|${plataforma}`);
   const detalle = campanas.find((c) => c.id === detalleId) ?? null;
   const totales = useMemo(() => {
     const gastado = campanas.reduce((a, c) => a + c.gastado, 0);
@@ -217,7 +219,7 @@ export default function CampanasView() {
                   </td>
                 </tr>
               )}
-              {filtradas.map((c) => {
+              {pag.visibles.map((c) => {
                 const ctr = c.impresiones ? (c.clics / c.impresiones) * 100 : 0;
                 const cpc = c.clics ? c.gastado / c.clics : 0;
                 const roas = c.gastado ? c.ingresos / c.gastado : 0;
@@ -267,6 +269,7 @@ export default function CampanasView() {
             </tbody>
           </table>
         </div>
+        {!cargando && <Paginacion className="border-t border-border-subtle px-4" pagina={pag.pagina} totalPaginas={pag.totalPaginas} total={pag.total} onCambiar={pag.setPagina} etiqueta="campañas" />}
       </div>
       <p className="text-xs text-text-secondary">
         ROAS = ventas aprobadas en el CRM de los contactos que trajo la campaña ÷ gasto del mes. No depende de lo que reporte Meta.

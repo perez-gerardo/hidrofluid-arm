@@ -8,6 +8,7 @@ import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, Panel, StatCard } from '@/components/arm/ui';
 import { GastoVsLeadsArea, LeadsPorCampana } from '@/components/arm/graficos-dinamicos';
 import { compacto, soles, soles2, cn } from '@/lib/utils';
+import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
 import type { Campana } from '@/features/campanas/components/CampanasView';
 
 interface MetricaDia {
@@ -62,6 +63,7 @@ export default function MetaAdsView() {
   const hayDatos = gasto > 0 || impresiones > 0;
 
   const delPeriodo = campanas.filter((c) => c.plataforma === 'META' && (c.gastado > 0 || c.impresiones > 0));
+  const pag = usePaginacion(delPeriodo, dias);
   const porCampana = delPeriodo.map((c) => ({ nombre: c.nombre.split('·')[0].trim().slice(0, 22), Leads: c.leads }));
 
   return (
@@ -145,7 +147,7 @@ export default function MetaAdsView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle">
-                  {delPeriodo.map((c) => {
+                  {pag.visibles.map((c) => {
                     const roas = c.gastado ? c.ingresos / c.gastado : 0;
                     return (
                       <tr key={c.id}>
@@ -164,6 +166,7 @@ export default function MetaAdsView() {
                 </tbody>
               </table>
             </div>
+            {delPeriodo.length > 0 && <Paginacion pagina={pag.pagina} totalPaginas={pag.totalPaginas} total={pag.total} onCambiar={pag.setPagina} etiqueta="campañas" />}
           </Panel>
         </>
       )}

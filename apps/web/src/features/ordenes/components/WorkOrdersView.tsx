@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { AlertCircle, CheckCircle2, Clock, LayoutGrid, List, Loader2, MoreVertical, Plus, Save, X } from 'lucide-react';
 import { aInputLocal, cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet } from '@/lib/api';
+import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import type { Cotizacion, EstadoOT, OrdenTrabajo, Prioridad, User } from '@/types/domain';
 
@@ -418,6 +419,15 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
     if (searchParams.get('accion') === 'nueva') setMostrarModal(true);
   }, [searchParams]);
 
+  // El buscador del encabezado enlaza con /ordenes?id=… para abrir esa orden
+  const idEnlace = searchParams.get('id');
+  const abiertaPorEnlace = useRef<string | null>(null);
+  useEffect(() => {
+    if (!idEnlace || abiertaPorEnlace.current === idEnlace) return;
+    const orden = ordenes.find((o) => o.id === idEnlace);
+    if (orden) { abiertaPorEnlace.current = idEnlace; setOrdenSeleccionada(orden); }
+  }, [idEnlace, ordenes]);
+
   const ordenesFiltradas = useMemo(
     () => ordenes.filter((orden) => {
       if (tecnicoIdFiltro && orden.tecnicoId !== tecnicoIdFiltro) return false;
@@ -427,6 +437,8 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
     }),
     [estadoFiltro, ordenes, tecnicoIdFiltro]
   );
+
+  const pag = usePaginacion(ordenesFiltradas, `${estadoFiltro}|${tecnicoIdFiltro ?? ''}`);
 
   const upsertOrden = (orden: OrdenTrabajo) => {
     setOrdenes((actuales) => {
@@ -496,7 +508,7 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
                 ) : ordenesFiltradas.length === 0 ? (
                   <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary text-sm">Sin órdenes de trabajo</td></tr>
                 ) : (
-                  ordenesFiltradas.map((orden) => {
+                  pag.visibles.map((orden) => {
                     const cfg = estadoConfig[orden.estado];
                     const Icon = cfg.icon;
                     return (
@@ -519,6 +531,7 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
               </tbody>
             </table>
           </div>
+          {!cargando && <Paginacion className="border-t border-border-subtle px-6" pagina={pag.pagina} totalPaginas={pag.totalPaginas} total={pag.total} onCambiar={pag.setPagina} etiqueta="órdenes" />}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">

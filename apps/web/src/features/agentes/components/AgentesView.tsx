@@ -6,6 +6,7 @@ import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, Panel, useToast } from '@/components/arm/ui';
 import { cn, legible, mensajeDeError } from '@/lib/utils';
+import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
 
 type AgenteId = 'calificacion' | 'seguimiento' | 'reactivacion' | 'meta' | 'atencion';
 
@@ -93,6 +94,8 @@ export default function AgentesView() {
   const [decidiendo, setDecidiendo] = useState<string | null>(null);
   const [textos, setTextos] = useState<Record<string, string>>({});
   const [claudeConectado, setClaudeConectado] = useState(false);
+  const pagPropuestas = usePaginacion(propuestas ?? []);
+  const pagActividad = usePaginacion(resumen?.actividad ?? []);
 
   const cargar = useCallback(async () => {
     try {
@@ -225,7 +228,7 @@ export default function AgentesView() {
             </div>
           )}
           <div className="space-y-3">
-            {propuestas?.map((p) => {
+            {pagPropuestas.visibles.map((p) => {
               const a = agentePorId[p.agente];
               return (
                 <div key={p.id} className="rounded-xl border border-border-subtle p-4 transition-colors hover:border-brand-copper/40">
@@ -269,12 +272,13 @@ export default function AgentesView() {
               );
             })}
           </div>
+          {propuestas && propuestas.length > 0 && <Paginacion pagina={pagPropuestas.pagina} totalPaginas={pagPropuestas.totalPaginas} total={pagPropuestas.total} onCambiar={pagPropuestas.setPagina} etiqueta="propuestas" />}
         </Panel>
 
         <Panel titulo="Decisiones recientes">
           {resumen?.actividad.length === 0 && <p className="py-6 text-center text-sm text-text-secondary">Aún no has aprobado ni rechazado propuestas.</p>}
           <ul className="space-y-3">
-            {resumen?.actividad.map((e) => {
+            {pagActividad.visibles.map((e) => {
               const a = agentePorId[e.agente];
               return (
                 <li key={e.id} className="flex gap-3">
@@ -290,6 +294,7 @@ export default function AgentesView() {
               );
             })}
           </ul>
+          {resumen && resumen.actividad.length > 0 && <Paginacion compacto pagina={pagActividad.pagina} totalPaginas={pagActividad.totalPaginas} total={pagActividad.total} onCambiar={pagActividad.setPagina} etiqueta="decisiones" />}
         </Panel>
       </div>
 

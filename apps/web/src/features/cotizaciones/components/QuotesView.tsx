@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   ArrowRight,
@@ -13,6 +14,7 @@ import {
   Loader2,
   Printer,
   RefreshCw,
+  Search,
   Send,
   ThumbsDown,
   Trash2,
@@ -21,6 +23,7 @@ import {
 } from 'lucide-react';
 import { aInputLocal, cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet } from '@/lib/api';
+import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import type { Cotizacion, EstadoCotizacion, Prioridad, User } from '@/types/domain';
 
@@ -462,6 +465,14 @@ export default function QuotesView() {
   const [aprobarCotizacion, setAprobarCotizacion] = useState<Cotizacion | null>(null);
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
+  const searchParams = useSearchParams();
+  const [busqueda, setBusqueda] = useState(() => searchParams.get('buscar') ?? '');
+
+  // El buscador del encabezado enlaza con /cotizaciones?buscar=…, también cuando ya estás en esta página
+  useEffect(() => {
+    const texto = searchParams.get('buscar');
+    if (texto !== null) setBusqueda(texto);
+  }, [searchParams]);
 
   const cargar = useCallback(async (opciones?: { silencioso?: boolean }) => {
     if (!opciones?.silencioso) setCargando(true);
@@ -495,10 +506,18 @@ export default function QuotesView() {
     RECHAZADA: cotizaciones.filter((c) => c.estado === 'RECHAZADA').length,
   }), [cotizaciones]);
 
-  const filtradas = useMemo(
-    () => filtro === 'TODAS' ? cotizaciones : cotizaciones.filter((c) => c.estado === filtro),
-    [cotizaciones, filtro],
-  );
+  // Busca por empresa/cliente (nombre, RUC, DNI) o por código de cotización, sin tildes ni mayúsculas
+  const filtradas = useMemo(() => {
+    const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const q = norm(busqueda.trim());
+    return cotizaciones.filter((c) => {
+      if (filtro !== 'TODAS' && c.estado !== filtro) return false;
+      if (!q) return true;
+      const campos = [c.numero, c.cliente?.nombre, c.cliente?.ruc, c.cliente?.dni, c.orden?.numero];
+      return campos.some((campo) => campo && norm(campo).includes(q));
+    });
+  }, [cotizaciones, filtro, busqueda]);
+  const { visibles, pagina, setPagina, totalPaginas, total } = usePaginacion(filtradas, `${filtro}|${busqueda}`);
 
   const accionEstado = async (id: string, endpoint: 'enviar' | 'rechazar' | 'reabrir' | 'renovar', texto: string) => {
     setProcesando(id);
@@ -641,6 +660,24 @@ export default function QuotesView() {
         </div>
       )}
 
+      {/* Búsqueda por empresa o código */}
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
+        <input
+          type="text"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Buscar por empresa o código de cotización (COT-2026-009)…"
+          aria-label="Buscar cotizaciones por empresa o código"
+          className="w-full rounded-xl border border-border-subtle bg-white/5 py-2 pl-10 pr-10 text-sm transition-colors focus:border-brand-copper/50 focus:outline-none"
+        />
+        {busqueda && (
+          <button type="button" onClick={() => setBusqueda('')} aria-label="Limpiar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-text-secondary hover:bg-white/5">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+
       {/* Filtros */}
       <div className="flex flex-wrap gap-2">
         {FILTROS.map((f) => (
@@ -666,14 +703,16 @@ export default function QuotesView() {
         <div className="glass-card flex flex-col items-center justify-center py-16 text-text-secondary">
           <FileText className="mb-3 h-12 w-12 opacity-20" />
           <p className="text-sm">
-            {filtro === 'TODAS'
-              ? 'No hay cotizaciones. Crea la primera desde la ficha de un cliente.'
-              : 'No hay cotizaciones en este estado.'}
+            {busqueda.trim()
+              ? `Sin resultados para «${busqueda.trim()}».`
+              : filtro === 'TODAS'
+                ? 'No hay cotizaciones. Crea la primera desde la ficha de un cliente.'
+                : 'No hay cotizaciones en este estado.'}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filtradas.map((cotizacion) => (
+          {visibles.map((cotizacion) => (
             <CotizacionCard
               key={cotizacion.id}
               cotizacion={cotizacion}
@@ -690,6 +729,8 @@ export default function QuotesView() {
           ))}
         </div>
       )}
+
+      {!cargando && <Paginacion pagina={pagina} totalPaginas={totalPaginas} total={total} onCambiar={setPagina} etiqueta="cotizaciones" />}
 
       {/* Modal aprobar → crear OT */}
       {aprobarCotizacion && (

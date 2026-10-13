@@ -2,7 +2,11 @@
 
 import 'leaflet/dist/leaflet.css';
 import { useEffect } from 'react';
-import { Circle, CircleMarker, MapContainer, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { renderToStaticMarkup } from 'react-dom/server';
+import L from 'leaflet';
+import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import type { IconType } from 'react-icons';
+import { iconoDeRubro } from './iconosRubro';
 import type { NegocioEncontrado } from '@/types/domain';
 
 export const SEDE = { lat: -12.0433, lng: -76.9619 };
@@ -19,6 +23,8 @@ interface Props {
   miUbicacion: { lat: number; lng: number } | null;
   radioMetros: number;
   negocios: NegocioEncontrado[];
+  /** Rubros del catálogo, para elegir el ícono de cada negocio según su tipo */
+  rubros: { id: string; nombre: string }[];
   seleccion: Set<string>;
   activoId: string | null;
   onToggle: (osmId: string) => void;
@@ -42,7 +48,32 @@ function EnfocarActivo({ negocio }: { negocio: NegocioEncontrado | undefined }) 
   return null;
 }
 
-export default function MapaProspectos({ centro, miUbicacion, radioMetros, negocios, seleccion, activoId, onToggle }: Props) {
+/** Marcador circular del color del puntaje, con el ícono del rubro dentro; el contorno oscuro marca los elegidos */
+function crearIcono(Icono: IconType, color: string, elegido: boolean, activo: boolean, enCrm: boolean) {
+  const tam = activo ? 38 : 30;
+  const html = renderToStaticMarkup(
+    <div
+      style={{
+        width: tam,
+        height: tam,
+        borderRadius: '9999px',
+        background: color,
+        opacity: enCrm ? 0.45 : 1,
+        border: elegido ? '3px solid #111827' : '2px solid #FFFFFF',
+        boxShadow: '0 1px 4px rgba(0,0,0,.45)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: '#FFFFFF',
+      }}
+    >
+      <Icono size={activo ? 18 : 14} />
+    </div>,
+  );
+  return L.divIcon({ html, className: 'marcador-rubro', iconSize: [tam, tam], iconAnchor: [tam / 2, tam / 2], popupAnchor: [0, -tam / 2] });
+}
+
+export default function MapaProspectos({ centro, miUbicacion, radioMetros, negocios, rubros, seleccion, activoId, onToggle }: Props) {
   const activo = negocios.find((n) => n.osmId === activoId);
 
   return (
@@ -74,24 +105,18 @@ export default function MapaProspectos({ centro, miUbicacion, radioMetros, negoc
 
       {negocios.map((n) => {
         const elegido = seleccion.has(n.osmId);
-        const color = colorPuntaje(n.puntaje);
+        const { icono, etiqueta } = iconoDeRubro(n.rubro, rubros);
         return (
-          <CircleMarker
+          <Marker
             key={n.osmId}
-            center={[n.lat, n.lng]}
-            radius={n.osmId === activoId ? 11 : 7}
-            pathOptions={{
-              color: elegido ? '#111827' : color,
-              weight: elegido ? 3 : 1.5,
-              fillColor: color,
-              fillOpacity: n.yaEnCrm ? 0.35 : 0.85,
-            }}
+            position={[n.lat, n.lng]}
+            icon={crearIcono(icono, colorPuntaje(n.puntaje), elegido, n.osmId === activoId, n.yaEnCrm)}
             eventHandlers={{ click: () => !n.yaEnCrm && onToggle(n.osmId) }}
           >
             <Popup>
               <strong>{n.nombre}</strong>
               <br />
-              {n.distrito ?? 'Distrito sin dato'} · a {n.distanciaKm} km
+              {etiqueta} · {n.distrito ?? 'Distrito sin dato'} · a {n.distanciaKm} km
               <br />
               Puntaje: <strong>{n.puntaje}</strong>/50{n.yaEnCrm ? ' · ya está en el CRM' : ''}
               {n.telefono && (
@@ -100,7 +125,7 @@ export default function MapaProspectos({ centro, miUbicacion, radioMetros, negoc
                 </>
               )}
             </Popup>
-          </CircleMarker>
+          </Marker>
         );
       })}
     </MapContainer>

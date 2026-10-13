@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckSquare, Crosshair, Globe, Loader2, MapPin, Phone, Search, Send, Square, X } from 'lucide-react';
 import api, { clearApiCache } from '@/lib/api';
 import { cn, mensajeDeError } from '@/lib/utils';
+import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
+import { iconoDeRubro } from './iconosRubro';
 import type { ResultadoBusquedaGeo } from '@/types/domain';
 
 const MapaProspectos = dynamic(() => import('./MapaProspectos'), {
@@ -56,6 +58,7 @@ export default function ProspeccionView() {
   }, []);
 
   const negocios = useMemo(() => resultado?.negocios ?? [], [resultado]);
+  const pag = usePaginacion(negocios, resultado?.busquedaId);
   const calificados = negocios.filter((n) => n.puntaje >= PUNTAJE_CALIFICADO && !n.yaEnCrm);
   const rubroActual = rubros.find((r) => r.id === rubro);
 
@@ -240,6 +243,7 @@ export default function ProspeccionView() {
             miUbicacion={miUbicacion}
             radioMetros={resultado?.radioMetros ?? radioKm * 1000}
             negocios={negocios}
+            rubros={rubros}
             seleccion={seleccion}
             activoId={activoId}
             onToggle={alternar}
@@ -276,8 +280,9 @@ export default function ProspeccionView() {
                 Elige una ubicación y un tipo de negocio para empezar.
               </li>
             )}
-            {negocios.map((n) => {
+            {pag.visibles.map((n) => {
               const elegido = seleccion.has(n.osmId);
+              const { icono: IconoRubro, etiqueta } = iconoDeRubro(n.rubro, rubros);
               return (
                 <li
                   key={n.osmId}
@@ -295,7 +300,7 @@ export default function ProspeccionView() {
                     </button>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-sm font-semibold text-text-primary">{n.nombre}</p>
+                        <p className="flex min-w-0 items-center gap-2 truncate text-sm font-semibold text-text-primary"><IconoRubro className="h-3.5 w-3.5 shrink-0 text-brand-copper" aria-label={etiqueta} title={etiqueta} /><span className="truncate">{n.nombre}</span></p>
                         <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-bold', colorBadge(n.puntaje))}>
                           {n.puntaje}/50
                         </span>
@@ -330,6 +335,8 @@ export default function ProspeccionView() {
               );
             })}
           </ul>
+
+          {negocios.length > 0 && <Paginacion compacto className="border-t border-border-subtle px-4" pagina={pag.pagina} totalPaginas={pag.totalPaginas} total={pag.total} onCambiar={pag.setPagina} etiqueta="negocios" />}
 
           <div className="flex items-center justify-between gap-3 border-t border-border-subtle px-4 py-3">
             <p className="text-xs text-text-secondary">{seleccion.size} seleccionado(s)</p>

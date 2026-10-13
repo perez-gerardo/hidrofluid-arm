@@ -8,6 +8,7 @@ import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, useToast } from '@/components/arm/ui';
 import { TEMPERATURA, temperaturaDe } from '@/lib/temperatura';
 import { cn, mensajeDeError } from '@/lib/utils';
+import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
 import type { Cliente } from '@/types/domain';
 
 interface ClienteChat {
@@ -118,6 +119,7 @@ export default function WhatsAppView() {
     () => (conversaciones ?? []).filter((c) => c.cliente.nombre.toLowerCase().includes(buscar.toLowerCase())),
     [conversaciones, buscar],
   );
+  const pagLista = usePaginacion(lista, buscar);
 
   const abierta = detalle && detalle.id === activaId ? detalle : null;
 
@@ -160,7 +162,7 @@ export default function WhatsAppView() {
             {conversaciones && conversaciones.length > 0 && lista.length === 0 && (
               <li className="p-6 text-center text-sm text-text-secondary">Ninguna conversación coincide.</li>
             )}
-            {lista.map((c) => {
+            {pagLista.visibles.map((c) => {
               const temp = temperaturaDe(c.cliente.puntaje);
               return (
                 <li key={c.id}>
@@ -186,6 +188,7 @@ export default function WhatsAppView() {
               );
             })}
           </ul>
+          {lista.length > 0 && <Paginacion compacto className="border-t border-border-subtle px-3" pagina={pagLista.pagina} totalPaginas={pagLista.totalPaginas} total={pagLista.total} onCambiar={pagLista.setPagina} etiqueta="chats" />}
         </aside>
 
         <section className="flex min-h-0 flex-col">
@@ -375,7 +378,9 @@ function NuevaConversacion({ onClose, onAbierta }: { onClose: () => void; onAbie
       .catch(() => setClientes([]));
   }, []);
 
-  const visibles = (clientes ?? []).filter((c) => c.nombre.toLowerCase().includes(q.toLowerCase())).slice(0, 50);
+  const coincidencias = (clientes ?? []).filter((c) => c.nombre.toLowerCase().includes(q.toLowerCase()));
+  const pagModal = usePaginacion(coincidencias, q);
+  const visibles = pagModal.visibles;
 
   const abrir = async (c: Cliente) => {
     setAbriendo(c.id);
@@ -414,6 +419,7 @@ function NuevaConversacion({ onClose, onAbierta }: { onClose: () => void; onAbie
             </li>
           ))}
         </ul>
+        {coincidencias.length > 0 && <Paginacion compacto className="border-t border-border-subtle px-5" pagina={pagModal.pagina} totalPaginas={pagModal.totalPaginas} total={pagModal.total} onCambiar={pagModal.setPagina} etiqueta="clientes" />}
       </div>
     </div>
   );

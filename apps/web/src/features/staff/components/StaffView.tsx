@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import api, { cachedGet } from '@/lib/api';
 import { mensajeDeError } from '@/lib/utils';
 import { useTiempoReal } from '@/lib/tiempo-real';
+import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
 import type { Rol, User } from '@/types/domain';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -486,6 +487,7 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
   const activos = workers.filter((w) => w.activo);
   const inactivos = workers.filter((w) => !w.activo);
   const lista = tab === 'activos' ? activos : inactivos;
+  const pag = usePaginacion(lista, tab);
 
   return (
     <div className="space-y-6">
@@ -541,7 +543,7 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {lista.map((w) => (
+          {pag.visibles.map((w) => (
             <UserCard
               key={w.id}
               worker={w}
@@ -555,6 +557,8 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
           ))}
         </div>
       )}
+
+      {!loading && <Paginacion pagina={pag.pagina} totalPaginas={pag.totalPaginas} total={pag.total} onCambiar={pag.setPagina} etiqueta="usuarios" />}
 
       {/* Modals */}
       {showCrear && (

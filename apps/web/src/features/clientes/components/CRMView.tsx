@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, ArrowRight, Building2, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Search, Trash2, User, X } from 'lucide-react';
 import { cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet, clearApiCache } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
+import Paginacion, { POR_PAGINA } from '@/components/ui/Paginacion';
 import type { Cliente, EtapaComercial, TipoCliente } from '@/types/domain';
 
 const ETAPAS: { valor: EtapaComercial; etiqueta: string; singular: string; clase: string }[] = [
@@ -224,6 +225,7 @@ export default function CRMView() {
   const [clienteAccion, setClienteAccion] = useState<Cliente | null>(null);
   const [accion, setAccion] = useState<'detalle' | 'opciones' | null>(null);
   const [mensaje, setMensaje] = useState('');
+  const searchParams = useSearchParams();
   const [etapaFiltro, setEtapaFiltro] = useState<'TODAS' | EtapaComercial>('TODAS');
   const [conteo, setConteo] = useState<Record<EtapaComercial, number> | null>(null);
 
@@ -265,7 +267,7 @@ export default function CRMView() {
       if (tipoFiltro !== 'TODOS') params.set('tipoCliente', tipoFiltro);
       if (etapaFiltro !== 'TODAS') params.set('etapa', etapaFiltro);
       params.set('pagina', String(pagina));
-      params.set('limite', '20');
+      params.set('limite', String(POR_PAGINA));
       const { data } = await cachedGet<ListaClientes>(`/api/v1/clientes?${params}`, {
         ttlMs: 20_000,
       });
@@ -313,15 +315,15 @@ export default function CRMView() {
   // Enlaces que traen datos en la dirección: /clientes?id=… (Calendario) abre la ficha de ese cliente, y
   // /clientes?buscar=… (buscador del encabezado) llega con la búsqueda ya aplicada
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = searchParams;
     const texto = params.get('buscar');
-    if (texto) { setBuscandoInput(texto); setBuscar(texto); }
+    if (texto) { setBuscandoInput(texto); setBuscar(texto); setPagina(1); }
     const id = params.get('id');
     if (!id) return;
     api.get<Cliente>(`/api/v1/clientes/${id}`)
       .then(({ data }) => { setClienteAccion(data); setAccion('detalle'); })
       .catch(() => setMensaje('No se encontró el cliente de ese enlace.'));
-  }, []);
+  }, [searchParams]);
 
   const abrirAccion = (cliente: Cliente, tipo: 'detalle' | 'opciones') => {
     setClienteAccion(cliente);
@@ -443,15 +445,7 @@ export default function CRMView() {
           </table>
         </div>
 
-        {totalPaginas > 1 && (
-          <div className="px-6 py-4 border-t border-border-subtle flex items-center justify-between">
-            <p className="text-sm text-text-secondary">Página {pagina} de {totalPaginas}</p>
-            <div className="flex gap-2">
-              <button onClick={() => setPagina((p) => Math.max(1, p - 1))} disabled={pagina === 1} className="px-3 py-1.5 text-sm rounded-lg border border-border-subtle text-text-secondary disabled:opacity-40 hover:bg-white/5 transition-colors">Anterior</button>
-              <button onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))} disabled={pagina === totalPaginas} className="px-3 py-1.5 text-sm rounded-lg border border-border-subtle text-text-secondary disabled:opacity-40 hover:bg-white/5 transition-colors">Siguiente</button>
-            </div>
-          </div>
-        )}
+        <Paginacion className="border-t border-border-subtle px-6" pagina={pagina} totalPaginas={totalPaginas} total={total} onCambiar={setPagina} etiqueta="contactos" />
       </div>
 
       {mostrarModal && <ModalNuevoCliente onClose={() => setMostrarModal(false)} onCreado={(nuevo) => { setClientes((actuales) => [nuevo, ...actuales]); setTotal((actual) => actual + 1); }} />}

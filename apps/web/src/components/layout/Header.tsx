@@ -1,41 +1,14 @@
 'use client';
 
-import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Bell, CalendarClock, FileText, Loader2, Menu, Search, UserRound, X } from 'lucide-react';
+import { Bell, CalendarClock, FileText, Loader2, Menu, UserRound, X } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { mensajeDeError } from '@/lib/utils';
 import { useMenuMovil } from '@/components/layout/MenuMovil';
-
-const normalizar = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-const rutasBusqueda = [
-  { keys: ['cliente', 'clientes', 'crm', 'ruc'], href: '/clientes', label: 'Clientes' },
-  { keys: ['cotizacion', 'cotizaciones', 'presupuesto', 'factura', 'boleta'], href: '/cotizaciones', label: 'Cotizaciones' },
-  { keys: ['orden', 'ordenes', 'ot', 'trabajo', 'servicio'], href: '/ordenes', label: 'Órdenes de trabajo' },
-  { keys: ['prospecto', 'prospeccion', 'geoscraper', 'mapa', 'geo'], href: '/prospeccion', label: 'GeoScraper' },
-  { keys: ['calendario', 'agenda', 'visita', 'llamada', 'actividad'], href: '/calendario', label: 'Calendario' },
-  { keys: ['tecnico', 'usuario', 'usuarios', 'personal', 'staff'], href: '/staff', label: 'Usuarios' },
-  { keys: ['agente', 'agentes', 'arm', 'decision'], href: '/agentes', label: 'Centro de Agentes' },
-  { keys: ['campana', 'campanas', 'anuncio'], href: '/campanas', label: 'Campañas' },
-  { keys: ['meta', 'facebook', 'instagram', 'ads', 'ctr', 'cpc'], href: '/meta-ads', label: 'Meta Ads' },
-  { keys: ['lead', 'leads', 'pipeline', 'kanban', 'embudo'], href: '/leads', label: 'Leads' },
-  { keys: ['whatsapp', 'chat', 'mensaje', 'conversacion'], href: '/whatsapp', label: 'WhatsApp' },
-  { keys: ['configuracion', 'integracion', 'empresa'], href: '/configuracion', label: 'Configuración' },
-];
-
-/**
- * Módulos cuyo nombre o palabra clave EMPIEZA con lo escrito. Antes bastaba con que el texto
- * contuviera una palabra clave: escribir "Santiago" abría el Centro de Agentes por el "ia".
- */
-function modulosQueCoinciden(texto: string) {
-  const t = normalizar(texto);
-  if (t.length < 2) return [];
-  return rutasBusqueda.filter((r) => normalizar(r.label).startsWith(t) || r.keys.some((k) => k.startsWith(t)));
-}
+import BuscadorGlobal from '@/components/layout/BuscadorGlobal';
 
 interface Pendiente {
   tipo: 'COTIZACION' | 'ACTIVIDAD';
@@ -45,13 +18,10 @@ interface Pendiente {
 }
 
 export default function Header() {
-  const router = useRouter();
   const { setAbierto: setCajonAbierto } = useMenuMovil();
   const { data: session, status, update } = useSession();
-  const [query, setQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [searchMessage, setSearchMessage] = useState('');
   const [pendientes, setPendientes] = useState<Pendiente[]>([]);
   const [profileForm, setProfileForm] = useState({
     nombre: '',
@@ -71,8 +41,6 @@ export default function Header() {
     TECNICO: 'Técnico',
   };
 
-  const sugerencias = useMemo(() => modulosQueCoinciden(query), [query]);
-
   // Los pendientes (cotizaciones sin respuesta y actividades vencidas) los calcula el servidor para el
   // panel; el técnico no tiene acceso a ese endpoint y sus avisos son sus propias órdenes.
   const verPendientes = status === 'authenticated' && rol !== 'TECNICO';
@@ -88,37 +56,6 @@ export default function Header() {
 
   useEffect(() => { void cargarPendientes(); }, [cargarPendientes]);
   useTiempoReal(['dashboard', 'cotizaciones', 'calendario', 'clientes'], () => void cargarPendientes());
-
-  const ejecutarBusqueda = () => {
-    const texto = query.trim();
-    if (!texto) {
-      setSearchMessage('Escribe qué quieres buscar.');
-      return;
-    }
-    // Una palabra exacta de módulo (o una única coincidencia) abre ese módulo; cualquier otro texto
-    // se busca como cliente, que es lo que promete el campo ("Buscar clientes, órdenes, técnicos…")
-    const t = normalizar(texto);
-    const exacto = rutasBusqueda.find((r) => normalizar(r.label) === t || r.keys.includes(t));
-    const destino = exacto ?? (sugerencias.length === 1 ? sugerencias[0] : undefined);
-    if (destino) {
-      router.push(destino.href);
-      setSearchMessage(`Abriendo ${destino.label}.`);
-    } else {
-      router.push(`/clientes?buscar=${encodeURIComponent(texto)}`);
-      setSearchMessage(`Buscando «${texto}» en Clientes.`);
-    }
-  };
-
-  const buscar = (event: FormEvent) => {
-    event.preventDefault();
-    ejecutarBusqueda();
-  };
-
-  const buscarConEnter = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-    ejecutarBusqueda();
-  };
 
   const openProfile = () => {
     setProfileError('');
@@ -174,59 +111,7 @@ export default function Header() {
         <button type="button" onClick={() => setCajonAbierto(true)} title="Abrir menú" aria-label="Abrir menú" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle text-text-secondary hover:bg-white/5 md:hidden">
           <Menu className="h-4 w-4" />
         </button>
-        <form onSubmit={buscar} className="relative max-w-md w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary" />
-          <input
-            type="text"
-            value={query}
-            onKeyDown={buscarConEnter}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSearchMessage('');
-            }}
-            placeholder="Buscar clientes, órdenes, técnicos…"
-            className="w-full bg-white/5 border border-border-subtle rounded-xl py-2 pl-10 pr-10 text-sm focus:outline-none focus:border-brand-copper/50 transition-colors"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setSearchMessage('');
-              }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-text-secondary hover:bg-white/5"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-          {(query.trim().length >= 2 || searchMessage) && (
-            <div className="absolute left-0 right-0 top-12 rounded-xl border border-border-subtle bg-bg-sidebar p-2 shadow-xl">
-              {searchMessage && <p className="px-3 py-2 text-xs text-brand-copper">{searchMessage}</p>}
-              {query.trim().length >= 2 && (
-                <button
-                  type="button"
-                  onClick={ejecutarBusqueda}
-                  className="block w-full rounded-lg px-3 py-2 text-left text-sm text-text-primary hover:bg-white/5"
-                >
-                  Buscar «{query.trim()}» en Clientes
-                </button>
-              )}
-              {sugerencias.map((item) => (
-                <button
-                  key={item.href}
-                  type="button"
-                  onClick={() => {
-                    router.push(item.href);
-                    setSearchMessage(`Abriendo ${item.label}.`);
-                  }}
-                  className="block w-full rounded-lg px-3 py-2 text-left text-sm text-text-secondary hover:bg-white/5"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </form>
+        <BuscadorGlobal rol={rol} />
       </div>
 
       <div className="flex items-center gap-6">
