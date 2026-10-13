@@ -1,0 +1,81 @@
+---
+import { enlaceWhatsApp, navegacion } from '../data/hidrofluid';
+import Icon from './Icon.astro';
+
+/** Si la página no es la portada, los enlaces de ancla vuelven a la portada */
+const { portada = true } = Astro.props;
+const base = portada ? '' : '/';
+---
+
+<header data-cabecera class="fixed inset-x-0 top-0 z-50 flex justify-center px-4">
+  {/* Píldora flotante de vidrio, separada del borde superior */}
+  <nav
+    aria-label="Principal"
+    class="mx-auto mt-6 flex w-max max-w-full items-center gap-4 rounded-full border border-white/10 bg-black/60 px-3 py-2 backdrop-blur-xl"
+  >
+    <a href={`${base}#inicio`} class="flex items-center rounded-full px-2" aria-label="Hidrofluid Service, ir al inicio">
+      <img src="/logo.png" alt="Hidrofluid Service" width="701" height="356" class="h-6 w-auto brightness-0 invert" />
+    </a>
+
+    <ul class="hidden items-center gap-1 md:flex">
+      {
+        navegacion.map((n) => (
+          <li>
+            <a
+              href={`${base}${n.href}`}
+              class="rounded-full px-3 py-2 text-sm font-semibold text-tinta-suave hover:bg-white/10 hover:text-white"
+              style="transition: background-color 700ms var(--ease-fluido), color 700ms var(--ease-fluido)"
+            >
+              {n.etiqueta}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <a href={enlaceWhatsApp()} target="_blank" rel="noopener noreferrer" class="boton hidden !py-2 text-sm md:inline-flex">
+      <Icon nombre="whatsapp-logo" class="size-4" />
+      Cotizar
+    </a>
+
+    <button
+      type="button"
+      data-menu-boton
+      aria-expanded="false"
+      aria-controls="menu-movil"
+      aria-label="Abrir menú"
+      class="relative flex size-10 items-center justify-center rounded-full hover:bg-white/10 md:hidden"
+    >
+      <span class="flex flex-col gap-1" aria-hidden="true">
+        <span data-l="1" class="hamburguesa-linea block h-0.5 w-6 rounded-full bg-white"></span>
+        <span data-l="2" class="hamburguesa-linea block h-0.5 w-6 rounded-full bg-white"></span>
+        <span data-l="3" class="hamburguesa-linea block h-0.5 w-6 rounded-full bg-white"></span>
+      </span>
+    </button>
+  </nav>
+
+  {/* Menú de pantalla completa: vidrio pesado y enlaces que suben uno por uno */}
+  <div
+    id="menu-movil"
+    data-menu-capa
+    class="menu-capa fixed inset-0 -z-10 flex flex-col justify-center gap-2 bg-black/80 px-8 backdrop-blur-3xl md:hidden"
+  >
+    <ul class="flex flex-col gap-4">
+      {
+        navegacion.map((n, i) => (
+          <li class="menu-item" style={`--n:${i}`}>
+            <a href={`${base}${n.href}`} data-menu-enlace class="block py-2 text-4xl font-bold text-white">
+              {n.etiqueta}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <div class="menu-item mt-8" style={`--n:${navegacion.length}`}>
+      <a href={enlaceWhatsApp()} target="_blank" rel="noopener noreferrer" class="boton">
+        <Icon nombre="whatsapp-logo" class="size-5" />
+        Pedir cotización por WhatsApp
+      </a>
+    </div>
+  </div>
+</header>

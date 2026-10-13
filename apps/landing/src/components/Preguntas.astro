@@ -1,0 +1,28 @@
+---
+import { preguntas } from '../data/hidrofluid';
+import Icon from './Icon.astro';
+---
+
+<section id="preguntas" class="px-4 py-24 md:px-8">
+  <div class="mx-auto grid max-w-6xl gap-12 lg:grid-cols-12">
+    <div class="lg:col-span-4">
+      <p class="reveal text-sm font-semibold uppercase tracking-widest text-tinta-suave">Preguntas</p>
+      <h2 class="reveal mt-4 text-4xl font-bold md:text-5xl" style="--retraso: 80ms">Lo que más nos preguntan</h2>
+    </div>
+
+    <div class="grid gap-2 lg:col-span-8">
+      {/* <details> funciona sin JavaScript y se puede usar con teclado */}
+      {
+        preguntas.map((q, i) => (
+          <details class="reveal group rounded-2xl border border-linea bg-superficie hover:bg-panel" style={`--retraso:${i * 60}ms;transition-property:opacity,transform,filter,background-color`}>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-6 py-4 text-lg font-semibold">
+              {q.p}
+              <Icon nombre="caret-down" class="caret size-5 shrink-0 text-tinta-suave" />
+            </summary>
+            <p class="px-6 pb-6 text-base text-tinta-suave">{q.r}</p>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>

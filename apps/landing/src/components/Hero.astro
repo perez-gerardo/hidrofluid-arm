@@ -1,0 +1,45 @@
+---
+import { enlaceWhatsApp, hero } from '../data/hidrofluid';
+import Icon from './Icon.astro';
+---
+
+<section id="inicio" class="px-4 pb-24 pt-24 md:px-8">
+  <div class="mx-auto grid max-w-6xl items-center gap-12 pt-16 lg:grid-cols-12">
+    <div class="lg:col-span-7">
+      <h1 class="reveal titulo-degradado max-w-[680px] text-5xl font-bold tracking-tight [text-wrap:balance] md:text-6xl">
+        Dejamos tus equipos funcionando para que tu negocio siga adelante
+      </h1>
+      <p class="reveal mt-6 max-w-[680px] text-lg text-tinta-suave md:text-xl" style="--retraso: 120ms">
+        {hero.subtitulo}
+      </p>
+
+      <div class="reveal mt-8 flex flex-col items-start gap-4" style="--retraso: 240ms">
+        {/* Una sola acción principal sobre el pliegue */}
+        <a href={enlaceWhatsApp()} target="_blank" rel="noopener noreferrer" class="boton">
+          <Icon nombre="whatsapp-logo" class="size-5" />
+          {hero.cta}
+          <Icon nombre="arrow-right" class="size-5" />
+        </a>
+        <p class="flex items-start gap-2 text-sm text-tinta-suave">
+          <Icon nombre="shield-check" class="mt-0.5 size-4 shrink-0" />
+          <span>{hero.prueba}</span>
+        </p>
+      </div>
+    </div>
+
+    {/* Marco exterior rounded-3xl (24 px) con 8 px de relleno: el interior toma 16 px (rounded-2xl) */}
+    <figure class="reveal lg:col-span-5" style="--retraso: 360ms">
+      <div class="rounded-3xl border border-linea bg-superficie p-2">
+        <img
+          src={hero.foto.src}
+          alt={hero.foto.alt}
+          width={hero.foto.ancho}
+          height={hero.foto.alto}
+          fetchpriority="high"
+          class="aspect-[4/3] w-full rounded-2xl object-cover"
+          style="object-position: 30% 50%"
+        />
+      </div>
+    </figure>
+  </div>
+</section>

@@ -1,0 +1,231 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+
+/*
+  Sistema visual (skill landing-page-design):
+  una sola tipografía, fondos planos de la lista oscura aprobada, sin cursivas ni pesos extremos,
+  y todo movimiento con la misma curva "fluida".
+*/
+@theme {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Fondos oscuros aprobados */
+  --color-lienzo: #000000;
+  --color-superficie: #181818;
+  --color-panel: #1f1f1f;
+  --color-linea: #272727;
+  --color-relieve: #313131;
+
+  --color-tinta: #ffffff;
+  --color-tinta-suave: #9b9b9b;
+
+  /* Acento de Hidrofluid; el tono oscuro da 5.2:1 con texto blanco */
+  --color-acento: #2563eb;
+  --color-acento-hover: #1d4ed8;
+
+  --ease-fluido: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-lienzo);
+    color: var(--color-tinta);
+    scroll-behavior: auto; /* el desplazamiento suave lo maneja Lenis */
+  }
+  body {
+    @apply bg-lienzo font-sans text-base antialiased;
+    text-wrap: pretty;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-white;
+  }
+  ::selection {
+    background: var(--color-acento);
+    color: #fff;
+  }
+  /* Lenis */
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+  .lenis.lenis-stopped {
+    overflow: hidden;
+  }
+}
+
+@layer components {
+  /* Botón principal: 8 px arriba y abajo, 12 px a los lados, 16 px semibold */
+  .boton {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-acento px-3 py-2 text-base font-semibold text-white;
+    transition: background-color 700ms var(--ease-fluido), transform 700ms var(--ease-fluido);
+  }
+  .boton:hover {
+    @apply bg-acento-hover;
+    transform: translateY(-2px);
+  }
+  .boton:active {
+    transform: scale(0.98);
+  }
+  .boton-secundario {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-linea bg-superficie px-3 py-2 text-base font-semibold text-white;
+    transition: background-color 700ms var(--ease-fluido), border-color 700ms var(--ease-fluido), transform 700ms var(--ease-fluido);
+  }
+  .boton-secundario:hover {
+    @apply border-relieve bg-panel;
+    transform: translateY(-2px);
+  }
+  .boton-secundario:active {
+    transform: scale(0.98);
+  }
+
+  .titulo-degradado {
+    background-image: linear-gradient(to right, #ffffff, #9b9b9b);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding-bottom: 0.12em; /* evita recortar las colas de g, y, p con el degradado en el texto */
+  }
+
+  .campo {
+    @apply w-full rounded-xl border border-linea bg-superficie px-3 py-3 text-base text-white placeholder:text-tinta-suave;
+    transition: border-color 700ms var(--ease-fluido), background-color 700ms var(--ease-fluido);
+  }
+  .campo:hover {
+    @apply border-relieve;
+  }
+  .campo[aria-invalid='true'] {
+    @apply border-red-400;
+  }
+}
+
+/* ── Aparición al entrar en pantalla: sube, se enfoca y se hace visible (IntersectionObserver) ── */
+.reveal {
+  opacity: 0;
+  transform: translateY(4rem);
+  filter: blur(8px);
+  transition:
+    opacity 900ms var(--ease-fluido),
+    transform 900ms var(--ease-fluido),
+    filter 900ms var(--ease-fluido);
+  transition-delay: var(--retraso, 0ms);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* ── Frase destacada: cada palabra pasa de apagada a encendida al cruzar la línea de lectura ── */
+.palabra {
+  color: rgb(255 255 255 / 0.3);
+  transition: color 700ms var(--ease-fluido);
+  transition-delay: calc(var(--i) * 40ms);
+}
+.palabra.activa {
+  color: #ffffff;
+}
+
+/* ── Menú de pantalla completa ── */
+.menu-capa {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 700ms var(--ease-fluido), visibility 700ms;
+}
+.menu-abierto .menu-capa {
+  opacity: 1;
+  visibility: visible;
+}
+.menu-item {
+  opacity: 0;
+  transform: translateY(3rem);
+  transition: opacity 700ms var(--ease-fluido), transform 700ms var(--ease-fluido);
+}
+.menu-abierto .menu-item {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(100ms + var(--n) * 50ms);
+}
+.hamburguesa-linea {
+  transition: transform 700ms var(--ease-fluido), opacity 700ms var(--ease-fluido);
+}
+.menu-abierto .hamburguesa-linea[data-l='1'] {
+  transform: translateY(0.375rem) rotate(45deg);
+}
+.menu-abierto .hamburguesa-linea[data-l='2'] {
+  opacity: 0;
+}
+.menu-abierto .hamburguesa-linea[data-l='3'] {
+  transform: translateY(-0.375rem) rotate(-45deg);
+}
+
+/* ── Paseo con el scroll ── */
+.mundo {
+  height: 400vh;
+}
+.mundo-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+.mundo-foto,
+.mundo-texto {
+  will-change: opacity, transform;
+}
+
+.mundo-estatico {
+  display: none;
+}
+
+/* Quien pide menos movimiento ve las tres paradas apiladas, sin fijar nada ni animar */
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .menu-item {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+  .palabra {
+    color: #ffffff;
+    transition: none;
+  }
+  .mundo {
+    height: auto;
+  }
+  .mundo-pin {
+    position: static;
+    height: auto;
+  }
+  .mundo-escena {
+    display: none;
+  }
+  .mundo-estatico {
+    display: grid;
+  }
+}
+
+/* Cuentas de pasos y marcas de tiempo del paseo */
+.marca {
+  transition: background-color 700ms var(--ease-fluido), border-color 700ms var(--ease-fluido), color 700ms var(--ease-fluido);
+}
+.marca.activa {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+/* Preguntas frecuentes sin JavaScript: <details> */
+details[open] summary .caret {
+  transform: rotate(180deg);
+}
+.caret {
+  transition: transform 700ms var(--ease-fluido);
+}
