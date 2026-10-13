@@ -12,38 +12,53 @@ const companyImages = [
   { src: '/login/empresa-3.jpg', alt: 'Mantenimiento realizado por Hidrofluid' },
 ];
 
-// Aislado del formulario de login: el intervalo de 5s sólo re-renderiza este
-// componente, no el formulario completo (validación, inputs, estado de envío).
+const SEGUNDOS_POR_IMAGEN = 6;
+
+/**
+ * Fondo de pantalla completa del login. Está aislado del formulario: el intervalo solo vuelve a dibujar este
+ * componente, no los campos ni el estado de envío. Quien lo usa debe darle un contenedor `relative` con tamaño.
+ */
 export default function CompanyImageCarousel() {
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [actual, setActual] = useState(0);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentImageIndex((prev) => (prev + 1) % companyImages.length);
-    }, 5000);
+    // Quien pidió menos movimiento (accesibilidad) no ve el cambio automático de fotos
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = setInterval(() => setActual((i) => (i + 1) % companyImages.length), SEGUNDOS_POR_IMAGEN * 1000);
     return () => clearInterval(timer);
-  }, []);
-
-  const current = companyImages[currentImageIndex];
-  const next = companyImages[(currentImageIndex + 1) % companyImages.length];
+  }, [actual]);
 
   return (
     <>
-      {/* Solo la imagen activa y la siguiente se mantienen en el DOM para la transición suave */}
-      {[current, next].map((image, i) => (
-        <Image
-          key={image.src}
-          src={image.src}
-          alt={image.alt}
-          fill
-          priority={i === 0}
-          sizes="50vw"
-          className={cn(
-            'object-cover transition-opacity duration-1000 ease-in-out',
-            image.src === current.src ? 'opacity-100' : 'opacity-0',
-          )}
-        />
-      ))}
+      {/* Solo la imagen activa y la siguiente están en el DOM, para la transición suave */}
+      {[actual, (actual + 1) % companyImages.length].map((indice, i) => {
+        const imagen = companyImages[indice];
+        return (
+          <Image
+            key={imagen.src}
+            src={imagen.src}
+            alt={i === 0 ? imagen.alt : ''}
+            fill
+            priority={i === 0}
+            sizes="100vw"
+            className={cn('object-cover transition-opacity duration-1000 ease-in-out', i === 0 ? 'opacity-100' : 'opacity-0')}
+          />
+        );
+      })}
+
+      <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-2" role="tablist" aria-label="Fotos de la empresa">
+        {companyImages.map((imagen, i) => (
+          <button
+            key={imagen.src}
+            type="button"
+            role="tab"
+            aria-selected={i === actual}
+            aria-label={`Ver foto ${i + 1}`}
+            onClick={() => setActual(i)}
+            className={cn('h-1.5 rounded-full transition-all', i === actual ? 'w-6 bg-white' : 'w-1.5 bg-white/50 hover:bg-white/80')}
+          />
+        ))}
+      </div>
     </>
   );
 }

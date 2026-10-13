@@ -14,7 +14,7 @@ import CompanyImageCarousel from './CompanyImageCarousel';
 
 const loginSchema = z.object({
   email: z.string().email('Email inválido'),
-  password: z.string().min(6, 'Minimo 6 caracteres'),
+  password: z.string().min(6, 'Mínimo 6 caracteres'),
 });
 
 type LoginValues = z.infer<typeof loginSchema>;
@@ -50,152 +50,148 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen bg-bg-main lg:grid lg:grid-cols-2">
+    <main className="relative flex min-h-[100svh] items-center justify-center overflow-hidden bg-black px-4 py-16 sm:px-8">
 
-      {/* ── Panel izquierdo: formulario ── */}
-      <section className="relative flex min-h-screen flex-col items-center justify-center px-4 py-12 sm:px-8 lg:px-10">
-        <div className="absolute left-4 top-4 z-20 sm:left-5 sm:top-5">
-          <ThemeToggle compact />
-        </div>
+      {/* ── Fondo: carrusel de fotos de la empresa (en todos los tamaños de pantalla) ── */}
+      <div className="absolute inset-0">
+        <CompanyImageCarousel />
+        {/* Oscurece la foto para que el formulario y los textos se lean sobre cualquier imagen */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/60" />
+      </div>
 
-        <div className="w-full max-w-xs sm:max-w-sm">
+      <div className="absolute left-4 top-4 z-20 rounded-2xl bg-black/35 p-0.5 backdrop-blur-md sm:left-5 sm:top-5">
+        <ThemeToggle compact />
+      </div>
+
+      {/* Mensaje de la empresa: solo en pantallas grandes, abajo a la izquierda */}
+      <div className="pointer-events-none absolute bottom-10 left-10 z-10 hidden max-w-md lg:block xl:left-14">
+        <p className="text-xs font-semibold uppercase tracking-[0.24em]" style={{ color: "#22D3EE" }}>HIDROFLUID SERVICE S.A.C.</p>
+        <h2 className="mt-2 text-3xl font-semibold leading-tight text-white xl:text-4xl">
+          Control operativo para servicios técnicos de campo.
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-white/75">
+          Captación de clientes, cotizaciones y trabajos en un solo sistema, con agentes de IA supervisados.
+        </p>
+      </div>
+
+      {/* ── Formulario centrado ── */}
+      <section className="relative z-10 w-full max-w-sm">
+        <div className="rounded-2xl border border-white/15 bg-bg-card/90 p-5 shadow-2xl backdrop-blur-md sm:p-7">
 
           {/* Logo */}
-          <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-5 flex flex-col items-center text-center">
             <Image
               src="/hidrofluid-logo-v2.png"
               alt="Hidrofluid Service SAC"
               width={701}
               height={356}
               priority
-              className="logo-adaptive h-10 w-auto object-contain sm:h-14"
+              className="logo-adaptive h-10 w-auto object-contain sm:h-12"
             />
             <p className="mt-2 text-xs text-text-secondary sm:text-sm">
-              Plataforma interna de operaciones y servicios tecnicos.
+              Plataforma interna de operaciones y servicios técnicos.
             </p>
           </div>
 
-          {/* Card */}
-          <div className="rounded-xl border border-border-subtle bg-bg-card p-5 shadow-lg sm:p-7">
-            <div className="mb-5">
-              <p className="text-xs font-semibold uppercase tracking-widest text-accent2">
-                Acceso autorizado
-              </p>
-              <h1 className="mt-2 text-xl font-semibold tracking-tight text-text-primary sm:text-2xl">
-                Iniciar sesion
-              </h1>
-              <p className="mt-1 text-xs leading-5 text-text-secondary sm:text-sm sm:leading-6">
-                Ingresa con tu cuenta asignada.
-              </p>
-            </div>
+          <div className="mb-5">
+            <p className="text-xs font-semibold uppercase tracking-widest text-accent2">
+              Acceso autorizado
+            </p>
+            <h1 className="mt-2 text-xl font-semibold tracking-tight text-text-primary sm:text-2xl">
+              Iniciar sesión
+            </h1>
+            <p className="mt-1 text-xs leading-5 text-text-secondary sm:text-sm sm:leading-6">
+              Ingresa con tu cuenta asignada.
+            </p>
+          </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-3 sm:space-y-4">
-              <div className="space-y-1">
-                <label className="block text-xs font-medium text-text-primary sm:text-sm">
-                  Correo corporativo
-                </label>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
-                  <input
-                    {...register('email')}
-                    type="email"
-                    placeholder="admin@hidrofluid.com"
-                    autoComplete="email"
-                    className={cn(
-                      'w-full rounded-lg border py-2.5 pl-9 pr-4 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none [background:var(--theme-input-bg)] sm:py-3',
-                      errors.email
-                        ? 'border-red-500/50 focus:border-red-500'
-                        : 'border-border-subtle focus:border-accent/70'
-                    )}
-                  />
-                </div>
-                {errors.email && (
-                  <p className="text-xs text-red-400">{errors.email.message}</p>
-                )}
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3 sm:space-y-4">
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text-primary sm:text-sm">
+                Correo corporativo
+              </label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
+                <input
+                  {...register('email')}
+                  type="email"
+                  placeholder="admin@hidrofluid.com"
+                  autoComplete="email"
+                  className={cn(
+                    'w-full rounded-lg border py-2.5 pl-9 pr-4 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none [background:var(--theme-input-bg)] sm:py-3',
+                    errors.email
+                      ? 'border-red-500/50 focus:border-red-500'
+                      : 'border-border-subtle focus:border-accent/70'
+                  )}
+                />
               </div>
-
-              <div className="space-y-1">
-                <label className="block text-xs font-medium text-text-primary sm:text-sm">
-                  Contrasena
-                </label>
-                <div className="relative">
-                  <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
-                  <input
-                    {...register('password')}
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    autoComplete="current-password"
-                    className={cn(
-                      'w-full rounded-lg border py-2.5 pl-9 pr-10 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none [background:var(--theme-input-bg)] sm:py-3',
-                      errors.password
-                        ? 'border-red-500/50 focus:border-red-500'
-                        : 'border-border-subtle focus:border-accent/70'
-                    )}
-                  />
-                  <button
-                    type="button"
-                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-secondary transition-colors hover:text-text-primary"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                {errors.password && (
-                  <p className="text-xs text-red-400">{errors.password.message}</p>
-                )}
-              </div>
-
-              {error && (
-                <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-2.5">
-                  <p className="text-xs text-red-400">{error}</p>
-                </div>
+              {errors.email && (
+                <p className="text-xs text-red-400">{errors.email.message}</p>
               )}
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className={cn(
-                  'flex w-full items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-colors sm:py-3',
-                  isSubmitting
-                    ? 'cursor-not-allowed opacity-50 bg-accent text-white'
-                    : 'bg-accent text-white hover:bg-accent-hover'
-                )}
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Validando...
-                  </>
-                ) : (
-                  'Entrar al sistema'
-                )}
-              </button>
-            </form>
-
-            <div className="mt-4 border-t border-border-subtle pt-4">
-              <p className="text-xs text-text-secondary">
-                Uso exclusivo para personal autorizado de HIDROFLUID SERVICE S.A.C.
-              </p>
             </div>
-          </div>
-        </div>
-      </section>
 
-      {/* ── Panel derecho: imagen (solo lg+) ── */}
-      <section className="hidden lg:block min-h-screen border-l border-border-subtle bg-bg-sidebar p-4 xl:p-5">
-        <div className="relative h-full overflow-hidden rounded-2xl border border-white/10 bg-black">
-          <CompanyImageCarousel />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/88 via-black/35 to-black/10" />
-          <div className="absolute inset-x-0 bottom-0 z-10 p-6 xl:p-10">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-400">
-              HIDROFLUID SERVICE S.A.C.
-            </p>
-            <h2 className="mt-2 max-w-xl text-2xl font-semibold leading-tight text-white xl:text-4xl">
-              Control operativo para servicios tecnicos de campo.
-            </h2>
-            <p className="mt-3 max-w-lg text-sm leading-6 text-white/70">
-              Captacion de clientes, cotizaciones y trabajos en un solo sistema, con agentes de IA supervisados.
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-text-primary sm:text-sm">
+                Contraseña
+              </label>
+              <div className="relative">
+                <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
+                <input
+                  {...register('password')}
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  className={cn(
+                    'w-full rounded-lg border py-2.5 pl-9 pr-10 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none [background:var(--theme-input-bg)] sm:py-3',
+                    errors.password
+                      ? 'border-red-500/50 focus:border-red-500'
+                      : 'border-border-subtle focus:border-accent/70'
+                  )}
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-secondary transition-colors hover:text-text-primary"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {errors.password && (
+                <p className="text-xs text-red-400">{errors.password.message}</p>
+              )}
+            </div>
+
+            {error && (
+              <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-2.5">
+                <p className="text-xs text-red-400">{error}</p>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className={cn(
+                'flex w-full items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-colors sm:py-3',
+                isSubmitting
+                  ? 'cursor-not-allowed opacity-50 bg-accent'
+                  : 'bg-accent hover:bg-accent-hover'
+              )}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Validando...
+                </>
+              ) : (
+                'Entrar al sistema'
+              )}
+            </button>
+          </form>
+
+          <div className="mt-4 border-t border-border-subtle pt-4">
+            <p className="text-xs text-text-secondary">
+              Uso exclusivo para personal autorizado de HIDROFLUID SERVICE S.A.C.
             </p>
           </div>
         </div>
