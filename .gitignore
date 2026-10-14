@@ -56,5 +56,4 @@ docker-compose.override.yml
 ~$*
 .runtime-logs/
 .playwright/
-.astro/
 FUENTES/
