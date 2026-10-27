@@ -15,13 +15,29 @@ describe('Agentes (e2e)', () => {
   const pendientes = async (): Promise<Propuesta[]> => (await http().get('/api/v1/agentes/propuestas').set(authHeader(adminToken)).expect(200)).body.datos;
   const ejecutar = () => http().post('/api/v1/agentes/ejecutar').set(authHeader(adminToken)).expect(200);
 
+  // La base de pruebas conserva datos entre corridas. Los agentes revisan solo unos pocos prospectos por pasada
+  // (los de mayor puntaje), así que los prospectos que dejaban las corridas anteriores terminaban desplazando a los
+  // de esta y las pruebas fallaban de forma intermitente. Esta suite borra los suyos al empezar y al terminar.
+  const limpiarDatosDeEstaSuite = async () => {
+    const propios = await prisma.cliente.findMany({
+      where: { OR: [{ nombre: { startsWith: 'Prospecto Tanda' } }, { nombre: { startsWith: 'Lavadero Calificado' } }, { nombre: { startsWith: 'Lavadero Concurrente' } }] },
+      select: { id: true },
+    });
+    const ids = propios.map((c) => c.id);
+    await prisma.accionAgente.deleteMany({ where: { clienteId: { in: ids } } });
+    await prisma.actividad.deleteMany({ where: { clienteId: { in: ids } } });
+    await prisma.cliente.deleteMany({ where: { id: { in: ids } } });
+  };
+
   beforeAll(async () => {
     app = await createTestApp();
     adminToken = await loginAs(app, 'admin.e2e@hidrofluid.com');
     tecnicoToken = await loginAs(app, 'tecnico.e2e@hidrofluid.com');
+    await limpiarDatosDeEstaSuite();
   });
 
   afterAll(async () => {
+    await limpiarDatosDeEstaSuite();
     await prisma.$disconnect();
     await app.close();
   });
