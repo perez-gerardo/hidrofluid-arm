@@ -7,6 +7,7 @@ import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, Panel, StatCard, useToast } from '@/components/arm/ui';
 import { ClicsPorDia, GastoVsLeadsBarras } from '@/components/arm/graficos-dinamicos';
 import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
+import PublicarEnPagina from './PublicarEnPagina';
 import { compacto, soles, soles2, cn, mensajeDeError } from '@/lib/utils';
 
 export type EstadoCampana = 'ACTIVA' | 'PAUSADA' | 'FINALIZADA' | 'BORRADOR';
@@ -177,6 +178,8 @@ export default function CampanasView() {
           No se pudieron cargar las campañas. Verifica que la API esté encendida.
         </p>
       )}
+
+      <PublicarEnPagina />
 
       <div className="glass-card overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle p-4">
