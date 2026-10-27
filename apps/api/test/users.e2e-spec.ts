@@ -157,4 +157,40 @@ describe('Users (e2e)', () => {
       expect(res.status).toBe(404);
     });
   });
+
+  describe('administrador principal', () => {
+    // admin.e2e es el principal: la cuenta ADMIN más antigua de la base de pruebas
+    const api = () => request(app.getHttpServer());
+
+    it('TC-USR-12: otro administrador solo puede leer; no crea ni edita usuarios (403)', async () => {
+      const email = `segundo-admin-${sufijo}.e2e@hidrofluid.com`;
+      const creado = await api().post('/api/v1/users').set(authHeader(adminToken)).send({ email, password: 'Clave123!', nombre: 'Segundo', apellido: 'Admin', rol: 'ADMIN' });
+      expect(creado.status).toBe(201);
+      const segundoToken = await loginAs(app, email, 'Clave123!');
+
+      expect((await api().get('/api/v1/users').set(authHeader(segundoToken))).status).toBe(200);
+      expect((await api().post('/api/v1/users').set(authHeader(segundoToken)).send({ email: `x-${sufijo}.e2e@hidrofluid.com`, password: 'Clave123!', nombre: 'Luis', apellido: 'Paz' })).status).toBe(403);
+      expect((await api().patch(`/api/v1/users/${creado.body.datos.id}`).set(authHeader(segundoToken)).send({ nombre: 'Otro' })).status).toBe(403);
+      expect((await api().delete(`/api/v1/users/${creado.body.datos.id}`).set(authHeader(segundoToken))).status).toBe(403);
+    });
+
+    it('TC-USR-13: el listado indica cuál es la cuenta principal', async () => {
+      const res = await api().get('/api/v1/users').set(authHeader(adminToken));
+      const principales = (res.body.datos as { email: string; esPrincipal: boolean }[]).filter((u) => u.esPrincipal);
+      expect(principales).toHaveLength(1);
+      expect(principales[0].email).toBe('admin.e2e@hidrofluid.com');
+    });
+
+    it('TC-USR-14: el principal edita su propio perfil, pero no puede quitarse el rol ni desactivarse', async () => {
+      const yo = ((await api().get('/api/v1/users').set(authHeader(adminToken))).body.datos as { id: string; esPrincipal: boolean }[]).find((u) => u.esPrincipal)!;
+
+      const editado = await api().patch(`/api/v1/users/${yo.id}`).set(authHeader(adminToken)).send({ telefono: '946897942' });
+      expect(editado.status).toBe(200);
+      expect(editado.body.datos.telefono).toBe('946897942');
+
+      expect((await api().patch(`/api/v1/users/${yo.id}`).set(authHeader(adminToken)).send({ rol: 'TECNICO' })).status).toBe(403);
+      expect((await api().patch(`/api/v1/users/${yo.id}`).set(authHeader(adminToken)).send({ activo: false })).status).toBe(403);
+      expect((await api().delete(`/api/v1/users/${yo.id}`).set(authHeader(adminToken))).status).toBe(403);
+    });
+  });
 });

@@ -18,6 +18,8 @@ export interface User {
   telefono?: string;
   rol: Rol;
   activo: boolean;
+  /** La cuenta ADMIN más antigua: la única que gestiona usuarios (la API lo marca en el listado) */
+  esPrincipal?: boolean;
 }
 
 export interface Cliente {

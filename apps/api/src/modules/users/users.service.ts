@@ -6,9 +6,9 @@ import { CacheService } from '@/modules/cache/cache.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
-// La cuenta de administrador principal del sistema. Existe permanentemente y nunca puede
-// ser eliminada, desactivada ni modificar su email/rol por ningún otro usuario.
-const ADMIN_PRINCIPAL_EMAIL = 'admin@hidrofluid.com';
+// El administrador principal es la cuenta ADMIN más antigua. No se identifica por el email: así puede
+// editar su propio perfil (nombre, email, teléfono, contraseña) y poner los de la persona real.
+// Es el único que gestiona usuarios; nunca puede desactivarse ni cambiar su propio rol.
 const USERS_CACHE_TTL = 60; // segundos
 
 const USER_SELECT = {
@@ -23,6 +23,8 @@ const USER_SELECT = {
   updatedAt: true,
 } satisfies Prisma.UserSelect;
 
+type UsuarioListado = Prisma.UserGetPayload<{ select: typeof USER_SELECT }> & { esPrincipal: boolean };
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -32,20 +34,40 @@ export class UsersService {
 
   async listar(rol?: Rol, activo?: boolean) {
     const clave = `users:lista:${rol ?? 'todos'}:${activo ?? 'todos'}`;
-    const cacheado = await this.cache.obtener<Prisma.UserGetPayload<{ select: typeof USER_SELECT }>[]>(clave);
+    const cacheado = await this.cache.obtener<UsuarioListado[]>(clave);
     if (cacheado) return cacheado;
 
-    const datos = await this.prisma.user.findMany({
-      where: {
-        ...(rol && { rol }),
-        ...(activo !== undefined && { activo }),
-      },
-      select: USER_SELECT,
-      orderBy: [{ activo: 'desc' }, { rol: 'asc' }, { nombre: 'asc' }],
-    });
+    const [filas, principalId] = await Promise.all([
+      this.prisma.user.findMany({
+        where: {
+          ...(rol && { rol }),
+          ...(activo !== undefined && { activo }),
+        },
+        select: USER_SELECT,
+        orderBy: [{ activo: 'desc' }, { rol: 'asc' }, { nombre: 'asc' }],
+      }),
+      this.idAdminPrincipal(),
+    ]);
+    const datos = filas.map((u) => ({ ...u, esPrincipal: u.id === principalId }));
 
     await this.cache.guardar(clave, datos, USERS_CACHE_TTL);
     return datos;
+  }
+
+  /** La cuenta ADMIN más antigua (desempata por id): es la única que gestiona usuarios */
+  async idAdminPrincipal(): Promise<string | null> {
+    const principal = await this.prisma.user.findFirst({
+      where: { rol: Rol.ADMIN },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+    return principal?.id ?? null;
+  }
+
+  private async exigirPrincipal(actorId: string) {
+    if ((await this.idAdminPrincipal()) !== actorId) {
+      throw new ForbiddenException('Solo el administrador principal puede gestionar usuarios.');
+    }
   }
 
   async listarTecnicos() {
@@ -61,7 +83,8 @@ export class UsersService {
     return user;
   }
 
-  async crear(dto: CreateUserDto) {
+  async crear(dto: CreateUserDto, actorId: string) {
+    await this.exigirPrincipal(actorId);
     const existe = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (existe) throw new BadRequestException('El email ya existe en el sistema');
 
@@ -81,16 +104,13 @@ export class UsersService {
     return usuario;
   }
 
-  async actualizar(id: string, dto: UpdateUserDto) {
+  async actualizar(id: string, dto: UpdateUserDto, actorId: string) {
+    await this.exigirPrincipal(actorId);
     const usuario = await this.buscarPorId(id);
 
-    // La cuenta de administrador principal es permanente e inmutable en sus campos críticos
-    if (usuario.email === ADMIN_PRINCIPAL_EMAIL) {
-      if (dto.email !== undefined || dto.rol !== undefined || dto.activo === false) {
-        throw new ForbiddenException(
-          'La cuenta de administrador principal no puede cambiar email, rol ni ser desactivada.',
-        );
-      }
+    // El principal puede editar su propio perfil, pero no cambiarse el rol ni desactivarse
+    if (id === actorId && ((dto.rol !== undefined && dto.rol !== Rol.ADMIN) || dto.activo === false)) {
+      throw new ForbiddenException('La cuenta de administrador principal no puede cambiar de rol ni desactivarse.');
     }
 
     if (dto.email) {
@@ -110,17 +130,19 @@ export class UsersService {
     return actualizado;
   }
 
-  async cambiarPassword(id: string, nuevaPassword: string) {
+  async cambiarPassword(id: string, nuevaPassword: string, actorId: string) {
+    await this.exigirPrincipal(actorId);
     await this.buscarPorId(id);
     const password = await bcrypt.hash(nuevaPassword, 10);
     await this.prisma.user.update({ where: { id }, data: { password } });
     return { mensaje: 'Contraseña actualizada correctamente' };
   }
 
-  async desactivar(id: string) {
+  async desactivar(id: string, actorId: string) {
+    await this.exigirPrincipal(actorId);
     const usuario = await this.buscarPorId(id);
 
-    if (usuario.email === ADMIN_PRINCIPAL_EMAIL) {
+    if (id === actorId) {
       throw new ForbiddenException('La cuenta de administrador principal no puede ser desactivada.');
     }
 
@@ -131,7 +153,8 @@ export class UsersService {
     return actualizado;
   }
 
-  async reactivar(id: string) {
+  async reactivar(id: string, actorId: string) {
+    await this.exigirPrincipal(actorId);
     await this.buscarPorId(id);
     const actualizado = await this.prisma.user.update({ where: { id }, data: { activo: true }, select: USER_SELECT });
     await this.invalidarCache();

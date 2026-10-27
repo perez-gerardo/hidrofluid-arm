@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Award, Briefcase, ChevronRight, Eye, EyeOff, KeyRound, Loader2, Plus, RefreshCw, ShieldCheck, UserCheck, UserX, Users, X } from 'lucide-react';
+import { AlertTriangle, Award, Briefcase, ChevronRight, Eye, EyeOff, KeyRound, Loader2, Pencil, Plus, RefreshCw, ShieldCheck, UserCheck, UserX, Users, X } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import api, { cachedGet } from '@/lib/api';
@@ -9,6 +9,7 @@ import { mensajeDeError } from '@/lib/utils';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
 import type { Rol, User } from '@/types/domain';
+import ModalEditarPerfil from './ModalEditarPerfil';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -296,11 +297,12 @@ function ModalConfirmDesactivar({ user, onConfirm, onClose }: { user: User; onCo
 // ─── Tarjeta de usuario ──────────────────────────────────────────────────────
 
 function UserCard({
-  worker, esAdmin, selfId,
-  onRoleChange, onDeactivate, onReactivate, onChangePassword,
+  worker, puedeGestionar, selfId,
+  onRoleChange, onEdit, onDeactivate, onReactivate, onChangePassword,
 }: {
-  worker: User; esAdmin: boolean; selfId?: string;
+  worker: User; puedeGestionar: boolean; selfId?: string;
   onRoleChange: (u: User, r: Rol) => void;
+  onEdit: (u: User) => void;
   onDeactivate: (u: User) => void;
   onReactivate: (u: User) => void;
   onChangePassword: (u: User) => void;
@@ -337,6 +339,11 @@ function UserCard({
               <UserX className="h-3 w-3" /> Inactivo
             </span>
           )}
+          {worker.esPrincipal && (
+            <span className="mt-1 mr-3 inline-flex items-center gap-1 text-xs text-amber-400">
+              <ShieldCheck className="h-3 w-3" /> Administrador principal
+            </span>
+          )}
           {esMiCuenta && (
             <span className="mt-1 inline-flex items-center gap-1 text-xs text-accent">
               <Award className="h-3 w-3" /> Tu cuenta
@@ -345,8 +352,8 @@ function UserCard({
         </div>
 
         <div className="space-y-2">
-          {/* Cambiar rol (solo admin, no sobre sí mismo) */}
-          {esAdmin && !esMiCuenta && worker.activo && (
+          {/* Cambiar rol (solo el administrador principal, no sobre sí mismo) */}
+          {puedeGestionar && !esMiCuenta && worker.activo && (
             <div className="space-y-1">
               <p className="text-xs text-text-secondary">Rol</p>
               <select
@@ -373,11 +380,18 @@ function UserCard({
             <ChevronRight className="w-4 h-4 text-text-secondary" />
           </button>
 
-          {/* Acciones admin */}
-          {esAdmin && !esMiCuenta && (
-            <div className="flex gap-2">
+          {/* Acciones del administrador principal: sobre cualquier usuario y sobre su propia cuenta */}
+          {puedeGestionar && (
+            <div className="flex flex-wrap gap-2">
               {worker.activo ? (
                 <>
+                  <button
+                    onClick={() => onEdit(worker)}
+                    className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle px-3 py-1.5 text-xs text-text-secondary hover:bg-white/5 hover:text-accent transition-colors"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Editar
+                  </button>
                   <button
                     onClick={() => onChangePassword(worker)}
                     className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle px-3 py-1.5 text-xs text-text-secondary hover:bg-white/5 hover:text-accent transition-colors"
@@ -385,13 +399,15 @@ function UserCard({
                     <KeyRound className="h-3.5 w-3.5" />
                     Contraseña
                   </button>
-                  <button
-                    onClick={() => onDeactivate(worker)}
-                    className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-red-500/20 bg-red-500/5 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/15 transition-colors"
-                  >
-                    <UserX className="h-3.5 w-3.5" />
-                    Desactivar
-                  </button>
+                  {!esMiCuenta && (
+                    <button
+                      onClick={() => onDeactivate(worker)}
+                      className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-red-500/20 bg-red-500/5 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/15 transition-colors"
+                    >
+                      <UserX className="h-3.5 w-3.5" />
+                      Desactivar
+                    </button>
+                  )}
                 </>
               ) : (
                 <button
@@ -429,6 +445,7 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
   const [showCrear, setShowCrear] = useState(false);
   const [confirmDesactivar, setConfirmDesactivar] = useState<User | null>(null);
   const [modalPassword, setModalPassword] = useState<User | null>(null);
+  const [modalEditar, setModalEditar] = useState<User | null>(null);
 
   const notify = (text: string, tipo: 'ok' | 'err' = 'ok') => {
     setMessage({ text, tipo });
@@ -484,6 +501,14 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
     }
   };
 
+  // Solo el administrador principal (la cuenta ADMIN más antigua) gestiona usuarios; la API lo marca en el listado
+  const puedeGestionar = workers.some((w) => w.id === selfId && w.esPrincipal);
+
+  const onEdited = (u: User) => {
+    setWorkers((ws) => ws.map((w) => (w.id === u.id ? { ...w, ...u } : w)));
+    notify('Perfil actualizado.');
+  };
+
   const activos = workers.filter((w) => w.activo);
   const inactivos = workers.filter((w) => !w.activo);
   const lista = tab === 'activos' ? activos : inactivos;
@@ -499,8 +524,11 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
           <p className="text-text-secondary mt-1">
             Gestiona usuarios, roles y accesos al sistema.
           </p>
+          {esAdmin && !loading && !puedeGestionar && (
+            <p className="mt-1 text-xs text-amber-400">Solo el administrador principal puede crear, editar y desactivar usuarios.</p>
+          )}
         </div>
-        {esAdmin && (
+        {puedeGestionar && (
           <button
             onClick={() => setShowCrear(true)}
             className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-white px-4 py-2 rounded-xl transition-all font-bold text-sm"
@@ -547,9 +575,10 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
             <UserCard
               key={w.id}
               worker={w}
-              esAdmin={esAdmin}
+              puedeGestionar={puedeGestionar}
               selfId={selfId}
               onRoleChange={onRoleChange}
+              onEdit={(u) => setModalEditar(u)}
               onDeactivate={(u) => setConfirmDesactivar(u)}
               onReactivate={onReactivate}
               onChangePassword={(u) => setModalPassword(u)}
@@ -576,6 +605,9 @@ export default function StaffView({ initialWorkers }: StaffViewProps) {
       )}
       {modalPassword && (
         <ModalPassword user={modalPassword} onClose={() => setModalPassword(null)} />
+      )}
+      {modalEditar && (
+        <ModalEditarPerfil user={modalEditar} esMiCuenta={modalEditar.id === selfId} onSaved={onEdited} onClose={() => setModalEditar(null)} />
       )}
     </div>
   );
