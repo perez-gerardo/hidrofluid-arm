@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Briefcase, ClipboardList, Clock, Loader2, PiggyBank, Plus, Timer, TrendingUp, Users } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { StatCard } from '@/components/arm/ui';
 import { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import type { IngresosDashboardItem, ServiciosDashboardItem } from './DashboardCharts';
@@ -91,16 +91,16 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
 
     return {
       stats: [
-        { label: 'Órdenes del día', value: String(k.ordenesDelDia), icon: ClipboardList, color: 'text-brand-copper' },
-        { label: 'Ingresos mensuales', value: moneda(k.ingresosMensuales), icon: TrendingUp, color: 'text-brand-verdigris' },
-        { label: 'Clientes activos', value: String(k.clientesActivos), icon: Users, color: 'text-brand-copper' },
-        { label: 'Servicios pendientes', value: String(k.serviciosPendientes), icon: Clock, color: 'text-brand-copper' },
+        { label: 'Órdenes del día', value: String(k.ordenesDelDia), icon: ClipboardList, color: '#8B7DFF' },
+        { label: 'Ingresos mensuales', value: moneda(k.ingresosMensuales), icon: TrendingUp, color: '#10B981' },
+        { label: 'Clientes activos', value: String(k.clientesActivos), icon: Users, color: '#38BDF8' },
+        { label: 'Servicios pendientes', value: String(k.serviciosPendientes), icon: Clock, color: '#F59E0B' },
       ],
       // Finanzas reales del mes (OTs completadas)
       finanzas: [
-        { label: 'Margen de ganancia (mes)', value: moneda(k.margenMes), icon: PiggyBank, color: 'text-brand-verdigris', hint: 'Total cotizado − inversión en trabajos completados' },
-        { label: 'Inversión en trabajos (mes)', value: moneda(k.inversionMes), icon: Briefcase, color: 'text-brand-copper', hint: 'Materiales, repuestos y costos ejecutados' },
-        { label: 'Días promedio de cierre', value: k.diasPromedioCierre > 0 ? `${k.diasPromedioCierre} días` : '—', icon: Timer, color: 'text-purple-400', hint: 'Tiempo promedio entre inicio y fin de OT' },
+        { label: 'Margen de ganancia (mes)', value: moneda(k.margenMes), icon: PiggyBank, color: '#10B981', hint: 'Total cotizado − inversión en trabajos completados' },
+        { label: 'Inversión en trabajos (mes)', value: moneda(k.inversionMes), icon: Briefcase, color: '#C77DFF', hint: 'Materiales, repuestos y costos ejecutados' },
+        { label: 'Días promedio de cierre', value: k.diasPromedioCierre > 0 ? `${k.diasPromedioCierre} días` : '—', icon: Timer, color: '#38BDF8', hint: 'Tiempo promedio entre inicio y fin de OT' },
       ],
       ingresosChart: k.ingresosPorDia.map((d) => ({ name: d.etiqueta, ingresos: d.ingresos })) as IngresosDashboardItem[],
       serviciosChart: k.serviciosPorDia.map((d) => ({ name: d.etiqueta, servicios: d.servicios })) as ServiciosDashboardItem[],
@@ -112,45 +112,28 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">Operación · datos reales del sistema</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight text-text-primary">Órdenes, ingresos y servicios</h2>
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight text-text-primary">Órdenes, ingresos y servicios</h2>
           <p className="mt-1 text-text-secondary">Resumen de la actividad operativa de Hidrofluid.</p>
         </div>
         <button
           onClick={() => router.push('/ordenes?accion=nueva')}
-          className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 font-bold text-bg-main transition-all glow-copper hover:bg-brand-copper-hover"
+          className="btn-accent"
         >
           <Plus className="h-4 w-4" />
           Nueva Orden
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {datos.stats.map((stat) => (
-          <div key={stat.label} className="glass-card p-6 transition-all hover:border-brand-copper/30">
-            <div className="mb-4 flex items-center justify-between">
-              <div className={cn('rounded-lg bg-white/5 p-2', stat.color)}>
-                <stat.icon className="h-5 w-5" />
-              </div>
-            </div>
-            <p className="text-sm font-medium text-text-secondary">{stat.label}</p>
-            <h3 className="mt-1 text-2xl font-bold text-text-primary">{stat.value}</h3>
-          </div>
+          <StatCard key={stat.label} titulo={stat.label} valor={stat.value} color={stat.color} icono={stat.icon} />
         ))}
       </div>
 
       {/* Finanzas reales del mes */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {datos.finanzas.map((stat) => (
-          <div key={stat.label} className="glass-card p-6 transition-all hover:border-brand-copper/30" title={stat.hint}>
-            <div className="mb-4 flex items-center justify-between">
-              <div className={cn('rounded-lg bg-white/5 p-2', stat.color)}>
-                <stat.icon className="h-5 w-5" />
-              </div>
-            </div>
-            <p className="text-sm font-medium text-text-secondary">{stat.label}</p>
-            <h3 className="mt-1 text-2xl font-bold text-text-primary">{stat.value}</h3>
-            <p className="mt-1 text-xs text-text-secondary opacity-70">{stat.hint}</p>
-          </div>
+          <StatCard key={stat.label} titulo={stat.label} valor={stat.value} color={stat.color} icono={stat.icon} detalle={stat.hint} />
         ))}
       </div>
 
@@ -167,11 +150,11 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="glass-card p-6 lg:col-span-2 min-w-0">
           <div className="mb-4 flex items-center justify-between h-[28px]">
-            <h3 className="text-lg font-semibold text-text-primary">Rendimiento de Ingresos</h3>
+            <h3 className="text-sm font-semibold text-text-primary">Rendimiento de Ingresos</h3>
             <select
               value={rango}
               onChange={(e) => setRango(e.target.value as '7d' | '30d')}
-              className="rounded-lg border border-border-subtle bg-white/5 px-3 py-1 text-xs text-text-secondary focus:outline-none"
+              className="rounded-full border border-border-subtle bg-white/5 px-3 py-1 text-xs text-text-secondary focus:outline-none"
             >
               <option value="7d">Últimos 7 días</option>
               <option value="30d">Último mes</option>
@@ -184,7 +167,7 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
 
         <div className="glass-card p-6 min-w-0">
           <div className="mb-4 flex items-center justify-between h-[28px]">
-            <h3 className="text-lg font-semibold text-text-primary">Servicios por día</h3>
+            <h3 className="text-sm font-semibold text-text-primary">Servicios por día</h3>
           </div>
           <div className="h-[300px] min-h-[300px] w-full">
             <ServiciosChart data={datos.serviciosChart} />

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CalendarClock, Clock, FileText, Handshake, Loader2, Percent, Target, Wallet } from 'lucide-react';
+import { ArrowRight, CalendarClock, ClipboardPlus, Clock, FilePlus2, FileText, Handshake, Kanban, Loader2, MapPinned, Percent, Target, Wallet } from 'lucide-react';
 import { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, Panel, StatCard } from '@/components/arm/ui';
@@ -36,6 +36,14 @@ const FUENTE: Record<OrigenContacto, { etiqueta: string; color: string; clase: s
   MANUAL: { etiqueta: 'Manual', color: '#94A3B8', clase: 'bg-slate-500/15 text-slate-300' },
 };
 
+
+// Accesos directos a lo que más se hace en el día
+const ACCIONES = [
+  { href: '/cotizaciones/nueva', titulo: 'Nueva cotización', detalle: 'PDF con la plantilla oficial', icono: FilePlus2 },
+  { href: '/ordenes?accion=nueva', titulo: 'Nueva orden', detalle: 'Asigna técnico y prioridad', icono: ClipboardPlus },
+  { href: '/prospeccion', titulo: 'Buscar prospectos', detalle: 'Negocios por zona en el mapa', icono: MapPinned },
+  { href: '/leads', titulo: 'Ver pipeline', detalle: 'Mueve leads entre etapas', icono: Kanban },
+];
 
 function horasLegibles(h: number | null) {
   if (h === null) return '—';
@@ -99,10 +107,32 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         <StatCard titulo="Contactos este mes" valor={String(datos.contactosMes)} color="#A855F7" icono={Target} variacion={variacion} detalle="vs mes anterior" />
-        <StatCard titulo="Conversión" valor={datos.conversion === null ? '—' : `${datos.conversion}%`} color="#F97316" icono={Percent} detalle="lead → cliente" />
+        <StatCard titulo="Conversión" valor={datos.conversion === null ? '—' : `${datos.conversion}%`} color="#F97316" icono={Percent} detalle="lead → cliente" progreso={datos.conversion ?? undefined} />
         <StatCard titulo="Primera respuesta" valor={horasLegibles(datos.primeraRespuestaHoras)} color="#10B981" icono={Clock} detalle="promedio, últimos 90 días" />
-        <StatCard titulo="Tasa de cierre" valor={datos.tasaCierre === null ? '—' : `${datos.tasaCierre}%`} color="#3B82F6" icono={Handshake} detalle="cotizaciones aprobadas" />
+        <StatCard titulo="Tasa de cierre" valor={datos.tasaCierre === null ? '—' : `${datos.tasaCierre}%`} color="#3B82F6" icono={Handshake} detalle="cotizaciones aprobadas" progreso={datos.tasaCierre ?? undefined} />
         <StatCard titulo="Cotizado este mes" valor={soles(datos.cotizadoMes)} color="#06B6D4" icono={Wallet} detalle="solo en soles" />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {ACCIONES.map((a) => (
+          <Link
+            key={a.href}
+            href={a.href}
+            className="glass-card group flex items-center gap-3 p-3.5 transition-all hover:-translate-y-0.5 hover:border-white/20"
+          >
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-lg"
+              style={{ backgroundImage: 'var(--accent-gradient)' }}
+            >
+              <a.icono className="h-[18px] w-[18px]" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-text-primary">{a.titulo}</span>
+              <span className="block truncate text-xs text-text-secondary">{a.detalle}</span>
+            </span>
+            <ArrowRight className="hidden h-4 w-4 shrink-0 text-text-secondary transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary sm:block" />
+          </Link>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">

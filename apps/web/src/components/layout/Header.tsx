@@ -329,7 +329,7 @@ export default function Header() {
             <BuscadorGlobal rol={rol ?? '-'} />
           </div>
           <div className="space-y-4">
-            {[...grupos, ...(sistema.length ? [{ id: 'sistema', titulo: 'Sistema', items: sistema }] : [])].map((g) => (
+            {seccionesCajon(grupos, sistema).map((g) => (
               <div key={g.id}>
                 <p className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-text-secondary">{g.titulo}</p>
                 <div className="grid grid-cols-2 gap-2">
@@ -420,6 +420,17 @@ export default function Header() {
     )}
     </>
   );
+}
+
+// En el cajón los grupos de un solo módulo (Dashboard, Agentes) se juntan en "General" para no dejar filas a medias
+function seccionesCajon(grupos: NavGrupo[], sistema: NavGrupo['items']): NavGrupo[] {
+  const sueltos = grupos.filter((g) => g.items.length === 1).flatMap((g) => g.items);
+  const resto = grupos.filter((g) => g.items.length > 1);
+  return [
+    ...(sueltos.length ? [{ id: 'general', titulo: 'General', items: sueltos }] : []),
+    ...resto,
+    ...(sistema.length ? [{ id: 'sistema', titulo: 'Sistema', items: sistema }] : []),
+  ];
 }
 
 // ─── Piezas de la barra ───

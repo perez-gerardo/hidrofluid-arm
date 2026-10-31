@@ -56,7 +56,8 @@ export default function LoginPage() {
       <div className="absolute inset-0">
         <CompanyImageCarousel />
         {/* Oscurece la foto para que el formulario y los textos se lean sobre cualquier imagen */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/60" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07060f]/90 via-[#1e1b4b]/45 to-[#07060f]/70" />
+        <div className="aurora opacity-70" aria-hidden><span /></div>
       </div>
 
       <div className="absolute left-4 top-4 z-20 rounded-2xl bg-black/35 p-0.5 backdrop-blur-md sm:left-5 sm:top-5">
@@ -65,9 +66,9 @@ export default function LoginPage() {
 
       {/* Mensaje de la empresa: solo en pantallas grandes, abajo a la izquierda */}
       <div className="pointer-events-none absolute bottom-10 left-10 z-10 hidden max-w-md lg:block xl:left-14">
-        <p className="text-xs font-semibold uppercase tracking-[0.24em]" style={{ color: "#22D3EE" }}>HIDROFLUID SERVICE S.A.C.</p>
-        <h2 className="mt-2 text-3xl font-semibold leading-tight text-white xl:text-4xl">
-          Control operativo para servicios técnicos de campo.
+        <p className="eyebrow !border-white/15 !bg-white/10 !text-white/80 backdrop-blur">HIDROFLUID SERVICE S.A.C.</p>
+        <h2 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-tight text-white xl:text-5xl">
+          Sistemas que trabajan <span className="text-gradient">mientras tú operas.</span>
         </h2>
         <p className="mt-3 text-sm leading-6 text-white/75">
           Captación de clientes, cotizaciones y trabajos en un solo sistema, con agentes de IA supervisados.
@@ -76,17 +77,17 @@ export default function LoginPage() {
 
       {/* ── Formulario centrado ── */}
       <section className="relative z-10 w-full max-w-sm">
-        <div className="rounded-2xl border border-white/15 bg-bg-card/90 p-5 shadow-2xl backdrop-blur-md sm:p-7">
+        <div className="glass-card rounded-3xl p-6 sm:p-8">
 
           {/* Logo */}
           <div className="mb-5 flex flex-col items-center text-center">
             <Image
-              src="/hidrofluid-logo-v2.png"
+              src="/hidrofluid-logo-recortado.png"
               alt="Hidrofluid Service SAC"
-              width={701}
-              height={356}
+              width={418}
+              height={152}
               priority
-              className="logo-adaptive h-10 w-auto object-contain sm:h-12"
+              className="logo-adaptive h-10 w-auto object-contain sm:h-11"
             />
             <p className="mt-2 text-xs text-text-secondary sm:text-sm">
               Plataforma interna de operaciones y servicios técnicos.
@@ -94,10 +95,8 @@ export default function LoginPage() {
           </div>
 
           <div className="mb-5">
-            <p className="text-xs font-semibold uppercase tracking-widest text-accent2">
-              Acceso autorizado
-            </p>
-            <h1 className="mt-2 text-xl font-semibold tracking-tight text-text-primary sm:text-2xl">
+            <p className="eyebrow">Acceso autorizado</p>
+            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-text-primary sm:text-[28px]">
               Iniciar sesión
             </h1>
             <p className="mt-1 text-xs leading-5 text-text-secondary sm:text-sm sm:leading-6">
@@ -118,7 +117,7 @@ export default function LoginPage() {
                   placeholder="admin@hidrofluid.com"
                   autoComplete="email"
                   className={cn(
-                    'w-full rounded-lg border py-2.5 pl-9 pr-4 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none [background:var(--theme-input-bg)] sm:py-3',
+                    'w-full rounded-xl border py-2.5 pl-9 pr-4 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none [background:var(--theme-input-bg)] sm:py-3',
                     errors.email
                       ? 'border-red-500/50 focus:border-red-500'
                       : 'border-border-subtle focus:border-accent/70'
@@ -142,7 +141,7 @@ export default function LoginPage() {
                   placeholder="••••••••"
                   autoComplete="current-password"
                   className={cn(
-                    'w-full rounded-lg border py-2.5 pl-9 pr-10 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none [background:var(--theme-input-bg)] sm:py-3',
+                    'w-full rounded-xl border py-2.5 pl-9 pr-10 text-sm text-text-primary placeholder:text-text-secondary/50 transition-colors focus:outline-none [background:var(--theme-input-bg)] sm:py-3',
                     errors.password
                       ? 'border-red-500/50 focus:border-red-500'
                       : 'border-border-subtle focus:border-accent/70'
@@ -172,7 +171,7 @@ export default function LoginPage() {
               type="submit"
               disabled={isSubmitting}
               className={cn(
-                'flex w-full items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition-colors sm:py-3',
+                'flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-sm font-semibold transition-all sm:py-3',
                 isSubmitting
                   ? 'cursor-not-allowed opacity-50 bg-accent'
                   : 'bg-accent hover:bg-accent-hover'

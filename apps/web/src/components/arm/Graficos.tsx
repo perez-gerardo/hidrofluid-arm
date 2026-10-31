@@ -16,6 +16,9 @@ const INICIAL = { width: 600, height: 300 };
 const LEYENDA = { fontSize: 12 };
 const EJE = { fontSize: 12 };
 const EJE_CHICO = { fontSize: 11 };
+// Series principales con el acento del tema (índigo → violeta); el verde queda para "lo logrado"
+const A1 = 'var(--accent-primary)';
+const A2 = 'var(--accent-secondary)';
 
 export function ContactosPorMes({ datos }: { datos: { mes: string; contactos: number; convertidos: number }[] }) {
   return (
@@ -23,8 +26,8 @@ export function ContactosPorMes({ datos }: { datos: { mes: string; contactos: nu
       <AreaChart data={datos}>
         <defs>
           <linearGradient id="gLeads" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#A855F7" stopOpacity={0.4} />
-            <stop offset="100%" stopColor="#A855F7" stopOpacity={0} />
+            <stop offset="0%" style={{ stopColor: A1 }} stopOpacity={0.4} />
+            <stop offset="100%" style={{ stopColor: A1 }} stopOpacity={0} />
           </linearGradient>
           <linearGradient id="gConv" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#10B981" stopOpacity={0.4} />
@@ -36,7 +39,7 @@ export function ContactosPorMes({ datos }: { datos: { mes: string; contactos: nu
         <YAxis allowDecimals={false} tick={EJE} />
         <Tooltip {...TOOLTIP_ESTILO} />
         <Legend wrapperStyle={LEYENDA} />
-        <Area type="monotone" dataKey="contactos" name="Contactos" stroke="#A855F7" fill="url(#gLeads)" strokeWidth={2} />
+        <Area type="monotone" dataKey="contactos" name="Contactos" stroke={A1} fill="url(#gLeads)" strokeWidth={2} />
         <Area type="monotone" dataKey="convertidos" name="Ya son clientes" stroke="#10B981" fill="url(#gConv)" strokeWidth={2} />
       </AreaChart>
     </ResponsiveContainer>
@@ -66,7 +69,7 @@ export function CotizadoVsAprobado({ datos }: { datos: { mes: string; cotizado: 
         <YAxis tick={EJE} />
         <Tooltip {...TOOLTIP_ESTILO} />
         <Legend wrapperStyle={LEYENDA} />
-        <Bar dataKey="cotizado" name="Cotizado" fill="#06B6D4" radius={[6, 6, 0, 0]} />
+        <Bar dataKey="cotizado" name="Cotizado" fill={A2} radius={[6, 6, 0, 0]} />
         <Bar dataKey="aprobado" name="Aprobado" fill="#10B981" radius={[6, 6, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
@@ -80,8 +83,8 @@ export function GastoVsLeadsArea({ datos }: { datos: { etiqueta: string; gastado
       <ComposedChart data={datos}>
         <defs>
           <linearGradient id="gGasto" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity={0.35} />
-            <stop offset="100%" stopColor="#3B82F6" stopOpacity={0} />
+            <stop offset="0%" style={{ stopColor: A1 }} stopOpacity={0.35} />
+            <stop offset="100%" style={{ stopColor: A1 }} stopOpacity={0} />
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" />
@@ -90,7 +93,7 @@ export function GastoVsLeadsArea({ datos }: { datos: { etiqueta: string; gastado
         <YAxis yAxisId="l" orientation="right" tick={EJE_CHICO} />
         <Tooltip {...TOOLTIP_ESTILO} />
         <Legend wrapperStyle={LEYENDA} />
-        <Area yAxisId="g" type="monotone" dataKey="gastado" name="Gasto (S/)" stroke="#3B82F6" fill="url(#gGasto)" strokeWidth={2} />
+        <Area yAxisId="g" type="monotone" dataKey="gastado" name="Gasto (S/)" stroke={A1} fill="url(#gGasto)" strokeWidth={2} />
         <Line yAxisId="l" type="monotone" dataKey="leads" name="Leads" stroke="#10B981" strokeWidth={2} dot={false} />
       </ComposedChart>
     </ResponsiveContainer>
@@ -122,7 +125,7 @@ export function GastoVsLeadsBarras({ datos }: { datos: { etiqueta: string; gasta
         <YAxis yAxisId="l" orientation="right" tick={EJE_CHICO} />
         <Tooltip {...TOOLTIP_ESTILO} />
         <Legend wrapperStyle={LEYENDA} />
-        <Bar yAxisId="g" dataKey="gastado" name="Gasto (S/)" fill="#3B82F6" radius={[4, 4, 0, 0]} />
+        <Bar yAxisId="g" dataKey="gastado" name="Gasto (S/)" fill={A1} radius={[4, 4, 0, 0]} />
         <Line yAxisId="l" type="monotone" dataKey="leads" name="Leads" stroke="#10B981" strokeWidth={2} dot={false} />
       </ComposedChart>
     </ResponsiveContainer>
@@ -135,7 +138,7 @@ export function ClicsPorDia({ datos }: { datos: { etiqueta: string; clics: numbe
       <AreaChart data={datos}>
         <XAxis dataKey="etiqueta" tick={EJE_CHICO} />
         <Tooltip {...TOOLTIP_ESTILO} />
-        <Area type="monotone" dataKey="clics" name="Clics" stroke="#06B6D4" fill="#06B6D4" fillOpacity={0.15} />
+        <Area type="monotone" dataKey="clics" name="Clics" stroke={A2} fill={A2} fillOpacity={0.15} />
       </AreaChart>
     </ResponsiveContainer>
   );

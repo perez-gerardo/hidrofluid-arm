@@ -422,3 +422,21 @@ table tbody tr:hover { background-color: rgba(255,255,255,0.025); }
 .recharts-cartesian-grid line { stroke: var(--theme-border-subtle) !important; }
 .recharts-cartesian-axis-line,
 .recharts-cartesian-axis-tick-line { stroke: var(--theme-border-subtle) !important; }
+
+/* Mapa del GeoScraper: en modo oscuro las teselas de OpenStreetMap se invierten para no encandilar */
+:root[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55);
+}
+.leaflet-container { background: var(--theme-bg-main); font-family: inherit; }
+.leaflet-control-zoom a,
+.leaflet-bar a {
+  background: var(--glass-strong) !important;
+  color: var(--theme-text-primary) !important;
+  border-color: var(--glass-border) !important;
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--glass-strong);
+  color: var(--theme-text-primary);
+  backdrop-filter: blur(16px);
+}

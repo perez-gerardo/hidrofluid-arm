@@ -42,7 +42,7 @@ export function StatCard({
               <Icono className="h-4 w-4" />
             </span>
           )}
-          <p className="truncate text-[13px] font-medium text-text-secondary">{titulo}</p>
+          <p className="line-clamp-2 text-[13px] font-medium leading-tight text-text-secondary">{titulo}</p>
         </div>
         {variacion !== undefined && (
           <span
