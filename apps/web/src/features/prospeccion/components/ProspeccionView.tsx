@@ -143,8 +143,8 @@ export default function ProspeccionView() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">Captar · Geo-scraper</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-text-primary">Búsqueda de negocios por ubicación</h1>
+        <p className="eyebrow">Captar · Geo-scraper</p>
+        <h1 className="mt-3 text-3xl font-semibold md:text-[34px] tracking-tight text-text-primary">Búsqueda de negocios por ubicación</h1>
         <p className="mt-1 text-text-secondary">
           Encuentra empresas de la zona que usan los equipos que Hidrofluid atiende y envía las mejor puntuadas al CRM.
         </p>

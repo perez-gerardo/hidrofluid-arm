@@ -2,7 +2,8 @@
 
 export type ThemeMode = 'light' | 'dark';
 
-export const DEFAULT_CUSTOM_COLOR = '#3B82F6';
+// Índigo eléctrico: con el secundario (+35° de tono) forma el degradado índigo → violeta de la interfaz glass.
+export const DEFAULT_CUSTOM_COLOR = '#6D5BFF';
 
 interface Palette {
   primary: string;
@@ -169,7 +170,8 @@ function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
   const primaryHover = hslToHex(h, s, mode === 'dark' ? 0.48 : 0.42);
 
   if (mode === 'dark') {
-    const fondos = [mixHex('#0F1117', hex, 0.06), mixHex('#12151F', hex, 0.08), mixHex('#0A0C12', hex, 0.05)];
+    // Fondo azul noche con un toque del acento; las tarjetas son vidrio translúcido sobre ese fondo.
+    const fondos = [mixHex('#08070F', hex, 0.07), mixHex('#121022', hex, 0.1), mixHex('#0B0A16', hex, 0.06)];
     const legible = asegurarContraste(hex, fondos, 4.5, mode);
     const legible2 = asegurarContraste(secondary, fondos, 4.5, mode);
     return {
@@ -183,14 +185,14 @@ function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
       primaryOn: textoSobre(legible),
       secondaryOn: textoSobre(legible2),
       bgMain: fondos[0],
-      bgCard: withAlphaHex(fondos[1], 0.85),
-      bgSidebar: withAlphaHex(fondos[2], 0.96),
-      borderSubtle: withAlphaHex(hex, 0.12),
+      bgCard: 'rgba(255,255,255,0.045)',
+      bgSidebar: withAlphaHex(fondos[2], 0.8),
+      borderSubtle: 'rgba(255,255,255,0.09)',
       textPrimary: '#F1F5F9',
       textSecondary: '#94A3B8',
-      bodyGlowA: withAlphaHex(hex, 0.09),
-      bodyGlowB: withAlphaHex(secondary, 0.06),
-      inputBg: 'rgba(226,232,240,0.05)',
+      bodyGlowA: withAlphaHex(hex, 0.32),
+      bodyGlowB: withAlphaHex(secondary, 0.22),
+      inputBg: 'rgba(255,255,255,0.05)',
     };
   }
 
@@ -207,15 +209,15 @@ function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
     secondaryBg: withAlphaHex(legible2, 0.1),
     primaryOn: textoSobre(legible),
     secondaryOn: textoSobre(legible2),
-    bgMain: mixHex('#F8FAFC', hex, 0.04),
-    bgCard: 'rgba(255,255,255,0.95)',
-    bgSidebar: mixHex('#FFFFFF', hex, 0.03),
-    borderSubtle: withAlphaHex(hex, 0.14),
+    bgMain: mixHex('#F4F5FB', hex, 0.05),
+    bgCard: 'rgba(255,255,255,0.62)',
+    bgSidebar: 'rgba(255,255,255,0.78)',
+    borderSubtle: withAlphaHex(mixHex('#0F172A', hex, 0.3), 0.1),
     textPrimary: '#0F172A',
     textSecondary: '#64748B',
-    bodyGlowA: withAlphaHex(hex, 0.07),
-    bodyGlowB: withAlphaHex(secondary, 0.05),
-    inputBg: withAlphaHex(hex, 0.05),
+    bodyGlowA: withAlphaHex(hex, 0.22),
+    bodyGlowB: withAlphaHex(secondary, 0.16),
+    inputBg: 'rgba(255,255,255,0.7)',
   };
 }
 

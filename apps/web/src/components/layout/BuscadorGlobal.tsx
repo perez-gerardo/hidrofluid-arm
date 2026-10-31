@@ -56,6 +56,7 @@ function modulosQueCoinciden(q: string): Resultado[] {
 export default function BuscadorGlobal({ rol }: { rol: string }) {
   const router = useRouter();
   const contenedor = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
   const peticion = useRef(0);
   const [texto, setTexto] = useState('');
   const [abierto, setAbierto] = useState(false);
@@ -168,6 +169,20 @@ export default function BuscadorGlobal({ rol }: { rol: string }) {
     ir(elegido ? elegido.href : `/clientes?buscar=${encodeURIComponent(texto.trim())}`);
   };
 
+  // Atajo: ⌘K / Ctrl+K o "/" enfocan el buscador desde cualquier pantalla
+  useEffect(() => {
+    const alTeclear = (e: globalThis.KeyboardEvent) => {
+      const enCampo = e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !enCampo)) {
+        if (!campo.current || campo.current.offsetParent === null) return;
+        e.preventDefault();
+        campo.current.focus();
+      }
+    };
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, []);
+
   const agrupado = useMemo(
     () => GRUPOS.map((g) => ({ ...g, items: datos.filter((d) => d.tipo === g.tipo) })).filter((g) => g.items.length > 0),
     [datos],
@@ -183,20 +198,26 @@ export default function BuscadorGlobal({ rol }: { rol: string }) {
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
       )}
       <input
+        ref={campo}
         type="text"
         value={texto}
         onFocus={() => setAbierto(true)}
         onKeyDown={teclado}
         onChange={(e) => { setTexto(e.target.value); setAbierto(true); }}
-        placeholder="Buscar clientes, órdenes, técnicos…"
+        placeholder="Buscar clientes, órdenes…"
         aria-label="Buscar clientes, cotizaciones, órdenes y técnicos"
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={mostrarPanel}
         aria-controls="buscador-resultados"
         autoComplete="off"
-        className="w-full rounded-xl border border-border-subtle bg-white/5 py-2 pl-10 pr-10 text-sm transition-colors focus:border-brand-copper/50 focus:outline-none"
+        className="h-10 w-full rounded-full border border-border-subtle bg-white/5 pl-10 pr-12 text-sm transition-colors placeholder:text-text-secondary/80 focus:border-brand-copper/50 focus:bg-white/[0.07] focus:outline-none"
       />
+      {!texto && (
+        <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-border-subtle px-1.5 py-0.5 font-mono text-[10px] text-text-secondary lg:block">
+          ⌘K
+        </kbd>
+      )}
       {texto && (
         <button type="button" onClick={() => { setTexto(''); setDatos([]); }} aria-label="Limpiar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-text-secondary hover:bg-white/5">
           <X className="h-3.5 w-3.5" />
@@ -204,7 +225,7 @@ export default function BuscadorGlobal({ rol }: { rol: string }) {
       )}
 
       {mostrarPanel && (
-        <div id="buscador-resultados" className="absolute left-0 right-0 top-12 z-50 max-h-[70vh] overflow-y-auto rounded-xl border border-border-subtle bg-bg-sidebar p-2 shadow-xl backdrop-blur-xl">
+        <div id="buscador-resultados" className="animar-menu absolute left-0 right-0 top-12 z-50 max-h-[70vh] min-w-[320px] overflow-y-auto rounded-2xl border border-border-subtle bg-bg-sidebar p-2 shadow-xl">
           {agrupado.length === 0 && !cargando && (
             <div className="px-3 py-3 text-sm text-text-secondary">
               <p>Sin resultados para «{texto.trim()}».</p>

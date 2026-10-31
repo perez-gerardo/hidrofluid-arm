@@ -111,7 +111,7 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">Operación · datos reales del sistema</p>
+          <p className="eyebrow">Operación · datos reales del sistema</p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight text-text-primary">Órdenes, ingresos y servicios</h2>
           <p className="mt-1 text-text-secondary">Resumen de la actividad operativa de Hidrofluid.</p>
         </div>

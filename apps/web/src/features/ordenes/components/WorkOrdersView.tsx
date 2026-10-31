@@ -452,8 +452,8 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">Operar · Servicios</p>
-          <h1 className="mt-1 text-3xl font-bold text-text-primary tracking-tight">Órdenes de trabajo</h1>
+          <p className="eyebrow">Operar · Servicios</p>
+          <h1 className="mt-3 text-3xl font-semibold md:text-[34px] text-text-primary tracking-tight">Órdenes de trabajo</h1>
           <p className="text-text-secondary mt-1">Gestiona servicios técnicos, asignación de trabajador y cierre de OT.</p>
         </div>
         <div className="flex items-center gap-3">

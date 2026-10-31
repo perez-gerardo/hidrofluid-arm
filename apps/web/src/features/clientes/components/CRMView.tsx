@@ -335,8 +335,8 @@ export default function CRMView() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">Convertir · CRM</p>
-          <h1 className="text-3xl font-bold text-text-primary tracking-tight">Clientes y leads</h1>
+          <p className="eyebrow">Convertir · CRM</p>
+          <h1 className="mt-3 text-3xl font-semibold md:text-[34px] text-text-primary tracking-tight">Clientes y leads</h1>
           <p className="text-text-secondary mt-1">{cargando ? 'Cargando...' : `${total} contactos en esta vista`}</p>
         </div>
         <button onClick={() => setMostrarModal(true)} className="flex items-center gap-2 bg-brand-copper hover:bg-brand-copper-hover text-bg-main px-4 py-2 rounded-xl transition-all glow-copper font-bold text-sm">

@@ -4,14 +4,15 @@ import { createContext, useCallback, useContext, useState } from 'react';
 import { CheckCircle2, TrendingDown, TrendingUp, X, XCircle } from 'lucide-react';
 import { cn, legible } from '@/lib/utils';
 
-// ─── Tarjeta KPI grande (estilo "Campañas activas / ROI / Leads / Conversiones") ───
+// ─── Tarjeta KPI de vidrio (icono, variación en píldora, cifra grande y barra opcional) ───
 
 export function StatCard({
   titulo,
   valor,
-  color = '#3B82F6',
+  color = '#8B7DFF',
   variacion,
   detalle,
+  progreso,
   icono: Icono,
 }: {
   titulo: string;
@@ -19,40 +20,61 @@ export function StatCard({
   color?: string;
   variacion?: number;
   detalle?: string;
+  /** 0–100: dibuja una barra de avance bajo la cifra */
+  progreso?: number;
   icono?: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 }) {
   const positivo = (variacion ?? 0) >= 0;
+  const tono = legible(color);
   return (
-    <div className="glass-card relative overflow-hidden p-5">
+    <div className="glass-card group relative overflow-hidden p-5 transition-transform duration-300 hover:-translate-y-0.5">
       <div
-        className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full opacity-20 blur-2xl"
+        className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-25 blur-3xl transition-opacity duration-300 group-hover:opacity-40"
         style={{ backgroundColor: color }}
       />
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold text-text-primary">{titulo}</p>
-        {Icono && <Icono className="h-4 w-4 shrink-0" style={{ color: legible(color) }} />}
-      </div>
-      <p className="mt-2 text-3xl font-extrabold tracking-tight" style={{ color: legible(color) }}>
-        {valor}
-      </p>
-      <div className="mt-1 flex items-center gap-2 text-xs">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {Icono && (
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10"
+              style={{ backgroundColor: `${color}1f`, color: tono }}
+            >
+              <Icono className="h-4 w-4" />
+            </span>
+          )}
+          <p className="truncate text-[13px] font-medium text-text-secondary">{titulo}</p>
+        </div>
         {variacion !== undefined && (
-          <span className={cn('flex items-center gap-0.5 font-bold', positivo ? 'text-emerald-400' : 'text-red-400')}>
+          <span
+            className={cn(
+              'flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold',
+              positivo ? 'bg-emerald-500/12 text-emerald-400' : 'bg-red-500/12 text-red-400',
+            )}
+          >
             {positivo ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
             {positivo ? '+' : ''}
             {variacion}%
           </span>
         )}
-        {detalle && <span className="text-text-secondary">{detalle}</span>}
       </div>
+      <p className="mt-4 text-[28px] font-semibold leading-none tracking-tight text-text-primary tabular-nums">{valor}</p>
+      {detalle && <p className="mt-2 text-xs text-text-secondary">{detalle}</p>}
+      {progreso !== undefined && (
+        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, progreso))}%`, backgroundColor: tono }} />
+        </div>
+      )}
     </div>
   );
 }
 
 export function LiveBadge({ texto = 'Conectado' }: { texto?: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
-      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-400 backdrop-blur">
+      <span className="relative flex h-1.5 w-1.5">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+      </span>
       {texto}
     </span>
   );
@@ -74,14 +96,14 @@ export function PageHeader({
   acciones?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">{seccion}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-bold tracking-tight text-text-primary">{titulo}</h1>
+    <div className="animar-entrada flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <p className="eyebrow">{seccion}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-text-primary md:text-[34px]">{titulo}</h1>
           {badge}
         </div>
-        <p className="mt-1 text-text-secondary">{descripcion}</p>
+        <p className="mt-1.5 max-w-2xl text-[15px] text-text-secondary">{descripcion}</p>
       </div>
       {acciones && <div className="flex flex-wrap items-center gap-2">{acciones}</div>}
     </div>
@@ -93,7 +115,7 @@ export function Panel({ titulo, extra, children, className }: { titulo?: string;
     <div className={cn('glass-card p-5', className)}>
       {(titulo || extra) && (
         <div className="mb-4 flex items-center justify-between gap-3">
-          {titulo && <h3 className="text-sm font-bold text-text-primary">{titulo}</h3>}
+          {titulo && <h3 className="text-sm font-semibold text-text-primary">{titulo}</h3>}
           {extra}
         </div>
       )}
@@ -141,7 +163,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             className={cn(
-              'pointer-events-auto flex items-start gap-2 rounded-xl border bg-bg-sidebar p-3 text-sm shadow-2xl',
+              'animar-menu pointer-events-auto flex items-start gap-2 rounded-2xl border bg-bg-sidebar p-3 text-sm shadow-2xl',
               t.tipo === 'exito' ? 'border-emerald-500/30 text-emerald-300' : 'border-red-500/30 text-red-300',
             )}
           >
@@ -161,9 +183,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
 export const TOOLTIP_ESTILO = {
   contentStyle: {
-    backgroundColor: 'var(--theme-bg-card)',
-    border: '1px solid var(--theme-border-subtle)',
-    borderRadius: 12,
+    backgroundColor: 'var(--glass-strong)',
+    border: '1px solid var(--glass-border)',
+    borderRadius: 14,
+    backdropFilter: 'blur(16px)',
     fontSize: 12,
     color: 'var(--theme-text-primary)',
     boxShadow: '0 4px 16px rgba(0,0,0,0.18)',

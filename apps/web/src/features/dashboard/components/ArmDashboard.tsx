@@ -76,11 +76,13 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="animar-entrada flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">ARM · Hidrofluid Service</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-text-primary">Hola{nombre ? `, ${nombre}` : ''} 👋</h1>
-          <p className="mt-1 text-text-secondary">
+          <p className="eyebrow">ARM · Hidrofluid Service</p>
+          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-text-primary md:text-5xl">
+            Hola{nombre ? ', ' : ''}<span className="text-gradient">{nombre ?? ''}</span>
+          </h1>
+          <p className="mt-2 text-[15px] text-text-secondary">
             {datos.pendientes.length > 0 ? (
               <><b className="text-amber-400">{datos.pendientes.length} pendientes</b> requieren tu decisión.</>
             ) : (
@@ -88,7 +90,11 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
             )}
           </p>
         </div>
-        <LiveBadge texto="Datos reales del CRM" />
+        <div className="flex flex-wrap items-center gap-2">
+          <LiveBadge texto="Datos reales del CRM" />
+          <span className="rounded-full border border-border-subtle bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-text-secondary">Agentes IA</span>
+          <span className="rounded-full border border-border-subtle bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-text-secondary">Tiempo real</span>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
@@ -129,7 +135,7 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
             <ul className="space-y-3">
               {datos.pendientes.map((p, i) => (
                 <li key={i}>
-                  <Link href={p.enlace} className="block rounded-xl border border-border-subtle p-3 hover:bg-white/5">
+                  <Link href={p.enlace} className="block rounded-2xl border border-border-subtle bg-white/[0.03] p-3 transition-colors hover:bg-white/[0.06]">
                     <p className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-400">
                       {p.tipo === 'COTIZACION' ? <FileText className="h-3 w-3" /> : <CalendarClock className="h-3 w-3" />}
                       {p.tipo === 'COTIZACION' ? 'Seguimiento de cotización' : 'Actividad vencida'}
@@ -144,7 +150,7 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
         </Panel>
       </div>
 
-      <Panel titulo="Últimos contactos" extra={<Link href="/leads" className="flex items-center gap-1 text-xs text-brand-copper hover:underline">Ir al pipeline <ArrowRight className="h-3 w-3" /></Link>}>
+      <Panel titulo="Últimos contactos" extra={<Link href="/leads" className="flex items-center gap-1 rounded-full border border-border-subtle px-3 py-1 text-xs font-medium text-text-primary hover:bg-white/5">Ir al pipeline <ArrowRight className="h-3 w-3" /></Link>}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] text-left text-sm">
             <thead className="text-xs font-bold uppercase tracking-wider text-text-secondary">

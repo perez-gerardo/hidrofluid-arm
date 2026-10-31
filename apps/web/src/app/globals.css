@@ -2,7 +2,8 @@
 
 /* ─── FUENTES ─────────────────────────────────────────────────────────── */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   /* Las variables de color se leen desde las CSS custom props que inyecta ThemeProvider */
   --color-accent:            var(--accent-primary);
@@ -31,26 +32,43 @@
 @layer base {
   /* Paleta oficial Hidrofluid — Azul Celeste + Cian sobre Azul Noche oscuro */
   :root {
-    --accent-primary:        #3B82F6;
-    --accent-primary-hover:  #2563EB;
-    --accent-primary-bg:     rgba(59,130,246,0.12);
-    --accent-primary-glow:   rgba(59,130,246,0.30);
-    --accent-secondary:      #06B6D4;
-    --accent-secondary-hover:#0891B2;
-    --accent-secondary-bg:   rgba(6,182,212,0.12);
+    --accent-primary:        #8B7DFF;
+    --accent-primary-hover:  #6D5BFF;
+    --accent-primary-bg:     rgba(139,125,255,0.12);
+    --accent-primary-glow:   rgba(139,125,255,0.30);
+    --accent-secondary:      #C77DFF;
+    --accent-secondary-hover:#A855F7;
+    --accent-secondary-bg:   rgba(199,125,255,0.12);
     /* Texto sobre un relleno de acento: ThemeProvider lo recalcula según el contraste */
     --accent-on:             #FFFFFF;
     --accent-secondary-on:   #FFFFFF;
 
-    --theme-bg-main:         #0F1117;
-    --theme-bg-card:         #181B26;
-    --theme-bg-sidebar:      #0D0F16;
-    --theme-border-subtle:   rgba(226,232,240,0.08);
-    --theme-text-primary:    #EFF6FF;
+    --theme-bg-main:         #0B0A16;
+    --theme-bg-card:         rgba(255,255,255,0.045);
+    --theme-bg-sidebar:      rgba(14,12,28,0.8);
+    --theme-border-subtle:   rgba(255,255,255,0.09);
+    --theme-text-primary:    #F1F5F9;
     --theme-text-secondary:  #94A3B8;
-    --theme-body-glow-a:     rgba(59,130,246,0.09);
-    --theme-body-glow-b:     rgba(6,182,212,0.06);
-    --theme-input-bg:        rgba(226,232,240,0.05);
+    --theme-body-glow-a:     rgba(109,91,255,0.32);
+    --theme-body-glow-b:     rgba(199,125,255,0.22);
+    --theme-input-bg:        rgba(255,255,255,0.05);
+
+    /* Vidrio líquido: relleno, borde, brillo del canto superior y sombra */
+    --glass-blur:            22px;
+    --glass-fill:            linear-gradient(180deg, rgba(255,255,255,0.075), rgba(255,255,255,0.025));
+    --glass-border:          rgba(255,255,255,0.10);
+    --glass-highlight:       rgba(255,255,255,0.14);
+    --glass-shadow:          0 18px 40px -18px rgba(0,0,0,0.65), 0 2px 6px rgba(0,0,0,0.25);
+    --glass-strong:          rgba(16,14,32,0.82);
+    --accent-gradient:       linear-gradient(135deg, var(--accent-primary-hover), var(--accent-primary) 45%, var(--accent-secondary));
+  }
+
+  :root[data-theme="light"] {
+    --glass-fill:            linear-gradient(180deg, rgba(255,255,255,0.78), rgba(255,255,255,0.52));
+    --glass-border:          rgba(255,255,255,0.9);
+    --glass-highlight:       rgba(255,255,255,1);
+    --glass-shadow:          0 18px 40px -20px rgba(30,27,75,0.22), 0 1px 3px rgba(30,27,75,0.08);
+    --glass-strong:          rgba(255,255,255,0.86);
   }
 
   /* ─── Body ──────────────────────────────────────────────────────────── */
@@ -60,12 +78,11 @@
 
   body {
     @apply bg-bg-main text-text-primary font-sans antialiased;
-    background-image:
-      radial-gradient(ellipse 60% 40% at 0% 0%, var(--theme-body-glow-a) 0%, transparent 60%),
-      radial-gradient(ellipse 50% 35% at 100% 100%, var(--theme-body-glow-b) 0%, transparent 60%);
-    background-attachment: fixed;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-feature-settings: "ss01", "cv11";
+    letter-spacing: -0.005em;
   }
+
+  h1, h2, h3 { letter-spacing: -0.02em; }
 
   /* ─── Inputs heredan color-scheme ──────────────────────────────────── */
   input, textarea, select {
@@ -120,25 +137,81 @@
 /* ─── COMPONENTES ─────────────────────────────────────────────────────── */
 @layer components {
 
-  /* Tarjeta base — sin backdrop-blur pesado en dark, limpio en light */
+  /* Tarjeta de vidrio líquido: relleno translúcido, desenfoque del fondo y canto superior iluminado */
   .glass-card {
-    background-color: var(--theme-bg-card);
-    border: 1px solid var(--theme-border-subtle);
-    border-radius: 1rem;
-
-    /* Dark: sombra muy sutil */
-    box-shadow: 0 1px 3px rgba(0,0,0,0.20), 0 1px 2px rgba(0,0,0,0.10);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    position: relative;
+    background: var(--glass-fill);
+    border: 1px solid var(--glass-border);
+    border-radius: 1.25rem;
+    box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+    backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(165%);
   }
 
-  /* Light: tarjetas completamente blancas con sombra suave */
-  :root[data-theme="light"] .glass-card {
-    background-color: #ffffff;
-    border-color: rgba(0,0,0,0.07);
-    box-shadow: 0 1px 4px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+  /* Variante más opaca para barras, menús y paneles flotantes */
+  .glass-strong {
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+  }
+
+  /* Barra de vidrio cuyo desenfoque vive en un pseudo-elemento: así los menús que se abren dentro
+     pueden desenfocar la página (un backdrop-filter anidado solo ve a su padre) */
+  .glass-bar {
+    position: relative;
+    isolation: isolate;
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  }
+  .glass-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--glass-strong);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+  }
+
+  /* Texto con el degradado del acento (títulos destacados) */
+  .text-gradient {
+    background-image: var(--accent-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Antetítulo de página: píldora con punto del degradado */
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid var(--theme-border-subtle);
+    background: rgba(255,255,255,0.04);
+    border-radius: 9999px;
+    padding: 0.25rem 0.75rem;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--theme-text-secondary);
+  }
+  .eyebrow::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background-image: var(--accent-gradient);
+  }
+
+  /* Píldora de navegación activa */
+  .nav-pill-active {
+    background: var(--accent-primary-bg);
+    color: var(--theme-text-primary);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 35%, transparent), 0 6px 18px -8px var(--accent-primary-glow);
   }
 
   /* Glow del acento principal */
@@ -178,14 +251,14 @@
 
   /* Botón primario del acento */
   .btn-accent {
-    @apply inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all;
+    @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all;
     background-color: var(--accent-primary);
     color: var(--theme-bg-main);
   }
 
   .btn-accent:hover {
-    background-color: var(--accent-primary-hover);
-    box-shadow: 0 0 14px var(--accent-primary-glow);
+    filter: brightness(1.08);
+    box-shadow: 0 8px 24px -8px var(--accent-primary-glow);
   }
 
   .btn-accent:disabled {
@@ -210,6 +283,102 @@
   color: var(--accent-secondary-on);
 }
 .btn-accent { background-color: var(--accent-primary); }
+
+/* Rellenos de acento con el degradado índigo → violeta (botones primarios de todos los módulos) */
+.bg-accent,
+.bg-brand-copper,
+.btn-accent {
+  background-image: var(--accent-gradient);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 8px 20px -10px var(--accent-primary-glow);
+}
+.hover\:bg-brand-copper-hover:hover,
+.hover\:bg-accent-hover:hover { filter: brightness(1.08); }
+
+/* Menús, modales y avisos flotantes: vidrio más opaco */
+.bg-bg-sidebar {
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+.shadow-2xl.bg-bg-sidebar,
+.shadow-xl.bg-bg-sidebar { box-shadow: inset 0 1px 0 var(--glass-highlight), 0 30px 60px -20px rgba(0,0,0,0.6); }
+
+/* Fondos de modales: desenfocan la pantalla de atrás */
+.fixed.inset-0.bg-black\/60,
+.absolute.inset-0.bg-black\/60 {
+  background-color: rgba(5,4,14,0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+:root[data-theme="light"] .fixed.inset-0.bg-black\/60,
+:root[data-theme="light"] .absolute.inset-0.bg-black\/60 { background-color: rgba(30,27,75,0.25); }
+
+/* Tablas: encabezado discreto y filas que se iluminan al pasar */
+table thead { color: var(--theme-text-secondary); }
+table tbody tr { transition: background-color 120ms ease; }
+table tbody tr:hover { background-color: rgba(255,255,255,0.025); }
+:root[data-theme="light"] table tbody tr:hover { background-color: rgba(30,27,75,0.03); }
+
+/* ─── Fondo aurora: manchas de color del acento, fijas detrás de todo ─── */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.aurora::before,
+.aurora::after,
+.aurora span {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  will-change: transform;
+}
+.aurora::before {
+  width: 52vw; height: 52vw; left: -14vw; top: -22vw;
+  background: radial-gradient(circle, var(--theme-body-glow-a), transparent 65%);
+  animation: aurora-a 26s ease-in-out infinite alternate;
+}
+.aurora::after {
+  width: 46vw; height: 46vw; right: -12vw; top: 18vh;
+  background: radial-gradient(circle, var(--theme-body-glow-b), transparent 65%);
+  animation: aurora-b 32s ease-in-out infinite alternate;
+}
+.aurora span {
+  width: 40vw; height: 40vw; left: 28vw; bottom: -26vw;
+  background: radial-gradient(circle, var(--theme-body-glow-a), transparent 70%);
+  opacity: 0.55;
+  animation: aurora-a 38s ease-in-out infinite alternate-reverse;
+}
+/* Rejilla tenue que da profundidad al vidrio */
+.aurora i {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);
+}
+:root[data-theme="light"] .aurora i {
+  background-image:
+    linear-gradient(rgba(30,27,75,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30,27,75,0.04) 1px, transparent 1px);
+}
+@keyframes aurora-a { to { transform: translate3d(8vw, 6vh, 0) scale(1.08); } }
+@keyframes aurora-b { to { transform: translate3d(-10vw, -4vh, 0) scale(0.94); } }
+@media (prefers-reduced-motion: reduce) {
+  .aurora::before, .aurora::after, .aurora span { animation: none; }
+}
+
+/* Entrada suave del contenido al cambiar de pantalla */
+@keyframes entrada { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.animar-entrada { animation: entrada 320ms cubic-bezier(.2,.7,.2,1) both; }
+
+/* Menú desplegable de la barra */
+@keyframes desplegar { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+.animar-menu { animation: desplegar 160ms ease-out both; transform-origin: top; }
 
 /* Modo claro: los fondos translúcidos blancos (bg-white/5…) no se ven sobre blanco */
 :root[data-theme="light"] .bg-white\/5,

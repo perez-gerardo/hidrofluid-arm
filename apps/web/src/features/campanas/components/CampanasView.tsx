@@ -343,7 +343,7 @@ function DetalleCampana({ campana, onClose, onCambio }: { campana: Campana; onCl
       <div className="relative z-10 h-full w-full max-w-2xl overflow-y-auto border-l border-border-subtle bg-bg-sidebar p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-brand-copper">Detalle de campaña</p>
+            <p className="eyebrow">Detalle de campaña</p>
             <h2 className="mt-1 text-xl font-bold text-text-primary">{campana.nombre}</h2>
           </div>
           <button onClick={onClose} className="rounded-lg p-2 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
