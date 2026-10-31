@@ -68,7 +68,7 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute bottom-10 left-10 z-10 hidden max-w-md lg:block xl:left-14">
         <p className="eyebrow !border-white/15 !bg-white/10 !text-white/80 backdrop-blur">HIDROFLUID SERVICE S.A.C.</p>
         <h2 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-tight text-white xl:text-5xl">
-          Sistemas que trabajan <span className="text-gradient">mientras tú operas.</span>
+          Capta, convierte y opera <span className="text-gradient">desde un solo lugar.</span>
         </h2>
         <p className="mt-3 text-sm leading-6 text-white/75">
           Captación de clientes, cotizaciones y trabajos en un solo sistema, con agentes de IA supervisados.
