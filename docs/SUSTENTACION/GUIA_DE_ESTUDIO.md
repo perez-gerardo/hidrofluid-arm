@@ -21,7 +21,7 @@
 | 1 | Portada | Gerardo | 0:25 | "Sistema web con agentes de IA supervisados para HIDROFLUID." |
 | 2 | Problemática | Gerardo | 0:50 | "Buen trabajo técnico, pero crece solo por referidos." |
 | 3 | Objetivos | Gerardo | 0:50 | "Un objetivo por cada problema, más la calidad verificada." |
-| 4 | Alcance | Gerardo | 0:45 | "18 módulos en 3 pilares; la emisión SUNAT queda fuera." |
+| 4 | Alcance | Gerardo | 0:45 | "18 módulos en 3 pilares, con la IA supervisada." |
 | 5 | Propuesta ARM | Gerardo | 0:40 | "La IA propone, el personal aprueba." |
 | 6 | Requerimientos | Santiago | 0:50 | "Cada requisito tiene un criterio de aceptación comprobable." |
 | 7 | **Arquitectura del sistema** | Santiago | 0:50 | "Monolito modular de 21 módulos, con humano en el bucle." |
@@ -44,7 +44,7 @@ Tú abres y cierras (≈ 5 min); Santiago lleva la parte técnica (≈ 4 min 15 
 
 **3 · Objetivos (Gerardo).** "El objetivo general es implementar un sistema que integre todo el ciclo comercial y operativo con agentes de IA supervisados. Cada objetivo específico ataca un problema: prospección geográfica con OpenStreetMap; un proceso comercial único con etapas y tiempos; cotizaciones validadas según SUNAT, con su PDF y su orden de trabajo; la integración con Meta para medir campañas y atender WhatsApp; y agentes que proponen mientras el humano aprueba."
 
-**4 · Alcance (Gerardo).** "Son 18 módulos en tres pilares. Captar: prospección, campañas y solicitudes de la página web. Convertir: clientes, WhatsApp, cotizaciones y cartera. Operar: órdenes, calendario y mapa de obras. Encima, la IA supervisada. Queda fuera: otras plataformas publicitarias, contabilidad y la emisión electrónica ante SUNAT."
+**4 · Alcance (Gerardo).** "Son 18 módulos en tres pilares. Captar: prospección, campañas y solicitudes de la página web. Convertir: clientes, WhatsApp, cotizaciones y cartera. Operar: órdenes, calendario y mapa de obras. Encima, la IA supervisada y el sistema." *(Ya no está en la lámina; si preguntan qué queda fuera: Google Ads y otras plataformas, contabilidad y la emisión electrónica ante SUNAT.)*
 
 **5 · Propuesta ARM (Gerardo).** "Lo llamamos ARM, Agentic Relationship Management. Los agentes trabajan con los datos reales, pero ninguna acción se ejecuta sin aprobación humana, y el retorno de la publicidad se mide en soles cobrados. Ahora Santiago presenta cómo lo construimos."
 
