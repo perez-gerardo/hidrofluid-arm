@@ -6,11 +6,11 @@ import { cn } from '@/lib/utils';
 
 // Las fotos viven en apps/web/public/login (son las mismas de la página web de Hidrofluid).
 const companyImages = [
-  { src: '/login/empresa-1.jpg', alt: 'Taller moderno de Hidrofluid con prensa, pluma, elevador de tijera y gatas' },
-  { src: '/login/empresa-2.jpg', alt: 'Técnico de Hidrofluid reparando una gata de transmisión' },
-  { src: '/login/empresa-3.jpg', alt: 'Soldador fabricando una prensa hidráulica en el taller' },
-  { src: '/login/empresa-4.jpg', alt: 'Técnico dando mantenimiento a una hidrolavadora industrial' },
-  { src: '/login/empresa-5.jpg', alt: 'Técnico revisando una estoca eléctrica en almacén' },
+  { src: '/login/login-taller.jpg', alt: 'Taller moderno de Hidrofluid con prensa, pluma, elevador de tijera y gatas' },
+  { src: '/login/login-reparacion.jpg', alt: 'Técnico de Hidrofluid reparando una gata de transmisión' },
+  { src: '/login/login-fabricacion.jpg', alt: 'Soldador fabricando una prensa hidráulica en el taller' },
+  { src: '/login/login-hidrolavadoras.jpg', alt: 'Técnico dando mantenimiento a una hidrolavadora industrial' },
+  { src: '/login/login-montacargas.jpg', alt: 'Técnico revisando una estoca eléctrica en almacén' },
 ];
 
 const SEGUNDOS_POR_IMAGEN = 6;

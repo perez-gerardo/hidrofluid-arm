@@ -65,7 +65,7 @@ export default function LoginPage() {
       </div>
 
       {/* Mensaje de la empresa: solo en pantallas grandes, abajo a la izquierda */}
-      <div className="pointer-events-none absolute bottom-10 left-10 z-10 hidden max-w-md lg:block xl:left-14">
+      <div className="pointer-events-none absolute bottom-10 left-10 z-10 hidden max-w-md xl:block xl:left-14">
         <p className="eyebrow !border-white/15 !bg-white/10 !text-white/80 backdrop-blur">HIDROFLUID SERVICE S.A.C.</p>
         <h2 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-tight text-white xl:text-5xl">
           Capta, convierte y opera <span className="text-gradient">desde un solo lugar.</span>
