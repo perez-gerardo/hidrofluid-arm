@@ -29,8 +29,9 @@
 | 9 | Metodología y Gantt | Santiago | 0:45 | "Scrum en dos fases; hoy, 2 de noviembre, publicamos." |
 | 10 | **Sprints** | Santiago | 1:00 | "Del sprint 1 (reducir tecnología) al 7 (despliegue)." |
 | 11 | Resultados | Gerardo | 0:35 | "163 + 144 pruebas aprobadas, con datos reales." |
-| 12 | Conclusiones | Gerardo | 0:45 | "De referidos y chats a un proceso medible y supervisado." |
-| 13 | Demostración | Ambos | 5:00 | Ver sección 3 (**en local**) |
+| 12 | Demostración | Ambos | 5:00 | Ver sección 3 (**en local**) |
+| 13 | Conclusiones (al final, después de la demo) | Gerardo | 0:45 | "De referidos y chats a un proceso medible y supervisado." |
+| 14 | Gracias · ¿Preguntas? | Ambos | — | Después siguen las láminas de respaldo |
 
 Tú abres y cierras (≈ 5 min); Santiago lleva la parte técnica (≈ 4 min 15 s). El guion de cada lámina, con el tiempo y quién habla, está en las **notas del orador del PPT**.
 
@@ -58,9 +59,9 @@ Tú abres y cierras (≈ 5 min); Santiago lleva la parte técnica (≈ 4 min 15 
 
 **10 · Sprints (Santiago).** "Sprint 1: reducimos la tecnología de 21 a 11. Sprint 2: prospección con OpenStreetMap, embudo, calendario y PDF oficial. Sprint 3: Meta Ads con retorno real. Sprint 4: WhatsApp y Lead Ads con webhook verificado. Sprints 5 y 6: los cinco agentes con aprobación, la Conversions API y la carga de datos reales. Sprint 7, en curso: el despliegue."
 
-**11 · Resultados (Gerardo).** "163 pruebas unitarias y 144 de extremo a extremo, todas aprobadas. Validamos con documentos reales: 59 cotizaciones y 9 clientes. Son 18 módulos y 16 tablas."
+**11 · Resultados (Gerardo).** "163 pruebas unitarias y 144 de extremo a extremo, todas aprobadas. Validamos con documentos reales: 59 cotizaciones y 9 clientes. Son 18 módulos y 16 tablas. Ahora lo vemos funcionando."
 
-**12 · Conclusiones (Gerardo).** "La empresa pasa a tener un solo proceso, de captar a operar; la IA aporta con control humano; y los documentos son confiables gracias a las reglas SUNAT. Recomendamos la cuenta comercial de Meta, un presupuesto de prueba, un plan de pago con respaldos y, a futuro, Google Places y Google Ads. Pasamos a la demostración."
+**13 · Conclusiones (Gerardo, después de la demo).** "La empresa pasa a tener un solo proceso, de captar a operar; la IA aporta con control humano; y los documentos son confiables gracias a las reglas SUNAT. Recomendamos la cuenta comercial de Meta, un presupuesto de prueba, un plan de pago con respaldos y, a futuro, Google Places y Google Ads. De referidos y chats dispersos a un proceso comercial medible y supervisado. Muchas gracias."
 
 ---
 
