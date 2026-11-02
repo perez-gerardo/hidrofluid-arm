@@ -1,0 +1,185 @@
+# Guía de estudio · Pre-sustentación HIDROFLUID SERVICE AI
+
+**Formato (indicaciones de la profesora Montoya):** máximo 10 min de PPT, máximo 5 min de demo y unos 5 min de preguntas. El tope son 20 min desde que entran hasta que salen. Jurado: **Farfán** (arquitectura) y **León** (requerimientos y pensamiento analítico). Ropa formal, llegar antes y probar el sistema.
+
+---
+
+## 0. Antes de entrar (checklist)
+
+- [ ] **Despertar Render 10 min antes:** abrir `https://hidrofluid-api-lfs8.onrender.com/api/v1/health` (en el plan gratuito el primer acceso tarda cerca de 1 min).
+- [ ] **Web publicada:** si Vercel todavía no está desplegado, hacer la demo con el entorno local y decir: *"La API y la base ya están en producción en Render y Neon; la aplicación web se publica en Vercel"*.
+- [ ] **Drive actualizado:** monografía V4 (Word y PDF) y el PPT. El jurado puede abrirlos en el momento.
+- [ ] Laptop cargada, sesión iniciada como admin y pestañas abiertas en el orden de la demo.
+- [ ] El PPT en PDF como respaldo (en tu Mac no hay PowerPoint ni Keynote).
+
+---
+
+## 1. Reparto y tiempos (≈ 9 min 30 s)
+
+| # | Lámina | Quién | Tiempo | Frase que hay que memorizar |
+|---|---|---|---|---|
+| 1 | Portada | Gerardo | 0:30 | "Sistema web con agentes de IA supervisados para HIDROFLUID." |
+| 2 | Problemática | Gerardo | 1:00 | "Buen trabajo técnico, pero crece solo por referidos." |
+| 3 | Objetivos | Gerardo | 1:00 | "Un objetivo por cada problema, más la calidad verificada." |
+| 4 | Alcance | Gerardo | 1:00 | "18 módulos en 3 pilares; la emisión SUNAT queda fuera." |
+| 5 | Propuesta ARM | Gerardo | 0:50 | "La IA propone, el personal aprueba." |
+| 6 | Requerimientos | Santiago | 1:00 | "Cada requisito tiene un criterio de aceptación comprobable." |
+| 7 | Arquitectura | Santiago | 1:15 | "Monolito modular en 3 capas: Vercel, Render y Neon." |
+| 8 | Metodología y Gantt | Santiago | 1:00 | "Scrum en dos fases; hoy, 2 de noviembre, publicamos." |
+| 9 | Resultados | Gerardo | 0:45 | "163 + 144 pruebas aprobadas, con datos reales." |
+| 10 | Conclusiones | Gerardo | 0:50 | "De referidos y chats a un proceso medible y supervisado." |
+| 11 | Demostración | Ambos | 5:00 | Ver sección 3 |
+
+---
+
+## 2. Guion para decir (corto y natural)
+
+**1 · Portada (Gerardo).** "Buenos días. Somos Gerardo Pérez y Santiago Salas, de Diseño y Desarrollo de Software. Presentamos HIDROFLUID SERVICE AI: un sistema web para la gestión de servicios y la automatización de marketing con agentes de inteligencia artificial, aplicado a HIDROFLUID SERVICE S.A.C., empresa de Santa Anita que da mantenimiento y reparación de equipos hidráulicos e industriales."
+
+**2 · Problemática (Gerardo).** "En el diagnóstico encontramos una empresa con buen trabajo técnico, pero que crece solo por recomendación. Tiene cuatro problemas. Uno: no sabe qué negocios de su zona usan los equipos que atiende. Dos: si invierte en publicidad, Meta le reporta clics, no ventas, así que no sabe cuánto invertir. Tres: WhatsApp se atiende a mano y tarde, y se pierden clientes. Cuatro: contactos, cotizaciones y órdenes están en Excel y en chats, sin estado y sin validar el comprobante. *(El detalle de causas está en el Ishikawa del respaldo.)*"
+
+**3 · Objetivos (Gerardo).** "El objetivo general es implementar un sistema que integre todo el ciclo comercial y operativo con agentes de IA supervisados. Cada objetivo específico ataca un problema: prospección geográfica con OpenStreetMap; un proceso comercial único con etapas y tiempos; cotizaciones validadas según SUNAT, con su PDF y su orden de trabajo; la integración con Meta para medir campañas y atender WhatsApp; y agentes que proponen mientras el humano aprueba. Todo verificado con 163 pruebas unitarias y 144 de extremo a extremo."
+
+**4 · Alcance (Gerardo).** "Son 18 módulos en tres pilares. Captar: prospección, campañas y solicitudes de la página web. Convertir: clientes, WhatsApp, cotizaciones y cartera. Operar: órdenes, calendario y mapa de obras. Encima, la IA supervisada: agentes, asistente y control del consumo. Queda fuera: otras plataformas publicitarias, contabilidad y la emisión electrónica ante SUNAT; el sistema indica qué comprobante corresponde, pero la emisión se hace por los medios de la empresa."
+
+**5 · Propuesta ARM (Gerardo).** "Lo llamamos ARM, Agentic Relationship Management. La innovación está en dos puntos. Primero, los agentes trabajan con los datos reales, pero ninguna acción se ejecuta sin aprobación humana. Segundo, el retorno de la publicidad se mide en soles efectivamente cobrados. *(Señalar la tabla del antes y el después.)* Ahora Santiago presenta cómo lo construimos."
+
+**6 · Requerimientos (Santiago).** "Estos son los requerimientos funcionales principales, cada uno con su criterio de aceptación. Por ejemplo: el RUC se valida con el dígito verificador de SUNAT; no se emite factura a un cliente sin RUC; el IGV se aplica según el medio de pago; una orden solo nace de una cotización aprobada; y el requisito central: ninguna acción de un agente se ejecuta sin aprobación. La tabla completa y los no funcionales están en el respaldo."
+
+**7 · Arquitectura (Santiago).** "Es un monolito modular en tres capas. Presentación: Next.js en Vercel. Lógica: una API REST en NestJS, con 21 módulos, en Render. Datos: PostgreSQL administrado en Neon, con Prisma. Los servicios externos son Meta, Claude, OpenStreetMap y Brevo. La seguridad usa tokens JWT con rol, credenciales cifradas con AES-256-GCM y webhooks verificados por firma. Desde hoy está en producción."
+
+**8 · Metodología y Gantt (Santiago).** "Trabajamos con Scrum en dos fases. De marzo a julio, la base operativa. En agosto, la revisión de la monografía nos llevó a reorientar el proyecto hacia ARM. Luego vinieron siete sprints: reducción tecnológica y prospección; Meta y WhatsApp; agentes y datos reales; y el sprint 7, de despliegue. Los hitos son: 24 de setiembre, la reorientación; 25 de octubre, Meta conectada con la empresa; hoy, el sistema publicado. La entrega formal es en enero."
+
+**9 · Resultados (Gerardo).** "163 pruebas unitarias y 144 de extremo a extremo, todas aprobadas. Validamos con documentos reales: 59 cotizaciones y 9 clientes, de 2023 a 2026. Son 18 módulos y 16 tablas en producción."
+
+**10 · Conclusiones (Gerardo).** "Concluimos que la empresa pasa a tener un solo proceso, de captar a operar; que la IA aporta con control humano; y que los documentos son confiables gracias a las reglas SUNAT. Recomendamos crear la cuenta comercial de Meta, probar con un presupuesto pequeño, pasar a un plan de pago con respaldos y, a futuro, sumar Google Places y Google Ads. Pasamos a la demostración."
+
+---
+
+## 3. Demo (máximo 5 min)
+
+| Tiempo | Pantalla | Qué mostrar |
+|---|---|---|
+| 0:00–0:40 | **GeoScraper** | Buscar un rubro cerca de la sede, ver el puntaje e importar un prospecto |
+| 0:40–1:20 | **Leads** | El prospecto en el embudo; un lead con origen «Página web» |
+| 1:20–2:00 | **WhatsApp** (Santiago) | La conversación y la sugerencia de respuesta de la IA |
+| 2:00–3:10 | **Cotización** | RUC validado, factura o boleta, IGV y vista previa del PDF en vivo |
+| 3:10–3:50 | **Orden y Mapa de obras** | Aprobar, crear la orden y verla en el mapa |
+| 3:50–4:40 | **Centro de agentes** | Aprobar o rechazar una propuesta; panel de consumo de Claude |
+| 4:40–5:00 | **Asistente** | Preguntar: "¿Cuánto hemos cotizado este año?" |
+
+**Plan B:** si algo falla en vivo, decir *"este flujo está cubierto por las pruebas de extremo a extremo"* y pasar a la siguiente pantalla. No depurar delante del jurado.
+
+---
+
+## 4. Preguntas del profesor Farfán (arquitectura)
+
+### "¿Qué tipo de arquitectura usaste?"
+> "Usamos un **monolito modular** con **arquitectura en capas** y estilo **cliente-servidor**. Hay tres capas: presentación (Next.js), lógica de negocio (API REST en NestJS) y datos (PostgreSQL con Prisma). Es un solo servidor desplegable, pero dividido en **21 módulos por dominio**: clientes, cotizaciones, órdenes, agentes, WhatsApp, etc. Cada módulo tiene su controlador, su servicio y sus DTO, y solo se comunican mediante servicios exportados."
+
+### "¿Por qué monolito y no microservicios?"
+> "Por el tamaño del equipo, que somos dos, y por el dominio: una cotización aprobada genera una orden de trabajo, y eso debe ocurrir en **una sola transacción** sobre una sola base. Con microservicios necesitaríamos transacciones distribuidas, varias bases y más infraestructura, sin beneficio real para una pyme. Al ser **modular**, si un módulo crece (por ejemplo WhatsApp o los agentes) se puede extraer como servicio más adelante sin rehacer el resto."
+
+### "¿Qué patrones usaste?"
+Menciona 4 o 5 y da un ejemplo concreto de cada uno:
+- **Inyección de dependencias e inversión de control:** NestJS inyecta los servicios (por ejemplo, `AgentesService` recibe `ClaudeService` y `WhatsappService`), lo que permite simularlos en las pruebas unitarias.
+- **Controlador–servicio (capa de servicio):** los controladores solo reciben y validan la petición; las reglas de negocio viven en los servicios.
+- **DTO con validación:** cada entrada se valida antes de llegar a la lógica (RUC, montos, fechas).
+- **Guards / cadena de responsabilidad para la seguridad:** `JwtAuthGuard` verifica el token y `RolesGuard` el rol; además hay un límite de peticiones global (Throttler).
+- **Repositorio / Data Mapper con Prisma:** consultas tipadas y migraciones versionadas (16).
+- **Adaptador (Gateway) para servicios externos:** `MetaGraphService`, `ClaudeService` y Brevo encapsulan cada API externa. Si cambia el proveedor, cambia solo el adaptador.
+- **Observador / publicación-suscripción:** el módulo de tiempo real emite eventos (SSE) y las pantallas se actualizan solas cuando entra un mensaje o un lead.
+- **Máquina de estados:** cotización (BORRADOR → ENVIADA → APROBADA → CONVERTIDA_OT), orden (PENDIENTE → EN_PROCESO → COMPLETADA) y propuesta del agente (PROPUESTA → APROBADA/EDITADA/RECHAZADA → EJECUTADA/FALLIDA).
+- **Human-in-the-loop (parecido a Command):** el agente no ejecuta; guarda la acción como "propuesta" y se ejecuta solo cuando un usuario la aprueba.
+- **Frontend:** App Router de Next.js, componentes por *feature*, *providers* (React Context) para el tema y la sesión.
+
+### "¿Por qué el frontend y el backend están en servicios distintos y no en uno solo?" ⭐
+> "Por tres razones técnicas y una de costo.
+> 1. **Necesidades de ejecución distintas.** La web es Next.js y Vercel está optimizado para eso: CDN, renderizado del lado del servidor y despliegue automático con cada push. La API necesita un **proceso que siga corriendo**: mantiene conexiones abiertas de tiempo real (SSE), recibe los **webhooks de Meta** a cualquier hora, ejecuta los agentes y genera PDF. Las funciones *serverless* de Vercel tienen límite de tiempo y no mantienen conexiones, por eso la API va en Render.
+> 2. **Una API, varios clientes.** La misma API no solo atiende a la web: recibe el formulario de la **página de la empresa** y los webhooks de **Meta y WhatsApp**. Tenerla separada la hace independiente de la interfaz.
+> 3. **Separación de responsabilidades, seguridad y escalado.** Las claves (Meta, Claude, cifrado) viven solo en el backend; el frontend nunca las ve. Además, cada parte escala y se despliega por separado: un error en la web no tumba la API.
+> 4. **Costo.** Los tres tienen plan gratuito para la etapa de pruebas.
+>
+> **¿La contrapartida?** Hay que configurar CORS y tres proveedores, y en el plan gratuito Render se duerme tras 15 minutos. Por eso recomendamos el plan de pago para operar. Inicialmente evaluamos todo en Render (fue lo que ganó en la tabla de evaluación), pero al publicar ajustamos."
+
+### "¿Y por qué la base de datos en Neon y no en Render?"
+> "La base gratuita de Render **vence a los 90 días**; la de Neon no vence, tiene conexión cifrada y **restauración a un punto del tiempo**. Es PostgreSQL estándar, así que migrar no cambia el código: solo la cadena de conexión."
+
+### Otras que puede hacer Farfán
+- **¿Cómo se comunican front y back?** Por HTTPS con una API REST (`/api/v1`) en JSON, con un token JWT que incluye el rol, y por SSE para tiempo real.
+- **¿Cómo se despliega?** Hay un Blueprint de Render (`render.yaml`) en el repositorio. Al iniciar, la API aplica `prisma migrate deploy` y crea el administrador inicial. Vercel despliega solo con cada push a `main`. Las variables secretas se registran en los paneles, no en el código.
+- **¿Cómo escala?** La web, en la CDN de Vercel. La API, verticalmente o con más instancias (la numeración ya usa bloqueos de PostgreSQL, así que dos instancias no generan números duplicados). La base escala en Neon.
+- **¿Qué pasa si se cae Render?** La web carga, pero no hay datos. Los mensajes de Meta se reintentan, y el webhook es **idempotente** (no duplica un mensaje que llega dos veces).
+
+---
+
+## 5. Preguntas del profesor León (requerimientos y pensamiento analítico)
+
+### "Dame un requerimiento funcional"
+Responde con esta estructura: **ID → qué hace → criterio de aceptación → cómo se verifica**.
+> "El **RF-COT-02, selección del comprobante**. El sistema debe impedir que se emita una factura a un cliente sin RUC y proponer boleta cuando corresponde. **Criterio de aceptación:** si el cliente tiene RUC 20 se permite factura; si tiene DNI o no tiene RUC, solo boleta. Además el RUC se valida con el **dígito verificador** de SUNAT (módulo 11), así que un RUC mal digitado se rechaza. **Se verifica** con pruebas unitarias del validador y con pruebas de extremo a extremo que intentan emitir una factura a un cliente sin RUC y esperan un error."
+
+Segundo ejemplo, por si pide otro:
+> "El **RF-ARM-01, aprobación humana**: ninguna acción de escritura propuesta por un agente se ejecuta sin aprobación. Se verifica porque las propuestas se guardan con estado PROPUESTA y solo pasan a EJECUTADA después de que un usuario las aprueba."
+
+### "En base a tu pensamiento analítico, ¿qué parte te costó más diseñar y por qué?" ⭐
+Usa el formato **situación → por qué fue difícil → cómo lo resolví → resultado**:
+
+> "**Lo que más nos costó fue el flujo de los agentes con humano en el bucle.**
+>
+> **Por qué fue difícil:** había que equilibrar dos cosas que se oponen, **automatizar** sin perder el **control**. Analizándolo, encontramos cuatro riesgos:
+> 1. **Duplicados:** si el agente corre dos veces (dos pestañas abiertas, por ejemplo), proponía lo mismo dos veces.
+> 2. **Doble ejecución:** si dos personas aprueban la misma propuesta al mismo tiempo, se enviaría dos veces el mismo WhatsApp.
+> 3. **Datos que cambian:** entre que el agente propone pausar un anuncio y alguien aprueba, la campaña puede haber cambiado.
+> 4. **La IA no es determinista:** puede redactar mal o recibir texto malicioso de un cliente.
+>
+> **Cómo lo resolvimos:**
+> - Una **máquina de estados**: PROPUESTA → APROBADA/EDITADA/RECHAZADA → EJECUTADA o FALLIDA.
+> - **Idempotencia**: cada propuesta tiene una clave; no se repite la misma en 7 días, y dos ejecuciones simultáneas comparten el mismo proceso.
+> - **Reclamo atómico**: la aprobación solo procede si la propuesta sigue en PROPUESTA (una sola operación en la base); el segundo clic recibe "esta propuesta ya fue atendida".
+> - **Revalidar al ejecutar**: antes de pausar un anuncio se comprueba que siga activo; si falla, queda FALLIDA con el motivo.
+> - **La IA solo redacta; las reglas deciden.** El usuario puede editar el borrador antes de enviarlo, y queda registrado si el mensaje lo escribió el humano o el agente.
+>
+> **Resultado:** cumplimos el RF-ARM-01, con pruebas automatizadas que lo verifican."
+
+**Alternativa más técnica** (si pregunta por algo de base de datos):
+> "La **numeración correlativa de las cotizaciones**: si dos usuarios guardan al mismo tiempo, ambos podían obtener el mismo número. Lo resolvimos con un **bloqueo consultivo de PostgreSQL dentro de la transacción** (`pg_advisory_xact_lock`): el segundo espera a que termine el primero."
+
+### Otras que puede hacer León
+- **¿Diferencia entre RF y RNF?** El RF dice *qué* hace el sistema (por ejemplo, validar el RUC); el RNF dice *cómo de bien* lo hace (seguridad, rendimiento, compatibilidad). Ejemplo de RNF: RNF-02, credenciales cifradas con AES-256-GCM.
+- **¿Cómo levantaste los requerimientos?** Con entrevistas a la gerencia y al personal técnico (fichas de interesados), la revisión de sus documentos reales (cotizaciones y Excel) y el diagnóstico con el Ishikawa. De ahí salieron las historias de usuario del backlog.
+- **¿Cómo priorizaste?** Por el impacto en el problema central (captar y convertir): prioridad Alta para prospección, embudo, cotizaciones, Meta y agentes; Media para el calendario.
+- **¿Cómo sabes que el sistema cumple?** Cada RF tiene criterio de aceptación y pruebas: 163 unitarias y 144 de extremo a extremo, más la validación con 59 cotizaciones reales.
+
+---
+
+## 6. Otras preguntas probables (cualquiera de los dos)
+
+- **¿Por qué cambiaron el proyecto?** La revisión de la primera versión mostró que el problema real no era publicar contenido, sino **captar y convertir clientes**. Reorientamos hacia ARM y redujimos la tecnología de 21 a 11.
+- **¿En qué se diferencia de un CRM o de HighLevel?** Un CRM registra; nuestro sistema además **prospecta en el mapa, cotiza con reglas SUNAT y ejecuta el servicio** (órdenes, mapa de obras), con IA supervisada. HighLevel es genérico para agencias, en inglés, cobra de US$ 97 a 497 al mes y no tiene SUNAT ni órdenes de trabajo.
+- **¿Por qué Claude y no OpenAI o Gemini?** En la tabla ponderada obtuvo 174 contra 161 y 150, por su uso de herramientas, su seguimiento de instrucciones y sus controles de seguridad.
+- **¿Por qué OpenStreetMap y no Google Places?** Por costo cero y uso legal de datos abiertos (165 contra 156). Google Places queda como segundo proveedor futuro.
+- **¿Y si la IA se equivoca o "alucina"?** El asistente es de solo lectura y responde únicamente con los datos que le entrega el sistema; los agentes solo proponen. Además, el texto de los clientes se trata como dato, no como orden (protección contra inyección de instrucciones).
+- **¿Cómo protegen los datos?** Contraseñas con bcrypt, JWT con rol (7 días), roles por operación, AES-256-GCM para las credenciales, HTTPS, límite de peticiones, webhooks verificados por firma y registro del consentimiento del contacto en WhatsApp (Ley 29733).
+- **¿Cuánto cuesta operarlo?** Entre US$ 25 y 75 al mes por todo el sistema, frente a los cobros por usuario de los CRM. El consumo de Claude se controla en un panel (precio de referencia: US$ 1 por millón de tokens de entrada y US$ 5 de salida).
+- **¿Cómo miden el retorno real?** Cuando una cotización se aprueba, la venta se envía a Meta con la **Conversions API**. Así el retorno se calcula con soles cobrados, no con clics.
+- **¿Qué falta?** El número de WhatsApp de la empresa en el servidor publicado, la cuenta comercial verificada de Meta, la primera campaña real, los manuales y el acta de conformidad (enero de 2027).
+- **¿Qué aprendieron?** Que diseñar para el usuario real (una pyme, en español, con reglas SUNAT) vale más que sumar tecnología, y que la IA sirve cuando tiene límites claros.
+
+---
+
+## 7. Números para tener en la mente
+
+| Dato | Valor |
+|---|---|
+| Módulos funcionales / módulos del servidor | **18 / 21** |
+| Tablas y migraciones | **16 / 16** |
+| Pruebas | **163 unitarias + 144 extremo a extremo** (Jest + Supertest) |
+| Datos reales cargados | **59 cotizaciones, 9 clientes** (ago 2023 – oct 2026) |
+| Tecnologías | **de 21 a 11** |
+| Agentes | **5** (calificación, seguimiento, reactivación, atención de WhatsApp y Meta Ads) |
+| Roles | **3** (administrador, gerente, técnico) |
+| Prospección | **radio de 3 km, 15 rubros** |
+| Repositorio | primer commit el **27 de mayo de 2026**, más de **110 commits** |
+| Producción | API `hidrofluid-api-lfs8.onrender.com` (Render, Ohio) · base en Neon (AWS us-east-2) · web en Vercel |
+| Hitos | 24 sep (reorientación) · 25 oct (Meta verificada) · **2 nov (publicación)** · ene 2027 (entrega) |
