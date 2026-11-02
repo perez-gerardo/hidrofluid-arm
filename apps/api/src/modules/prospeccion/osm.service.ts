@@ -28,6 +28,11 @@ const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 const MAX_RESULTADOS = 150;
 
+/** Caja de Lima Metropolitana y el Callao: sirve para no confundir "Surco" con el Surco de Huarochirí */
+const LIMA_METROPOLITANA = { latMin: -12.55, latMax: -11.7, lngMin: -77.2, lngMax: -76.65 };
+const enLimaMetropolitana = (lat: number, lng: number) =>
+  lat >= LIMA_METROPOLITANA.latMin && lat <= LIMA_METROPOLITANA.latMax && lng >= LIMA_METROPOLITANA.lngMin && lng <= LIMA_METROPOLITANA.lngMax;
+
 type Tags = Record<string, string | undefined>;
 
 interface ElementoOverpass {
@@ -76,11 +81,12 @@ export class OsmService {
     const cacheado = await this.cache.obtener<Coordenadas>(clave);
     if (cacheado) return cacheado;
 
-    const resultados = await this.nominatim({ q: ubicacion, limit: '1' });
+    const resultados = await this.nominatim({ q: ubicacion, limit: '5' });
     if (resultados.length === 0) {
       throw new NotFoundException(`No se encontró la ubicación "${ubicacion}" en Perú. Prueba con distrito y ciudad, ej. "Ate, Lima".`);
     }
-    const r = resultados[0];
+    // Si el usuario escribió "Lima", se prefiere el resultado que cae dentro de Lima Metropolitana
+    const r = (/lima|callao/i.test(ubicacion) && resultados.find((x) => enLimaMetropolitana(Number(x.lat), Number(x.lon)))) || resultados[0];
     const coordenadas = { lat: Number(r.lat), lng: Number(r.lon), nombre: r.display_name };
     await this.cache.guardar(clave, coordenadas, 7 * 24 * 3600);
     return coordenadas;

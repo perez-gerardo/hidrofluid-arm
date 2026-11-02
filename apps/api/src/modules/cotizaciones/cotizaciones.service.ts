@@ -98,6 +98,20 @@ function logoUrl(): string {
   return `${base}/hidrofluid-logo-v2.png`;
 }
 
+/** Traduce los errores de Brevo (que vienen en inglés y en JSON crudo) a algo que el asesor entienda */
+export function mensajeErrorBrevo(status: number, cuerpo: Record<string, unknown>): string {
+  const code = String(cuerpo.code ?? '');
+  const texto = String(cuerpo.message ?? '');
+  if (status === 401 && /ip|unrecognised/i.test(texto)) {
+    return 'Brevo bloqueó este servidor por su dirección IP. En Brevo → Seguridad → IP autorizadas, desactiva el bloqueo o agrega la IP.';
+  }
+  if (status === 401 || code === 'unauthorized') return 'Brevo rechazó la clave de API (incorrecta o revocada). Genera una nueva en Brevo y actualiza BREVO_API_KEY.';
+  if (code === 'invalid_parameter' && /email/i.test(texto)) return 'El correo del cliente no es válido. Corrígelo en su ficha y vuelve a enviar.';
+  if (status === 402 || /credit|quota|limit/i.test(texto)) return 'La cuenta de Brevo alcanzó su límite de envíos. Revisa el plan o espera al día siguiente.';
+  if (status === 429) return 'Brevo recibió demasiados envíos seguidos. Espera un minuto e inténtalo de nuevo.';
+  return `Brevo no pudo enviar el correo (${status})${texto ? `: ${texto}` : ''}.`;
+}
+
 @Injectable()
 export class CotizacionesService {
   constructor(
@@ -482,7 +496,12 @@ export class CotizacionesService {
 
     if (!resp.ok) {
       const err = await resp.json().catch(() => ({})) as Record<string, unknown>;
-      throw new BadRequestException(`Error Brevo: ${JSON.stringify(err)}`);
+      throw new BadRequestException(mensajeErrorBrevo(resp.status, err));
+    }
+
+    // Si el correo salió, la cotización ya está en manos del cliente: deja de ser borrador
+    if (cotizacion.estado === EstadoCotizacion.BORRADOR) {
+      await this.prisma.cotizacion.update({ where: { id }, data: { estado: EstadoCotizacion.ENVIADA } });
     }
 
     // La web gratuita de Render duerme y tarda ~45 s en despertar; Gmail no espera tanto al logo.
