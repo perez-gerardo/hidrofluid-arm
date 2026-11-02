@@ -150,6 +150,7 @@ model User {
   actividades        Actividad[]    @relation("ResponsableActividades")
   busquedasGeo       BusquedaGeo[]
   accionesRevisadas  AccionAgente[] @relation("AccionesRevisadas")
+  conversacionesAsistente ConversacionAsistente[]
 
   @@map("users")
 }
@@ -528,4 +529,51 @@ model AccionAgente {
   @@index([clienteId])
   @@index([createdAt])
   @@map("acciones_agente")
+}
+
+/// Cada llamada a Claude, para medir el consumo de tokens y su costo estimado (Centro de Agentes → Consumo de Claude)
+model UsoIA {
+  id            String   @id @default(cuid())
+  /// Qué la originó: asistente, agentes, whatsapp-sugerencia, whatsapp-intencion
+  origen        String
+  modelo        String
+  tokensEntrada Int
+  tokensSalida  Int
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([origen])
+  @@map("uso_ia")
+}
+
+/// Conversación del asistente del sistema; cada usuario ve solo las suyas
+model ConversacionAsistente {
+  id        String   @id @default(cuid())
+  usuarioId String
+  /// Primera pregunta, recortada: así se reconoce en el historial
+  titulo    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  usuario  User               @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  mensajes MensajeAsistente[]
+
+  @@index([usuarioId, updatedAt])
+  @@map("conversaciones_asistente")
+}
+
+model MensajeAsistente {
+  id             String   @id @default(cuid())
+  conversacionId String
+  /// usuario | asistente
+  rol            String
+  texto          String
+  tokensEntrada  Int?
+  tokensSalida   Int?
+  createdAt      DateTime @default(now())
+
+  conversacion ConversacionAsistente @relation(fields: [conversacionId], references: [id], onDelete: Cascade)
+
+  @@index([conversacionId, createdAt])
+  @@map("mensajes_asistente")
 }

@@ -7,6 +7,7 @@ import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, Panel, useToast } from '@/components/arm/ui';
 import { cn, legible, mensajeDeError } from '@/lib/utils';
 import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
+import ConsumoClaude from './ConsumoClaude';
 
 type AgenteId = 'calificacion' | 'seguimiento' | 'reactivacion' | 'meta' | 'atencion';
 
@@ -329,6 +330,8 @@ export default function AgentesView() {
           })}
         </div>
       </div>
+
+      <ConsumoClaude />
     </div>
   );
 }

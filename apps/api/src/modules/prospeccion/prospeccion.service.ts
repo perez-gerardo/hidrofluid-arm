@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EtapaComercial, OrigenContacto, Prisma, TipoCliente } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { CacheService } from '@/modules/cache/cache.service';
@@ -6,6 +6,8 @@ import { OsmService } from './osm.service';
 import { RUBROS, obtenerRubro } from './rubros';
 import { RazonPuntaje, SEDE_HIDROFLUID, calcularPuntajeAjuste, distanciaKm, normalizarTelefono } from './puntaje';
 import { BuscarProspectosDto } from './dto/buscar-prospectos.dto';
+import { EnviarPresentacionDto } from './dto/enviar-presentacion.dto';
+import { enviarCorreoBrevo, textoAHtml } from '@/common/correo/brevo';
 import { ImportarProspectosDto } from './dto/importar-prospectos.dto';
 
 export interface NegocioEncontrado {
@@ -138,5 +140,36 @@ export class ProspeccionService {
       orderBy: { createdAt: 'desc' },
       take: 20,
     });
+  }
+
+  /**
+   * Correo de presentación a los negocios elegidos que tienen correo público. Se envía uno por uno ({negocio} se
+   * reemplaza por su nombre) y, si el negocio ya está en el CRM, queda anotado en su ficha.
+   */
+  async enviarPresentacion(dto: EnviarPresentacionDto) {
+    const logger = new Logger('Presentacion');
+    const unicos = [...new Map(dto.destinatarios.map((d) => [d.email.trim().toLowerCase(), d])).values()];
+    const resultado: { email: string; ok: boolean; error?: string }[] = [];
+    for (const d of unicos) {
+      const email = d.email.trim().toLowerCase();
+      try {
+        await enviarCorreoBrevo({
+          para: email,
+          nombre: d.nombre,
+          asunto: dto.asunto.replaceAll('{negocio}', d.nombre),
+          html: textoAHtml(dto.mensaje.replaceAll('{negocio}', d.nombre)),
+        });
+        const cliente = await this.prisma.cliente.findFirst({ where: { email }, select: { id: true, notas: true } });
+        if (cliente) {
+          const nota = `Presentación por correo enviada (${new Date().toLocaleDateString('es-PE', { timeZone: 'America/Lima' })}): ${dto.asunto}`;
+          await this.prisma.cliente.update({ where: { id: cliente.id }, data: { notas: [cliente.notas, nota].filter(Boolean).join('\n') } });
+        }
+        resultado.push({ email, ok: true });
+      } catch (e) {
+        logger.warn(`No se pudo enviar la presentación a ${email}: ${e instanceof Error ? e.message : e}`);
+        resultado.push({ email, ok: false, error: e instanceof Error ? e.message : 'Error desconocido' });
+      }
+    }
+    return { enviados: resultado.filter((r) => r.ok).length, fallidos: resultado.filter((r) => !r.ok) };
   }
 }

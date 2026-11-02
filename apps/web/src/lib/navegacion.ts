@@ -2,6 +2,7 @@ import {
   Bot,
   Building2,
   CalendarDays,
+  Database,
   ClipboardList,
   FileText,
   Kanban,
@@ -57,6 +58,7 @@ export const GRUPOS: NavGrupo[] = [
 export const SISTEMA: NavItem[] = [
   { href: '/configuracion', label: 'Configuración', descripcion: 'Empresa e integraciones', icon: Settings, roles: GESTION },
   { href: '/staff', label: 'Usuarios', descripcion: 'Equipo y permisos', icon: UserCog, roles: GESTION },
+  { href: '/base-datos', label: 'Base de datos', descripcion: 'Todas las tablas y sus registros', icon: Database, roles: GESTION },
 ];
 
 export const estaActivo = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + '/');

@@ -2,7 +2,8 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
-import { CheckSquare, Crosshair, Globe, Loader2, MapPin, Phone, Search, Send, Square, X } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, CheckSquare, Crosshair, Globe, Loader2, Mail, MapPin, Phone, Search, Send, Square, X } from 'lucide-react';
 import api, { clearApiCache } from '@/lib/api';
 import { cn, mensajeDeError } from '@/lib/utils';
 import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
@@ -31,6 +32,27 @@ type Resultado = ResultadoBusquedaGeo & { fuente: 'OVERPASS' | 'NOMINATIM' };
 // Rubro objetivo + cercanía ya dan ~35; 40 exige además un dato de contacto para llamar
 const PUNTAJE_CALIFICADO = 40;
 
+// Plantilla del correo de presentación; {negocio} se reemplaza por el nombre de cada destinatario
+const ASUNTO_PRESENTACION = 'Mantenimiento y reparación de equipos para {negocio} — Hidrofluid Service';
+const MENSAJE_PRESENTACION = `Estimados señores de {negocio}:
+
+Los saludamos de HIDROFLUID SERVICE S.A.C., empresa con más de 10 años de experiencia y taller propio en Santa Anita, Lima.
+
+Ofrecemos los siguientes servicios:
+- Mantenimiento y reparación de hidrolavadoras industriales (Kärcher y multimarca)
+- Reparación de gatas hidráulicas, prensas y plumas
+- Mantenimiento de estocas, transpaletas y montacargas
+- Mantenimiento de pistolas de impacto y calibración de torquímetros
+- Fabricación de equipos para taller a medida
+- Venta de equipos hidráulicos para taller
+
+Atendemos en nuestro taller o directamente en su planta, con garantía por escrito.
+
+Si desea una cotización o una visita técnica sin costo, puede responder este correo o escribirnos por WhatsApp al 971 537 667.
+
+Atentamente,
+Área Comercial — Hidrofluid Service S.A.C.`;
+
 function colorBadge(puntaje: number) {
   if (puntaje >= PUNTAJE_CALIFICADO) return 'bg-emerald-500/15 text-emerald-500';
   if (puntaje >= 30) return 'bg-amber-500/15 text-amber-500';
@@ -52,6 +74,10 @@ export default function ProspeccionView() {
   const [importando, setImportando] = useState(false);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
+  const [presentacion, setPresentacion] = useState(false);
+  const [asunto, setAsunto] = useState(ASUNTO_PRESENTACION);
+  const [cuerpo, setCuerpo] = useState(MENSAJE_PRESENTACION);
+  const [enviandoCorreo, setEnviandoCorreo] = useState(false);
 
   useEffect(() => {
     api.get<RubroOpcion[]>('/api/v1/prospeccion/rubros').then((r) => setRubros(r.data)).catch(() => setRubros([]));
@@ -140,14 +166,42 @@ export default function ProspeccionView() {
     }
   };
 
+  // Negocios elegidos que tienen correo público (los demás se contactan por teléfono o visita)
+  const elegidos = negocios.filter((n) => seleccion.has(n.osmId));
+  const conCorreo = elegidos.filter((n) => n.email);
+
+  const enviarPresentacion = async () => {
+    if (conCorreo.length === 0) return;
+    setEnviandoCorreo(true);
+    setError('');
+    try {
+      const { data } = await api.post<{ enviados: number; fallidos: { email: string; error?: string }[] }>('/api/v1/prospeccion/presentacion', {
+        destinatarios: conCorreo.map((n) => ({ nombre: n.nombre, email: n.email })),
+        asunto,
+        mensaje: cuerpo,
+      });
+      setMensaje(`Presentación enviada a ${data.enviados} negocio(s)${data.fallidos.length ? `; ${data.fallidos.length} no se pudieron enviar` : ''}.`);
+      setPresentacion(false);
+    } catch (err: unknown) {
+      setError(mensajeDeError(err, 'No se pudo enviar la presentación.'));
+    } finally {
+      setEnviandoCorreo(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="eyebrow">Captar · Geo-scraper</p>
         <h1 className="mt-3 text-3xl font-semibold md:text-[34px] tracking-tight text-text-primary">Búsqueda de negocios por ubicación</h1>
         <p className="mt-1 text-text-secondary">
           Encuentra empresas de la zona que usan los equipos que Hidrofluid atiende y envía las mejor puntuadas al CRM.
         </p>
+      </div>
+      <Link href="/leads" className="btn-accent">
+        Continuar al CRM <ArrowRight className="h-4 w-4" />
+      </Link>
       </div>
 
       <form onSubmit={buscar} className="glass-card grid grid-cols-1 gap-4 p-4 md:grid-cols-[1.4fr_1.2fr_1fr_auto] md:items-end">
@@ -338,8 +392,19 @@ export default function ProspeccionView() {
 
           {negocios.length > 0 && <Paginacion compacto className="border-t border-border-subtle px-4" pagina={pag.pagina} totalPaginas={pag.totalPaginas} total={pag.total} onCambiar={pag.setPagina} etiqueta="negocios" />}
 
-          <div className="flex items-center justify-between gap-3 border-t border-border-subtle px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-4 py-3">
             <p className="text-xs text-text-secondary">{seleccion.size} seleccionado(s)</p>
+            <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setPresentacion(true)}
+              disabled={seleccion.size === 0}
+              title={seleccion.size && !conCorreo.length ? 'Ninguno de los elegidos tiene correo público' : 'Correo de presentación con plantilla'}
+              className="flex items-center gap-2 rounded-xl border border-border-subtle px-4 py-2 text-sm font-semibold text-text-primary hover:bg-white/5 disabled:opacity-50"
+            >
+              <Mail className="h-4 w-4" />
+              Enviar presentación
+            </button>
             <button
               onClick={importar}
               disabled={importando || seleccion.size === 0}
@@ -348,9 +413,50 @@ export default function ProspeccionView() {
               {importando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               Enviar seleccionados al CRM
             </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {presentacion && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setPresentacion(false)} />
+          <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-3xl border border-border-subtle bg-bg-sidebar shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-border-subtle p-5">
+              <div>
+                <h2 className="text-lg font-semibold text-text-primary">Correo de presentación</h2>
+                <p className="text-xs text-text-secondary">
+                  Se enviará a {conCorreo.length} de {elegidos.length} negocio(s) elegido(s): los demás no tienen correo público y se contactan por teléfono o visita.
+                </p>
+              </div>
+              <button onClick={() => setPresentacion(false)} aria-label="Cerrar" className="rounded-full border border-border-subtle p-2 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="space-y-3 overflow-y-auto p-5">
+              {conCorreo.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {conCorreo.map((n) => <span key={n.osmId} className="rounded-full bg-white/5 px-2.5 py-1 text-[11px] text-text-secondary">{n.nombre} · {n.email}</span>)}
+                </div>
+              )}
+              <label className="block space-y-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Asunto</span>
+                <input value={asunto} onChange={(e) => setAsunto(e.target.value)} maxLength={150} className="input-clean" />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Mensaje</span>
+                <textarea value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} rows={14} maxLength={4000} className="input-clean resize-y font-sans leading-relaxed" />
+              </label>
+              <p className="text-[11px] text-text-secondary">{'{negocio}'} se reemplaza por el nombre de cada negocio. Al final se agrega el pie de Hidrofluid con la opción de darse de baja.</p>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-border-subtle p-4">
+              <button onClick={() => setPresentacion(false)} className="rounded-full border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cancelar</button>
+              <button onClick={enviarPresentacion} disabled={enviandoCorreo || conCorreo.length === 0} className="btn-accent disabled:opacity-50">
+                {enviandoCorreo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+                Enviar a {conCorreo.length}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <p className="text-xs text-text-secondary">
         Primer contacto: llamada, correo o visita. La política de WhatsApp Business no permite escribir por WhatsApp a quien no dio su

@@ -9,6 +9,7 @@ import { UsuarioAutenticado } from '@/modules/auth/interfaces/jwt-payload.interf
 import { ProspeccionService } from './prospeccion.service';
 import { BuscarProspectosDto } from './dto/buscar-prospectos.dto';
 import { ImportarProspectosDto } from './dto/importar-prospectos.dto';
+import { EnviarPresentacionDto } from './dto/enviar-presentacion.dto';
 
 @Controller('prospeccion')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -34,6 +35,13 @@ export class ProspeccionController {
   @Post('importar')
   importar(@Body() dto: ImportarProspectosDto) {
     return this.prospeccion.importar(dto);
+  }
+
+  // POST /api/v1/prospeccion/presentacion — correo de presentación con plantilla a los negocios elegidos
+  @Post('presentacion')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  presentacion(@Body() dto: EnviarPresentacionDto) {
+    return this.prospeccion.enviarPresentacion(dto);
   }
 
   // GET /api/v1/prospeccion/busquedas — últimas búsquedas

@@ -259,6 +259,7 @@ export class WhatsappService {
     const r = await this.claude.generar({
       sistema: SISTEMA_ATENCION,
       usuario: this.armarHistorial(conversacion.cliente.nombre, conversacion.cliente.rubro, conversacion.mensajes.reverse()),
+      origen: 'whatsapp-sugerencia',
       maxTokens: 250,
       temperatura: 0.4,
     });
@@ -331,6 +332,7 @@ export class WhatsappService {
       const r = await this.claude.generar({
         sistema: SISTEMA_INTENCION,
         usuario: this.armarHistorial(cliente.nombre, cliente.rubro, mensajes.reverse()),
+        origen: 'whatsapp-intencion',
         maxTokens: 200,
         temperatura: 0,
       });

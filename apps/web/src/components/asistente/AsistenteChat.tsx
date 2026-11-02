@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { ArrowUp, Loader2, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, History, Loader2, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import api from '@/lib/api';
 import { cn, mensajeDeError } from '@/lib/utils';
@@ -10,6 +10,13 @@ interface Turno {
   rol: 'usuario' | 'asistente';
   texto: string;
   error?: boolean;
+}
+
+interface ConversacionResumen {
+  id: string;
+  titulo: string;
+  updatedAt: string;
+  _count: { mensajes: number };
 }
 
 const SUGERENCIAS = [
@@ -49,6 +56,10 @@ export default function AsistenteChat() {
   const [texto, setTexto] = useState('');
   const [pensando, setPensando] = useState(false);
   const [disponible, setDisponible] = useState<boolean | null>(null);
+  // La conversación vive en la base de datos: el servidor guarda cada turno y arma el contexto
+  const [conversacionId, setConversacionId] = useState<string | null>(null);
+  const [vista, setVista] = useState<'chat' | 'historial'>('chat');
+  const [historial, setHistorial] = useState<ConversacionResumen[] | null>(null);
   const fin = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
 
@@ -70,15 +81,53 @@ export default function AsistenteChat() {
 
   if (!permitido) return null;
 
+  const verHistorial = async () => {
+    setVista('historial');
+    try {
+      const { data } = await api.get<ConversacionResumen[]>('/api/v1/asistente/conversaciones');
+      setHistorial(data);
+    } catch {
+      setHistorial([]);
+    }
+  };
+
+  const abrirConversacion = async (id: string) => {
+    try {
+      const { data } = await api.get<{ id: string; mensajes: { rol: Turno['rol']; texto: string }[] }>(`/api/v1/asistente/conversaciones/${id}`);
+      setConversacionId(data.id);
+      setTurnos(data.mensajes.map((m) => ({ rol: m.rol, texto: m.texto })));
+      setVista('chat');
+    } catch {
+      setHistorial((h) => h?.filter((c) => c.id !== id) ?? null);
+    }
+  };
+
+  const borrarConversacion = async (id: string) => {
+    await api.delete(`/api/v1/asistente/conversaciones/${id}`).catch(() => undefined);
+    setHistorial((h) => h?.filter((c) => c.id !== id) ?? null);
+    if (id === conversacionId) nuevaConversacion();
+  };
+
+  const nuevaConversacion = () => {
+    setConversacionId(null);
+    setTurnos([]);
+    setVista('chat');
+    campo.current?.focus();
+  };
+
   const enviar = async (pregunta: string) => {
     const mensaje = pregunta.trim();
     if (mensaje.length < 2 || pensando) return;
-    const historial = turnos.filter((t) => !t.error).slice(-8).map(({ rol: r, texto: t }) => ({ rol: r, texto: t }));
     setTurnos((t) => [...t, { rol: 'usuario', texto: mensaje }]);
     setTexto('');
     setPensando(true);
     try {
-      const { data } = await api.post<{ respuesta: string }>('/api/v1/asistente/mensajes', { mensaje, historial });
+      const { data } = await api.post<{ respuesta: string; conversacionId: string }>('/api/v1/asistente/mensajes', {
+        mensaje,
+        conversacionId: conversacionId ?? undefined,
+      });
+      setConversacionId(data.conversacionId);
+      setHistorial(null);
       setTurnos((t) => [...t, { rol: 'asistente', texto: data.respuesta }]);
     } catch (err: unknown) {
       setTurnos((t) => [...t, { rol: 'asistente', texto: mensajeDeError(err, 'No pude responder ahora. Intenta de nuevo en unos segundos.'), error: true }]);
@@ -113,13 +162,53 @@ export default function AsistenteChat() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-text-primary">Asistente Hidrofluid</p>
-              <p className="text-[11px] text-text-secondary">{disponible === false ? 'Claude no está conectado' : 'Responde con los datos reales · solo lectura'}</p>
+              <p className="text-[11px] text-text-secondary">{disponible === false ? 'Claude no está conectado' : 'Claude con los datos reales · solo lectura'}</p>
             </div>
+            {vista === 'chat' ? (
+              <button type="button" onClick={() => void verHistorial()} title="Conversaciones anteriores" aria-label="Conversaciones anteriores" className="rounded-full border border-border-subtle p-2 text-text-secondary hover:bg-white/5">
+                <History className="h-4 w-4" />
+              </button>
+            ) : (
+              <button type="button" onClick={() => setVista('chat')} title="Volver al chat" aria-label="Volver al chat" className="rounded-full border border-border-subtle p-2 text-text-secondary hover:bg-white/5">
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+            )}
+            <button type="button" onClick={nuevaConversacion} title="Nueva conversación" aria-label="Nueva conversación" className="rounded-full border border-border-subtle p-2 text-text-secondary hover:bg-white/5">
+              <Plus className="h-4 w-4" />
+            </button>
             <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="rounded-full border border-border-subtle p-2 text-text-secondary hover:bg-white/5">
               <X className="h-4 w-4" />
             </button>
           </header>
 
+          {vista === 'historial' && (
+            <div className="flex-1 overflow-y-auto p-3">
+              <p className="px-1 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-text-secondary">Tus conversaciones</p>
+              {historial === null ? (
+                <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-text-secondary" /></div>
+              ) : historial.length === 0 ? (
+                <p className="px-1 text-sm text-text-secondary">Aún no tienes conversaciones guardadas.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {historial.map((c) => (
+                    <li key={c.id} className={cn('group flex items-center gap-2 rounded-2xl border border-border-subtle px-3 py-2.5 transition-colors hover:bg-white/5', c.id === conversacionId && 'bg-white/[0.06]')}>
+                      <button type="button" onClick={() => void abrirConversacion(c.id)} className="min-w-0 flex-1 text-left">
+                        <span className="block truncate text-sm font-medium text-text-primary">{c.titulo}</span>
+                        <span className="block text-[11px] text-text-secondary">
+                          {new Date(c.updatedAt).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })} · {c._count.mensajes} mensajes
+                        </span>
+                      </button>
+                      <button type="button" onClick={() => void borrarConversacion(c.id)} title="Borrar conversación" aria-label="Borrar conversación" className="rounded-full p-1.5 text-text-secondary opacity-60 hover:bg-red-500/10 hover:text-red-400 group-hover:opacity-100">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {vista === 'chat' && (<>
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 text-[13.5px] leading-relaxed text-text-secondary">
             {turnos.length === 0 && (
               <div className="space-y-3">
@@ -182,6 +271,7 @@ export default function AsistenteChat() {
               <ArrowUp className="h-[18px] w-[18px]" />
             </button>
           </form>
+          </>)}
         </section>
       )}
     </>

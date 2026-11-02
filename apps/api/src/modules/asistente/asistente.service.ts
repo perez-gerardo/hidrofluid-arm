@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { EstadoAccion, EstadoCotizacion, EstadoOT, EtapaComercial } from '@prisma/client';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 import { ClaudeService } from '@/modules/ai/claude.service';
@@ -48,13 +48,13 @@ export class AsistenteService {
         where: { estado: EstadoAccion.PROPUESTA },
         orderBy: { createdAt: 'desc' },
         take: 8,
-        select: { tipo: true, razonamiento: true, confianza: true, cliente: { select: { nombre: true } } },
+        select: { tipo: true, razonamiento: true, confianza: true, cliente: { select: { nombre: true, distrito: true, rubro: true, telefono: true } } },
       }),
       this.prisma.cliente.findMany({
         where: { activo: true, etapa: { in: [EtapaComercial.LEAD, EtapaComercial.PROSPECTO, EtapaComercial.CALIFICADO] } },
         orderBy: { createdAt: 'desc' },
         take: 8,
-        select: { nombre: true, etapa: true, origen: true, puntaje: true, rubro: true, createdAt: true },
+        select: { nombre: true, etapa: true, origen: true, puntaje: true, rubro: true, distrito: true, createdAt: true },
       }),
       this.prisma.campana.findMany({ orderBy: { updatedAt: 'desc' }, take: 5, select: { nombre: true, estado: true } }),
     ]);
@@ -69,9 +69,9 @@ export class AsistenteService {
       ...otActivas.map((o) => `  - ${o.numero} · ${o.cliente.nombre} · ${o.tipoTrabajo === 'FABRICACION' ? 'fabricación en taller' : o.direccionServicio ? `servicio en ${o.direccionServicio}` : 'servicio en taller'} · ${o.estado.toLowerCase()} · prioridad ${o.prioridad.toLowerCase()} · ${o.problemaReportado.slice(0, 90)} · técnico ${o.tecnico.nombre} · desde ${fecha(o.fechaInicio)}`),
       `Órdenes completadas en los últimos 30 días: ${otCerradas}`,
       `Propuestas de los agentes esperando decisión (${propuestas.length}):`,
-      ...propuestas.map((p) => `  - ${p.tipo.toLowerCase()} · ${p.cliente?.nombre ?? 'sin cliente'} · confianza ${p.confianza}% · ${p.razonamiento.slice(0, 110)}`),
+      ...propuestas.map((p) => `  - ${p.tipo.toLowerCase()} · ${p.cliente?.nombre ?? 'sin cliente'}${p.cliente?.rubro ? ` · ${p.cliente.rubro}` : ''}${p.cliente?.distrito ? ` · ${p.cliente.distrito}` : ''} · tel ${p.cliente?.telefono ?? 'sin dato'} · confianza ${p.confianza}% · ${p.razonamiento.slice(0, 110)}`),
       `Últimos prospectos y leads (${recientes.length}):`,
-      ...recientes.map((c) => `  - ${c.nombre} · ${c.etapa.toLowerCase()} · origen ${c.origen.toLowerCase()} · puntaje ${c.puntaje}${c.rubro ? ` · ${c.rubro}` : ''} · ${fecha(c.createdAt)}`),
+      ...recientes.map((c) => `  - ${c.nombre} · ${c.etapa.toLowerCase()} · origen ${c.origen.toLowerCase()} · puntaje ${c.puntaje}${c.rubro ? ` · ${c.rubro}` : ''}${c.distrito ? ` · ${c.distrito}` : ''} · ${fecha(c.createdAt)}`),
       `Campañas recientes: ${campanas.map((c) => `${c.nombre} (${c.estado.toLowerCase()})`).join('; ') || 'ninguna'}`,
     ].join('\n');
   }
@@ -115,19 +115,79 @@ export class AsistenteService {
     return `\nFichas de clientes mencionados:\n${bloques.filter(Boolean).join('\n')}`;
   }
 
-  async responder(dto: MensajeAsistenteDto) {
+  /** Turnos que se le pasan a Claude como contexto de la conversación (los más recientes) */
+  private static readonly TURNOS_DE_CONTEXTO = 8;
+
+  async conversaciones(usuarioId: string) {
+    return this.prisma.conversacionAsistente.findMany({
+      where: { usuarioId },
+      orderBy: { updatedAt: 'desc' },
+      take: 30,
+      select: { id: true, titulo: true, updatedAt: true, _count: { select: { mensajes: true } } },
+    });
+  }
+
+  async conversacion(id: string, usuarioId: string) {
+    const c = await this.prisma.conversacionAsistente.findFirst({
+      where: { id, usuarioId },
+      select: { id: true, titulo: true, mensajes: { orderBy: { createdAt: 'asc' }, select: { id: true, rol: true, texto: true, createdAt: true } } },
+    });
+    if (!c) throw new NotFoundException('Conversación no encontrada');
+    return c;
+  }
+
+  async borrar(id: string, usuarioId: string) {
+    const { count } = await this.prisma.conversacionAsistente.deleteMany({ where: { id, usuarioId } });
+    if (!count) throw new NotFoundException('Conversación no encontrada');
+    return { borrada: true };
+  }
+
+  async responder(dto: MensajeAsistenteDto, usuarioId: string) {
+    // La conversación es del usuario: nadie puede continuar ni leer la de otro
+    const existente = dto.conversacionId
+      ? await this.prisma.conversacionAsistente.findFirst({ where: { id: dto.conversacionId, usuarioId }, select: { id: true } })
+      : null;
+    if (dto.conversacionId && !existente) throw new NotFoundException('Conversación no encontrada');
+
+    const previos = existente
+      ? await this.prisma.mensajeAsistente.findMany({
+          where: { conversacionId: existente.id },
+          orderBy: { createdAt: 'desc' },
+          take: AsistenteService.TURNOS_DE_CONTEXTO,
+          select: { rol: true, texto: true },
+        })
+      : [];
+
     const [panorama, fichas] = await Promise.all([this.panorama(new Date()), this.fichas(dto.mensaje)]);
-    const conversacion = dto.historial
-      .slice(-8)
+    const conversacion = previos
+      .reverse()
       .map((t) => `${t.rol === 'usuario' ? 'Usuario' : 'Asistente'}: ${t.texto}`)
       .join('\n');
 
     const respuesta = await this.claude.generar({
       sistema: SISTEMA,
       usuario: `DATOS DEL SISTEMA\n${panorama}${fichas}\n\n${conversacion ? `CONVERSACIÓN PREVIA\n${conversacion}\n\n` : ''}PREGUNTA ACTUAL\n${dto.mensaje}`,
+      origen: 'asistente',
       maxTokens: 700,
     });
+    const texto = respuesta.texto.trim();
+
+    // Se guardan la pregunta y la respuesta juntas: si Claude falla, no queda una pregunta huérfana
+    const conversacionId = existente?.id ?? (
+      await this.prisma.conversacionAsistente.create({
+        data: { usuarioId, titulo: dto.mensaje.trim().slice(0, 80) },
+        select: { id: true },
+      })
+    ).id;
+    await this.prisma.$transaction([
+      this.prisma.mensajeAsistente.create({ data: { conversacionId, rol: 'usuario', texto: dto.mensaje.trim() } }),
+      this.prisma.mensajeAsistente.create({
+        data: { conversacionId, rol: 'asistente', texto, tokensEntrada: respuesta.tokensEntrada, tokensSalida: respuesta.tokensSalida },
+      }),
+      this.prisma.conversacionAsistente.update({ where: { id: conversacionId }, data: { updatedAt: new Date() } }),
+    ]);
+
     this.logger.log(`Asistente: ${respuesta.tokensEntrada} tokens de entrada, ${respuesta.tokensSalida} de salida`);
-    return { respuesta: respuesta.texto.trim(), modelo: respuesta.modelo };
+    return { conversacionId, respuesta: texto, modelo: respuesta.modelo };
   }
 }

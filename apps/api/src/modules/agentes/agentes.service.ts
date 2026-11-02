@@ -416,6 +416,7 @@ export class AgentesService {
           const r = await this.claude.generar({
             sistema: SISTEMA_BORRADOR,
             usuario: `Cliente: ${c.cliente.nombre}${c.cliente.rubro ? ` (${c.cliente.rubro})` : ''}\nConversación:\n${historial}`,
+            origen: 'agentes',
             maxTokens: 250,
             temperatura: 0.4,
           });

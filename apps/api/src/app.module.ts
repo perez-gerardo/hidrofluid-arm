@@ -23,6 +23,7 @@ import { AiModule } from './modules/ai/ai.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { PublicoModule } from './modules/publico/publico.module';
 import { AsistenteModule } from './modules/asistente/asistente.module';
+import { BaseDatosModule } from './modules/base-datos/base-datos.module';
 
 @Module({
   imports: [
@@ -70,6 +71,7 @@ import { AsistenteModule } from './modules/asistente/asistente.module';
     WebhooksModule,
     PublicoModule,
     AsistenteModule,
+    BaseDatosModule,
   ],
   providers: [
     // ThrottlerModule.forRoot() solo registra la configuración — sin este guard global,

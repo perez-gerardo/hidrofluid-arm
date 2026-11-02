@@ -1,5 +1,6 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '@/modules/prisma/prisma.service';
 
 const API_URL = 'https://api.anthropic.com/v1/messages';
 const VERSION_API = '2023-06-01';
@@ -21,7 +22,11 @@ export interface RespuestaClaude {
 export class ClaudeService {
   private readonly logger = new Logger(ClaudeService.name);
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    // Opcional para poder probar el servicio sin base de datos
+    @Optional() private readonly prisma?: PrismaService,
+  ) {}
 
   disponible(): boolean {
     return Boolean(this.config.get<string>('ANTHROPIC_API_KEY')?.trim());
@@ -31,7 +36,15 @@ export class ClaudeService {
     return this.config.get<string>('ANTHROPIC_MODEL')?.trim() || MODELO_POR_DEFECTO;
   }
 
-  async generar(opciones: { sistema: string; usuario: string; maxTokens?: number; /** Se ignora: los modelos actuales ya no aceptan `temperature` */ temperatura?: number }): Promise<RespuestaClaude> {
+  async generar(opciones: {
+    sistema: string;
+    usuario: string;
+    maxTokens?: number;
+    /** Se ignora: los modelos actuales ya no aceptan `temperature` */
+    temperatura?: number;
+    /** Qué función del sistema hace la llamada; se registra para medir el consumo */
+    origen?: string;
+  }): Promise<RespuestaClaude> {
     const clave = this.config.get<string>('ANTHROPIC_API_KEY')?.trim();
     if (!clave) throw new ServiceUnavailableException('Claude no está conectado: falta ANTHROPIC_API_KEY en el servidor.');
 
@@ -73,11 +86,16 @@ export class ClaudeService {
       .map((b) => b.text ?? '')
       .join('')
       .trim();
-    return {
+    const resultado = {
       texto,
       modelo: this.modelo,
       tokensEntrada: cuerpo?.usage?.input_tokens ?? 0,
       tokensSalida: cuerpo?.usage?.output_tokens ?? 0,
     };
+    // El registro de consumo nunca debe romper la respuesta: si falla, solo se avisa en el log
+    void this.prisma?.usoIA
+      .create({ data: { origen: opciones.origen ?? 'otro', modelo: resultado.modelo, tokensEntrada: resultado.tokensEntrada, tokensSalida: resultado.tokensSalida } })
+      .catch((e: unknown) => this.logger.warn(`No se pudo registrar el consumo de Claude: ${e instanceof Error ? e.message : e}`));
+    return resultado;
   }
 }
