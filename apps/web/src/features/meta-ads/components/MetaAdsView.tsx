@@ -108,7 +108,7 @@ export default function MetaAdsView() {
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
             <StatCard titulo="Impresiones" valor={compacto(impresiones)} color="#3B82F6" icono={Eye} variacion={variar(impresiones, sumar(anterior, 'impresiones'))} />
             <StatCard titulo="Clics" valor={compacto(clics)} color="#06B6D4" icono={MousePointerClick} variacion={variar(clics, sumar(anterior, 'clics'))} />
-            <StatCard titulo="CTR" valor={impresiones ? `${((clics / impresiones) * 100).toFixed(2)}%` : '–'} color="#A855F7" icono={Percent} />
+            <StatCard titulo="CTR" valor={impresiones ? `${((clics / impresiones) * 100).toFixed(2)}%` : '–'} color="#22B8CF" icono={Percent} />
             <StatCard titulo="CPC" valor={clics ? soles2(gasto / clics) : '–'} color="#F59E0B" icono={DollarSign} />
             <StatCard titulo="Gastado hoy" valor={soles(hoy?.gastado ?? 0)} color="#EF4444" icono={Wallet} />
             <StatCard titulo="Leads hoy" valor={String(hoy?.leads ?? 0)} color="#10B981" icono={Target} />

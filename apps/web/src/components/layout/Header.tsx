@@ -12,7 +12,7 @@ import {
   Loader2,
   LogOut,
   Menu,
-  Palette,
+  SunMoon,
   UserRound,
   X,
 } from 'lucide-react';
@@ -22,7 +22,7 @@ import { useTiempoReal } from '@/lib/tiempo-real';
 import { cn, mensajeDeError } from '@/lib/utils';
 import { estaActivo, gruposPara, sistemaPara, type NavGrupo } from '@/lib/navegacion';
 import BuscadorGlobal from '@/components/layout/BuscadorGlobal';
-import ThemeColorPicker from '@/components/settings/ThemeColorPicker';
+import ThemeToggle from '@/components/layout/ThemeToggle';
 import type { Rol } from '@/types/domain';
 
 interface Pendiente {
@@ -233,11 +233,12 @@ export default function Header() {
             {/* Apariencia */}
             <div className="relative hidden sm:block">
               <BotonIcono titulo="Apariencia" activo={menu === 'apariencia'} onClick={() => alternar('apariencia')}>
-                <Palette className="h-[18px] w-[18px]" />
+                <SunMoon className="h-[18px] w-[18px]" />
               </BotonIcono>
               {menu === 'apariencia' && (
-                <div className="glass-strong animar-menu absolute right-0 top-[52px] w-72 rounded-2xl p-4">
-                  <ThemeColorPicker />
+                <div className="glass-strong animar-menu absolute right-0 top-[52px] w-64 rounded-2xl p-4">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-text-secondary">Apariencia</p>
+                  <ThemeToggle />
                 </div>
               )}
             </div>
@@ -354,7 +355,7 @@ export default function Header() {
             ))}
           </div>
           <div className="mt-4 border-t border-border-subtle pt-4 sm:hidden">
-            <ThemeColorPicker compact />
+            <ThemeToggle />
           </div>
         </div>
       </div>

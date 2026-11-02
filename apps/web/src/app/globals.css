@@ -32,25 +32,25 @@
 @layer base {
   /* Paleta oficial Hidrofluid — Azul Celeste + Cian sobre Azul Noche oscuro */
   :root {
-    --accent-primary:        #8B7DFF;
-    --accent-primary-hover:  #6D5BFF;
-    --accent-primary-bg:     rgba(139,125,255,0.12);
-    --accent-primary-glow:   rgba(139,125,255,0.30);
-    --accent-secondary:      #C77DFF;
-    --accent-secondary-hover:#A855F7;
-    --accent-secondary-bg:   rgba(199,125,255,0.12);
+    --accent-primary:        #2F8FF5;
+    --accent-primary-hover:  #1D6FE0;
+    --accent-primary-bg:     rgba(47,143,245,0.14);
+    --accent-primary-glow:   rgba(47,143,245,0.32);
+    --accent-secondary:      #22B8CF;
+    --accent-secondary-hover:#1B97AC;
+    --accent-secondary-bg:   rgba(34,184,207,0.14);
     /* Texto sobre un relleno de acento: ThemeProvider lo recalcula según el contraste */
     --accent-on:             #FFFFFF;
     --accent-secondary-on:   #FFFFFF;
 
-    --theme-bg-main:         #0B0A16;
+    --theme-bg-main:         #060F20;
     --theme-bg-card:         rgba(255,255,255,0.045);
-    --theme-bg-sidebar:      rgba(14,12,28,0.93);
+    --theme-bg-sidebar:      rgba(5,12,26,0.93);
     --theme-border-subtle:   rgba(255,255,255,0.09);
     --theme-text-primary:    #F1F5F9;
     --theme-text-secondary:  #94A3B8;
-    --theme-body-glow-a:     rgba(109,91,255,0.32);
-    --theme-body-glow-b:     rgba(199,125,255,0.22);
+    --theme-body-glow-a:     rgba(47,143,245,0.3);
+    --theme-body-glow-b:     rgba(34,184,207,0.18);
     --theme-input-bg:        rgba(255,255,255,0.05);
 
     /* Vidrio líquido: relleno, borde, brillo del canto superior y sombra */
@@ -59,7 +59,7 @@
     --glass-border:          rgba(255,255,255,0.10);
     --glass-highlight:       rgba(255,255,255,0.14);
     --glass-shadow:          0 18px 40px -18px rgba(0,0,0,0.65), 0 2px 6px rgba(0,0,0,0.25);
-    --glass-strong:          rgba(16,14,32,0.82);
+    --glass-strong:          rgba(8,18,38,0.82);
     --accent-gradient:       linear-gradient(135deg, var(--accent-primary-hover), var(--accent-primary) 45%, var(--accent-secondary));
   }
 
@@ -284,7 +284,7 @@
 }
 .btn-accent { background-color: var(--accent-primary); }
 
-/* Rellenos de acento con el degradado índigo → violeta (botones primarios de todos los módulos) */
+/* Rellenos de acento con el degradado azul → turquesa (botones primarios de todos los módulos) */
 .bg-accent,
 .bg-brand-copper,
 .btn-accent {

@@ -168,7 +168,7 @@ export default function CampanasView() {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard titulo="Total gastado" valor={soles(totales.gastado)} color="#3B82F6" icono={DollarSign} detalle="este mes" />
-        <StatCard titulo="Leads generados" valor={String(totales.leads)} color="#A855F7" icono={Target} detalle="este mes" />
+        <StatCard titulo="Leads generados" valor={String(totales.leads)} color="#22B8CF" icono={Target} detalle="este mes" />
         <StatCard titulo="CPC promedio" valor={totales.cpc ? soles2(totales.cpc) : '–'} color="#06B6D4" icono={MousePointerClick} detalle="este mes" />
         <StatCard titulo="Contactos en el CRM" valor={String(totales.contactos)} color="#10B981" icono={Users} detalle="traídos por campañas" />
       </div>

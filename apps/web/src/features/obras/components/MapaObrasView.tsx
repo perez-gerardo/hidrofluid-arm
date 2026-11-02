@@ -79,7 +79,7 @@ export default function MapaObrasView() {
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard titulo="Servicios en planta del cliente" valor={String(grupos.enCampo.length)} color="#A78BFA" icono={MapPin} detalle="pendientes o en proceso" />
+        <StatCard titulo="Servicios en planta del cliente" valor={String(grupos.enCampo.length)} color="#2F8FF5" icono={MapPin} detalle="pendientes o en proceso" />
         <StatCard titulo="Servicios en el taller" valor={String(grupos.serviciosTaller.length)} color="#38BDF8" icono={Warehouse} detalle="equipos recibidos en Santa Anita" />
         <StatCard titulo="En fabricación" valor={String(fabricacionActiva.length)} color="#F59E0B" icono={Factory} detalle="equipos a medida" />
         <StatCard titulo="Terminadas" valor={String(grupos.terminadas.length)} color="#10B981" icono={CheckCircle2} detalle="últimos 15 días" />

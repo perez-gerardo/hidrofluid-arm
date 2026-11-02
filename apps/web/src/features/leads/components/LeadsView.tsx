@@ -15,7 +15,7 @@ import type { Actividad, Cliente, EtapaComercial, OrigenContacto } from '@/types
 const ETAPAS: { id: EtapaComercial; titulo: string; color: string }[] = [
   { id: 'PROSPECTO', titulo: 'Prospecto', color: '#94A3B8' },
   { id: 'LEAD', titulo: 'Lead', color: '#3B82F6' },
-  { id: 'CALIFICADO', titulo: 'Calificado', color: '#A855F7' },
+  { id: 'CALIFICADO', titulo: 'Calificado', color: '#22B8CF' },
   { id: 'CLIENTE', titulo: 'Cliente', color: '#10B981' },
   { id: 'PERDIDO', titulo: 'Perdido', color: '#EF4444' },
 ];

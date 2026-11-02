@@ -21,8 +21,8 @@ export interface ObraEnMapa {
 }
 
 export const ESTADO_OBRA: Record<string, { etiqueta: string; color: string; clase: string }> = {
-  PENDIENTE: { etiqueta: 'Por iniciar', color: '#38BDF8', clase: 'bg-sky-500/15 text-sky-400' },
-  EN_PROCESO: { etiqueta: 'En proceso', color: '#A78BFA', clase: 'bg-violet-500/15 text-violet-400' },
+  PENDIENTE: { etiqueta: 'Por iniciar', color: '#F59E0B', clase: 'bg-amber-500/15 text-amber-400' },
+  EN_PROCESO: { etiqueta: 'En proceso', color: '#2F8FF5', clase: 'bg-blue-500/15 text-blue-400' },
   COMPLETADA: { etiqueta: 'Terminada', color: '#10B981', clase: 'bg-emerald-500/15 text-emerald-400' },
   CANCELADA: { etiqueta: 'Cancelada', color: '#94A3B8', clase: 'bg-slate-500/15 text-slate-300' },
 };

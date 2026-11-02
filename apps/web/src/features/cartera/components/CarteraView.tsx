@@ -44,7 +44,7 @@ const ESTADO_COT: Record<string, { etiqueta: string; clase: string }> = {
   BORRADOR: { etiqueta: 'Borrador', clase: 'bg-slate-500/15 text-slate-300' },
   ENVIADA: { etiqueta: 'Enviada', clase: 'bg-sky-500/15 text-sky-400' },
   APROBADA: { etiqueta: 'Aprobada', clase: 'bg-emerald-500/15 text-emerald-400' },
-  CONVERTIDA_OT: { etiqueta: 'Con OT', clase: 'bg-violet-500/15 text-violet-400' },
+  CONVERTIDA_OT: { etiqueta: 'Con OT', clase: 'bg-blue-500/15 text-blue-400' },
   RECHAZADA: { etiqueta: 'Rechazada', clase: 'bg-red-500/15 text-red-400' },
   VENCIDA: { etiqueta: 'Histórica', clase: 'bg-amber-500/15 text-amber-400' },
 };
@@ -103,7 +103,7 @@ export default function CarteraView() {
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard titulo="Clientes en cartera" valor={String(clientes.length)} color="#8B7DFF" icono={Building2} detalle={`${clientes.filter((c) => c.importado).length} cargados del Drive`} />
+        <StatCard titulo="Clientes en cartera" valor={String(clientes.length)} color="#2F8FF5" icono={Building2} detalle={`${clientes.filter((c) => c.importado).length} cargados del Drive`} />
         <StatCard titulo="Total cotizado" valor={soles(total('cotizadoSoles'))} color="#38BDF8" icono={FileText} detalle="cotizaciones en soles" />
         <StatCard titulo="Aprobado" valor={soles(total('aprobadoSoles'))} color="#10B981" icono={Wallet} detalle="aprobadas o con OT" />
         <StatCard titulo="Órdenes activas" valor={String(total('ordenesActivas'))} color="#F59E0B" icono={ClipboardList} detalle={sinContacto ? `${sinContacto} clientes sin teléfono ni correo` : 'todos con datos de contacto'} />

@@ -1,18 +1,13 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  type ThemeMode,
-  DEFAULT_CUSTOM_COLOR,
-  applyCustomColorToDocument,
-} from '@/lib/themeColors';
+import { type ThemeMode, applyBrandTheme } from '@/lib/themeColors';
 
 const STORAGE_KEY = 'hidrofluid-theme';
 const EVENT_NAME = 'hidrofluid:theme-changed';
 
 interface ThemeSettings {
   mode: 'light' | 'dark' | 'system';
-  customColor: string;
 }
 
 interface ThemeContextValue extends ThemeSettings {
@@ -21,10 +16,7 @@ interface ThemeContextValue extends ThemeSettings {
   update: (patch: Partial<ThemeSettings>) => void;
 }
 
-const DEFAULT_SETTINGS: ThemeSettings = {
-  mode: 'dark',
-  customColor: DEFAULT_CUSTOM_COLOR,
-};
+const DEFAULT_SETTINGS: ThemeSettings = { mode: 'dark' };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
@@ -33,11 +25,9 @@ function load(): ThemeSettings {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ThemeSettings & { accent?: string }>;
-      return {
-        mode: parsed.mode ?? DEFAULT_SETTINGS.mode,
-        customColor: parsed.customColor ?? DEFAULT_SETTINGS.customColor,
-      };
+      // Las preferencias guardadas con el selector de color antiguo traen más campos: solo se usa el modo
+      const parsed = JSON.parse(raw) as Partial<ThemeSettings>;
+      return { mode: parsed.mode ?? DEFAULT_SETTINGS.mode };
     }
   } catch {
     /* ignorar */
@@ -62,7 +52,7 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     document.documentElement.dataset.theme = resolved;
     document.documentElement.dataset.themeMode = next.mode;
     document.documentElement.style.colorScheme = resolved;
-    applyCustomColorToDocument(next.customColor, resolved);
+    applyBrandTheme(resolved);
   }, []);
 
   useEffect(() => {

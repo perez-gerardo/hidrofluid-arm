@@ -56,7 +56,7 @@ export default function LoginPage() {
       <div className="absolute inset-0">
         <CompanyImageCarousel />
         {/* Oscurece la foto para que el formulario y los textos se lean sobre cualquier imagen */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07060f]/90 via-[#1e1b4b]/45 to-[#07060f]/70" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050c1a]/90 via-[#0f2647]/45 to-[#050c1a]/70" />
         <div className="aurora opacity-70" aria-hidden><span /></div>
       </div>
 

@@ -23,7 +23,7 @@ function iconoObra(color: string, activo: boolean) {
 
 const ICONO_TALLER = L.divIcon({
   html: renderToStaticMarkup(
-    <div style={{ width: 34, height: 34, borderRadius: 12, background: 'linear-gradient(135deg,#6D5BFF,#C77DFF)', border: '3px solid #fff', boxShadow: '0 4px 14px rgba(109,91,255,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, fontSize: 13 }}>
+    <div style={{ width: 34, height: 34, borderRadius: 12, background: 'linear-gradient(135deg,#1D6FE0,#22B8CF)', border: '3px solid #fff', boxShadow: '0 4px 14px rgba(29,111,224,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, fontSize: 13 }}>
       HF
     </div>,
   ),

@@ -9,7 +9,7 @@ import { cn, legible } from '@/lib/utils';
 export function StatCard({
   titulo,
   valor,
-  color = '#8B7DFF',
+  color = '#2F8FF5',
   variacion,
   detalle,
   progreso,

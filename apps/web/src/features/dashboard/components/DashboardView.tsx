@@ -91,7 +91,7 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
 
     return {
       stats: [
-        { label: 'Órdenes del día', value: String(k.ordenesDelDia), icon: ClipboardList, color: '#8B7DFF' },
+        { label: 'Órdenes del día', value: String(k.ordenesDelDia), icon: ClipboardList, color: '#2F8FF5' },
         { label: 'Ingresos mensuales', value: moneda(k.ingresosMensuales), icon: TrendingUp, color: '#10B981' },
         { label: 'Clientes activos', value: String(k.clientesActivos), icon: Users, color: '#38BDF8' },
         { label: 'Servicios pendientes', value: String(k.serviciosPendientes), icon: Clock, color: '#F59E0B' },
@@ -99,7 +99,7 @@ export default function DashboardView({ initialKpis = null }: DashboardViewProps
       // Finanzas reales del mes (OTs completadas)
       finanzas: [
         { label: 'Margen de ganancia (mes)', value: moneda(k.margenMes), icon: PiggyBank, color: '#10B981', hint: 'Total cotizado − inversión en trabajos completados' },
-        { label: 'Inversión en trabajos (mes)', value: moneda(k.inversionMes), icon: Briefcase, color: '#C77DFF', hint: 'Materiales, repuestos y costos ejecutados' },
+        { label: 'Inversión en trabajos (mes)', value: moneda(k.inversionMes), icon: Briefcase, color: '#22B8CF', hint: 'Materiales, repuestos y costos ejecutados' },
         { label: 'Días promedio de cierre', value: k.diasPromedioCierre > 0 ? `${k.diasPromedioCierre} días` : '—', icon: Timer, color: '#38BDF8', hint: 'Tiempo promedio entre inicio y fin de OT' },
       ],
       ingresosChart: k.ingresosPorDia.map((d) => ({ name: d.etiqueta, ingresos: d.ingresos })) as IngresosDashboardItem[],

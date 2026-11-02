@@ -107,7 +107,7 @@ export default function ArmDashboard({ nombre }: { nombre?: string }) {
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-        <StatCard titulo="Contactos este mes" valor={String(datos.contactosMes)} color="#A855F7" icono={Target} variacion={variacion} detalle="vs mes anterior" />
+        <StatCard titulo="Contactos este mes" valor={String(datos.contactosMes)} color="#22B8CF" icono={Target} variacion={variacion} detalle="vs mes anterior" />
         <StatCard titulo="Conversión" valor={datos.conversion === null ? '—' : `${datos.conversion}%`} color="#F97316" icono={Percent} detalle="lead → cliente" progreso={datos.conversion ?? undefined} />
         <StatCard titulo="Primera respuesta" valor={horasLegibles(datos.primeraRespuestaHoras)} color="#10B981" icono={Clock} detalle="promedio, últimos 90 días" />
         <StatCard titulo="Tasa de cierre" valor={datos.tasaCierre === null ? '—' : `${datos.tasaCierre}%`} color="#3B82F6" icono={Handshake} detalle="cotizaciones aprobadas" progreso={datos.tasaCierre ?? undefined} />

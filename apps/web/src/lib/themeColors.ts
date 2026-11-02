@@ -2,8 +2,9 @@
 
 export type ThemeMode = 'light' | 'dark';
 
-// Índigo eléctrico: con el secundario (+35° de tono) forma el degradado índigo → violeta de la interfaz glass.
-export const DEFAULT_CUSTOM_COLOR = '#6D5BFF';
+// Colores de la marca Hidrofluid: azul (logo) → celeste → turquesa. La paleta es fija: ya no hay selector de color.
+export const MARCA_AZUL = '#2F8FF5';
+export const MARCA_TURQUESA = '#22B8CF';
 
 interface Palette {
   primary: string;
@@ -162,26 +163,25 @@ function withAlphaHex(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-/** Genera paleta completa a partir del color elegido en el selector */
-function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
-  const { r, g, b } = hexToRgb(hex);
-  const { h, s } = rgbToHsl(r, g, b);
-  const secondary = hslToHex((h + 35) % 360, clamp(s * 0.85, 0, 1), mode === 'dark' ? 0.55 : 0.45);
-  const primaryHover = hslToHex(h, s, mode === 'dark' ? 0.48 : 0.42);
+/** Paleta completa de la marca para el modo claro u oscuro */
+function buildPalette(mode: ThemeMode): Palette {
+  const hex = MARCA_AZUL;
+  const secondary = MARCA_TURQUESA;
+  const primaryHover = '#1D6FE0';
 
   if (mode === 'dark') {
-    // Fondo azul noche con un toque del acento; las tarjetas son vidrio translúcido sobre ese fondo.
-    const fondos = [mixHex('#08070F', hex, 0.07), mixHex('#121022', hex, 0.1), mixHex('#0B0A16', hex, 0.06)];
+    // Fondo azul marino de la marca; las tarjetas son vidrio translúcido sobre ese fondo.
+    const fondos = [mixHex('#060F20', hex, 0.06), mixHex('#0B1A33', hex, 0.08), mixHex('#050C1A', hex, 0.05)];
     const legible = asegurarContraste(hex, fondos, 4.5, mode);
     const legible2 = asegurarContraste(secondary, fondos, 4.5, mode);
     return {
       primary: legible,
       primaryHover: asegurarContraste(primaryHover, fondos, 3, mode),
-      primaryBg: withAlphaHex(legible, 0.12),
-      primaryGlow: withAlphaHex(legible, 0.3),
+      primaryBg: withAlphaHex(legible, 0.14),
+      primaryGlow: withAlphaHex(legible, 0.32),
       secondary: legible2,
       secondaryHover: mixHex(legible2, '#000000', 0.15),
-      secondaryBg: withAlphaHex(legible2, 0.12),
+      secondaryBg: withAlphaHex(legible2, 0.14),
       primaryOn: textoSobre(legible),
       secondaryOn: textoSobre(legible2),
       bgMain: fondos[0],
@@ -189,14 +189,14 @@ function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
       bgSidebar: withAlphaHex(fondos[2], 0.93),
       borderSubtle: 'rgba(255,255,255,0.09)',
       textPrimary: '#F1F5F9',
-      textSecondary: '#94A3B8',
-      bodyGlowA: withAlphaHex(hex, 0.32),
-      bodyGlowB: withAlphaHex(secondary, 0.22),
+      textSecondary: '#9AA9C0',
+      bodyGlowA: withAlphaHex(hex, 0.3),
+      bodyGlowB: withAlphaHex(secondary, 0.18),
       inputBg: 'rgba(255,255,255,0.05)',
     };
   }
 
-  const fondosClaros = [mixHex('#F8FAFC', hex, 0.04), '#FFFFFF', mixHex('#FFFFFF', hex, 0.03)];
+  const fondosClaros = [mixHex('#F4F8FD', hex, 0.04), '#FFFFFF', mixHex('#FFFFFF', hex, 0.03)];
   const legible = asegurarContraste(hex, fondosClaros, 4.5, mode);
   const legible2 = asegurarContraste(secondary, fondosClaros, 4.5, mode);
   return {
@@ -209,14 +209,14 @@ function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
     secondaryBg: withAlphaHex(legible2, 0.1),
     primaryOn: textoSobre(legible),
     secondaryOn: textoSobre(legible2),
-    bgMain: mixHex('#F4F5FB', hex, 0.05),
+    bgMain: mixHex('#F4F8FD', hex, 0.05),
     bgCard: 'rgba(255,255,255,0.62)',
-    bgSidebar: 'rgba(255,255,255,0.78)',
-    borderSubtle: withAlphaHex(mixHex('#0F172A', hex, 0.3), 0.1),
-    textPrimary: '#0F172A',
-    textSecondary: '#64748B',
-    bodyGlowA: withAlphaHex(hex, 0.22),
-    bodyGlowB: withAlphaHex(secondary, 0.16),
+    bgSidebar: 'rgba(255,255,255,0.9)',
+    borderSubtle: withAlphaHex(mixHex('#0F2647', hex, 0.3), 0.12),
+    textPrimary: '#0B1B33',
+    textSecondary: '#52627A',
+    bodyGlowA: withAlphaHex(hex, 0.2),
+    bodyGlowB: withAlphaHex(secondary, 0.14),
     inputBg: 'rgba(255,255,255,0.7)',
   };
 }
@@ -246,7 +246,7 @@ function applyPalette(palette: Palette) {
   set('--theme-input-bg', palette.inputBg);
 }
 
-/** Aplica el color personalizado elegido en la paleta interactiva */
-export function applyCustomColorToDocument(hex: string, mode: ThemeMode): void {
-  applyPalette(buildPaletteFromHex(hex, mode));
+/** Aplica la paleta de la marca en el modo indicado */
+export function applyBrandTheme(mode: ThemeMode): void {
+  applyPalette(buildPalette(mode));
 }
