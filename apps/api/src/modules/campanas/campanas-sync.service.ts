@@ -147,7 +147,8 @@ export class CampanasSyncService {
       estado: estadoDesdeMeta(estadoMeta),
       // Meta entrega el presupuesto diario en céntimos y como texto; sin él (presupuesto en los conjuntos) se conserva el anterior
       ...(c.daily_budget && { presupuestoDiario: new Prisma.Decimal(c.daily_budget).div(100) }),
-      inicio: c.start_time ? new Date(c.start_time) : null,
+      // Meta devuelve una fecha en blanco (1969/1970) cuando la campaña aún no tiene inicio programado
+      inicio: c.start_time && new Date(c.start_time).getFullYear() > 2000 ? new Date(c.start_time) : null,
       fin: c.stop_time ? new Date(c.stop_time) : null,
       sincronizadaAt: ahora,
     };
