@@ -153,8 +153,8 @@
     background: var(--glass-strong);
     border: 1px solid var(--glass-border);
     box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(var(--glass-blur-strong, 28px)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--glass-blur-strong, 28px)) saturate(180%);
   }
 
   /* Barra de vidrio cuyo desenfoque vive en un pseudo-elemento: así los menús que se abren dentro
@@ -172,8 +172,8 @@
     z-index: -1;
     border-radius: inherit;
     background: var(--glass-strong);
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(var(--glass-blur-strong, 28px)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--glass-blur-strong, 28px)) saturate(180%);
   }
 
   /* Texto con el degradado del acento (títulos destacados) */
@@ -441,4 +441,84 @@ table tbody tr:hover { background-color: rgba(255,255,255,0.025); }
   background: var(--glass-strong);
   color: var(--theme-text-primary);
   backdrop-filter: blur(16px);
+}
+
+/* ═══ APARIENCIA: nivel de vidrio y fondo (se eligen en la barra superior → Apariencia) ═══
+   Van sin capa para ganar a los valores base; los atributos los pone ThemeProvider en <html>. */
+
+/* Cristal: muy transparente, deja ver el fondo con un desenfoque fuerte */
+:root[data-vidrio="cristal"] {
+  --glass-blur: 36px;
+  --glass-blur-strong: 44px;
+  --glass-fill: linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.04));
+  --glass-border: rgba(255,255,255,0.2);
+  --glass-highlight: rgba(255,255,255,0.28);
+  --glass-strong: rgba(8,18,38,0.48);
+}
+:root[data-theme="light"][data-vidrio="cristal"] {
+  --glass-fill: linear-gradient(180deg, rgba(255,255,255,0.58), rgba(255,255,255,0.3));
+  --glass-border: rgba(255,255,255,0.95);
+  --glass-highlight: rgba(255,255,255,1);
+  --glass-strong: rgba(255,255,255,0.55);
+}
+
+/* Sólido: sin transparencia ni desenfoque (más sobrio y más rápido en equipos lentos) */
+:root[data-vidrio="solido"] {
+  --glass-blur: 0px;
+  --glass-blur-strong: 0px;
+  --glass-fill: linear-gradient(180deg, #0f2038, #0b192f);
+  --glass-border: rgba(255,255,255,0.08);
+  --glass-highlight: rgba(255,255,255,0.06);
+  --glass-shadow: 0 10px 24px -14px rgba(0,0,0,0.7);
+  --glass-strong: #0b192f;
+}
+:root[data-theme="light"][data-vidrio="solido"] {
+  --glass-fill: #ffffff;
+  --glass-border: rgba(15,38,71,0.1);
+  --glass-highlight: transparent;
+  --glass-shadow: 0 10px 24px -16px rgba(15,38,71,0.25);
+  --glass-strong: #ffffff;
+}
+
+/* Fondos con foto: la misma imagen de la web, desenfocada y teñida con el fondo del tema */
+.fondo-foto { position: fixed; inset: 0; z-index: 0; display: none; pointer-events: none; overflow: hidden; }
+.fondo-foto::before {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(7px) saturate(1.1);
+}
+.fondo-foto::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--theme-bg-main) 78%, transparent), color-mix(in srgb, var(--theme-bg-main) 55%, transparent) 45%, color-mix(in srgb, var(--theme-bg-main) 82%, transparent));
+}
+:root[data-fondo="taller"] .fondo-foto,
+:root[data-fondo="fabricacion"] .fondo-foto { display: block; }
+:root[data-fondo="taller"] .fondo-foto::before { background-image: url('/login/login-taller.jpg'); }
+:root[data-fondo="fabricacion"] .fondo-foto::before { background-image: url('/login/login-fabricacion.jpg'); }
+:root[data-fondo="plano"] .aurora { display: none; }
+:root[data-fondo="taller"] .aurora,
+:root[data-fondo="fabricacion"] .aurora { opacity: 0.55; }
+
+/* Barra superior: degradado detrás para que el contenido no se vea en el hueco de arriba */
+.header-fade::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -18px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--theme-bg-main) 94%, transparent) 0%, color-mix(in srgb, var(--theme-bg-main) 82%, transparent) 55%, transparent 100%);
+}
+
+/* Menús desplegables de la barra: viven dentro de un contenedor con desenfoque propio, así que no pueden
+   desenfocar la página; por eso llevan un fondo casi opaco en vez de depender del vidrio */
+.menu-panel {
+  background: var(--theme-bg-sidebar);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 24px 48px -18px rgba(0,0,0,0.55);
+  z-index: 50;
 }

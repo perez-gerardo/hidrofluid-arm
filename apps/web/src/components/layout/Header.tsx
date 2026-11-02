@@ -22,7 +22,7 @@ import { useTiempoReal } from '@/lib/tiempo-real';
 import { cn, mensajeDeError } from '@/lib/utils';
 import { estaActivo, gruposPara, sistemaPara, type NavGrupo } from '@/lib/navegacion';
 import BuscadorGlobal from '@/components/layout/BuscadorGlobal';
-import ThemeToggle from '@/components/layout/ThemeToggle';
+import AparienciaPanel from '@/components/layout/AparienciaPanel';
 import type { Rol } from '@/types/domain';
 
 interface Pendiente {
@@ -154,9 +154,9 @@ export default function Header() {
 
   return (
     <>
-    <header className="sticky top-0 z-40 px-3 pt-3 md:px-6">
+    <header className="header-fade sticky top-0 z-40 px-3 pt-3 md:px-6">
       <div ref={barra} className="mx-auto max-w-[1600px]">
-        <div className="glass-bar flex h-16 items-center gap-2 rounded-2xl pl-3 pr-2 md:gap-3 md:pl-4">
+        <div className="glass-bar relative z-20 flex h-16 items-center gap-2 rounded-2xl pl-3 pr-2 md:gap-3 md:pl-4">
           <Link href={inicio} className="flex shrink-0 items-center gap-2 pr-1" aria-label="Ir al inicio">
             <Image
               src="/hidrofluid-logo-recortado.png"
@@ -199,7 +199,7 @@ export default function Header() {
                 )}
               </BotonIcono>
               {menu === 'notificaciones' && (
-                <div className="glass-strong animar-menu absolute right-0 top-[52px] w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl p-3">
+                <div className="menu-panel animar-menu absolute right-0 top-[52px] w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl p-3">
                   <div className="mb-2 flex items-center justify-between px-1">
                     <p className="text-sm font-semibold text-text-primary">Notificaciones</p>
                     <span className="text-[11px] text-text-secondary">{pendientes.length} pendientes</span>
@@ -236,9 +236,8 @@ export default function Header() {
                 <SunMoon className="h-[18px] w-[18px]" />
               </BotonIcono>
               {menu === 'apariencia' && (
-                <div className="glass-strong animar-menu absolute right-0 top-[52px] w-64 rounded-2xl p-4">
-                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-text-secondary">Apariencia</p>
-                  <ThemeToggle />
+                <div className="menu-panel animar-menu absolute right-0 top-[52px] w-[min(21rem,calc(100vw-1.5rem))] rounded-2xl p-4">
+                  <AparienciaPanel />
                 </div>
               )}
             </div>
@@ -266,7 +265,7 @@ export default function Header() {
                 <ChevronDown className={cn('hidden h-3.5 w-3.5 text-text-secondary transition-transform sm:block', menu === 'cuenta' && 'rotate-180')} />
               </button>
               {menu === 'cuenta' && (
-                <div className="glass-strong animar-menu absolute right-0 top-[52px] w-64 rounded-2xl p-2">
+                <div className="menu-panel animar-menu absolute right-0 top-[52px] w-64 rounded-2xl p-2">
                   <div className="px-3 pb-2 pt-1.5">
                     <p className="truncate text-sm font-semibold text-text-primary">{nombre}</p>
                     <p className="truncate text-xs text-text-secondary">{session?.user?.email}</p>
@@ -290,7 +289,7 @@ export default function Header() {
 
         {/* Pestañas del pilar actual: saltar entre módulos hermanos sin abrir menús */}
         {grupoActual && grupoActual.items.length > 1 && (
-          <nav aria-label={grupoActual.titulo} className="mt-2 flex justify-center">
+          <nav aria-label={grupoActual.titulo} className="relative z-10 mt-2 flex justify-center">
             <div className="glass-strong flex max-w-full gap-1 overflow-x-auto rounded-full p-1">
               {grupoActual.items.map((item) => {
                 const activo = estaActivo(pathname, item.href);
@@ -355,7 +354,7 @@ export default function Header() {
             ))}
           </div>
           <div className="mt-4 border-t border-border-subtle pt-4 sm:hidden">
-            <ThemeToggle />
+            <AparienciaPanel compact />
           </div>
         </div>
       </div>
@@ -462,7 +461,7 @@ function ItemBarra({ grupo, pathname, abierto, onAlternar }: { grupo: NavGrupo; 
         <ChevronDown className={cn('h-3.5 w-3.5 opacity-70 transition-transform', abierto && 'rotate-180')} />
       </button>
       {abierto && (
-        <div className="glass-strong animar-menu absolute left-0 top-[52px] w-[340px] rounded-2xl p-2">
+        <div className="menu-panel animar-menu absolute left-0 top-[52px] w-[340px] rounded-2xl p-2">
           <p className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-text-secondary">{grupo.titulo}</p>
           {grupo.items.map((item) => {
             const actual = estaActivo(pathname, item.href);
