@@ -24,9 +24,10 @@ Arquitectura en producción (todo con plan gratuito):
 ## 2. API en Render
 
 1. https://render.com con GitHub → **New → Blueprint** → elegir el repositorio. Render lee `render.yaml` y crea `hidrofluid-api`.
-2. Completar las variables marcadas `sync: false`:
-   - `DATABASE_URL`: la cadena de Neon.
-   - `FRONTEND_URL`: la URL de la web en Vercel (paso 3), ej. `https://app.hidrofluidservice.com`.
+2. El formulario del Blueprint pide solo dos valores:
+   - `DATABASE_URL`: la cadena de Neon (conexión directa, con `?sslmode=require`).
+   - `FRONTEND_URL`: la URL de la web en Vercel (paso 3), ej. `https://hidrofluid-service-ai.vercel.app`.
+   Después, en **Environment → Add from .env**, se pega el resto (`apps/api/.env.produccion`):
    - `ADMIN_PASSWORD`: contraseña inicial del administrador (si falta, el arranque genera una y la muestra en los logs).
    - `ANTHROPIC_API_KEY` (y opcionalmente `ANTHROPIC_CREDITO_USD`, `ANTHROPIC_CREDITO_FECHA`).
    - `BREVO_API_KEY`, `BREVO_FROM_EMAIL`. En Brevo hay que autorizar la IP de Render o desactivar el bloqueo por IP.

@@ -43,21 +43,11 @@ services:
         sync: false           # URL pública de la web en Vercel (la usan el CORS y el logo del correo)
       - key: SITIO_WEB_URLS
         value: https://hidrofluidservice.com,https://www.hidrofluidservice.com   # landing que envía solicitudes
-      - key: ANTHROPIC_API_KEY
-        sync: false
-      - key: ANTHROPIC_CREDITO_USD
-        sync: false
-      - key: ANTHROPIC_CREDITO_FECHA
-        sync: false
-      - key: ADMIN_PASSWORD
-        sync: false
-      - key: BREVO_API_KEY
-        sync: false
-      - key: BREVO_FROM_EMAIL
-        sync: false
       - key: BREVO_FROM_NAME
         value: Hidrofluid Service S.A.C.
-      # ── Agregar estas manualmente en el dashboard de Render ──────────────────
+      # ── Agregar después en Render → Environment → «Add from .env» (apps/api/.env.produccion) ──────────
+      # ADMIN_PASSWORD (solo se usa si el administrador aún no existe), ANTHROPIC_API_KEY,
+      # ANTHROPIC_CREDITO_USD, ANTHROPIC_CREDITO_FECHA, BREVO_API_KEY, BREVO_FROM_EMAIL
       # META_APP_ID                       (Marketing API + WhatsApp Cloud API)
       # META_APP_SECRET
       # META_SYSTEM_USER_TOKEN / META_AD_ACCOUNT_ID / META_PHONE_NUMBER_ID / META_WABA_ID   (o pégalos en Configuración → Conectar Meta y WhatsApp)
