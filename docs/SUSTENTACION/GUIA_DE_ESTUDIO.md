@@ -7,28 +7,32 @@
 ## 0. Antes de entrar (checklist)
 
 - [ ] **Despertar Render 10 min antes:** abrir `https://hidrofluid-api-lfs8.onrender.com/api/v1/health` (en el plan gratuito el primer acceso tarda cerca de 1 min).
-- [ ] **Web publicada:** si Vercel todavía no está desplegado, hacer la demo con el entorno local y decir: *"La API y la base ya están en producción en Render y Neon; la aplicación web se publica en Vercel"*.
+- [ ] **La demo se hace en local** (API y web en la laptop, con la base de Neon). Si preguntan por producción: *"La base está en Neon y la API en Render; la web se publica en Vercel"*.
 - [ ] **Drive actualizado:** monografía V4 (Word y PDF) y el PPT. El jurado puede abrirlos en el momento.
 - [ ] Laptop cargada, sesión iniciada como admin y pestañas abiertas en el orden de la demo.
 - [ ] El PPT en PDF como respaldo (en tu Mac no hay PowerPoint ni Keynote).
 
 ---
 
-## 1. Reparto y tiempos (≈ 9 min 30 s)
+## 1. Reparto y tiempos (≈ 9 min 25 s)
 
 | # | Lámina | Quién | Tiempo | Frase que hay que memorizar |
 |---|---|---|---|---|
-| 1 | Portada | Gerardo | 0:30 | "Sistema web con agentes de IA supervisados para HIDROFLUID." |
-| 2 | Problemática | Gerardo | 1:00 | "Buen trabajo técnico, pero crece solo por referidos." |
-| 3 | Objetivos | Gerardo | 1:00 | "Un objetivo por cada problema, más la calidad verificada." |
-| 4 | Alcance | Gerardo | 1:00 | "18 módulos en 3 pilares; la emisión SUNAT queda fuera." |
-| 5 | Propuesta ARM | Gerardo | 0:50 | "La IA propone, el personal aprueba." |
-| 6 | Requerimientos | Santiago | 1:00 | "Cada requisito tiene un criterio de aceptación comprobable." |
-| 7 | Arquitectura | Santiago | 1:15 | "Monolito modular en 3 capas: Vercel, Render y Neon." |
-| 8 | Metodología y Gantt | Santiago | 1:00 | "Scrum en dos fases; hoy, 2 de noviembre, publicamos." |
-| 9 | Resultados | Gerardo | 0:45 | "163 + 144 pruebas aprobadas, con datos reales." |
-| 10 | Conclusiones | Gerardo | 0:50 | "De referidos y chats a un proceso medible y supervisado." |
-| 11 | Demostración | Ambos | 5:00 | Ver sección 3 |
+| 1 | Portada | Gerardo | 0:25 | "Sistema web con agentes de IA supervisados para HIDROFLUID." |
+| 2 | Problemática | Gerardo | 0:50 | "Buen trabajo técnico, pero crece solo por referidos." |
+| 3 | Objetivos | Gerardo | 0:50 | "Un objetivo por cada problema, más la calidad verificada." |
+| 4 | Alcance | Gerardo | 0:45 | "18 módulos en 3 pilares; la emisión SUNAT queda fuera." |
+| 5 | Propuesta ARM | Gerardo | 0:40 | "La IA propone, el personal aprueba." |
+| 6 | Requerimientos | Santiago | 0:50 | "Cada requisito tiene un criterio de aceptación comprobable." |
+| 7 | **Arquitectura del sistema** | Santiago | 0:50 | "Monolito modular de 21 módulos, con humano en el bucle." |
+| 8 | **Arquitectura de despliegue** | Santiago | 0:50 | "Web en Vercel, API en Render y base en Neon." |
+| 9 | Metodología y Gantt | Santiago | 0:45 | "Scrum en dos fases; hoy, 2 de noviembre, publicamos." |
+| 10 | **Sprints** | Santiago | 1:00 | "Del sprint 1 (reducir tecnología) al 7 (despliegue)." |
+| 11 | Resultados | Gerardo | 0:35 | "163 + 144 pruebas aprobadas, con datos reales." |
+| 12 | Conclusiones | Gerardo | 0:45 | "De referidos y chats a un proceso medible y supervisado." |
+| 13 | Demostración | Ambos | 5:00 | Ver sección 3 (**en local**) |
+
+Tú abres y cierras (≈ 5 min); Santiago lleva la parte técnica (≈ 4 min 15 s). El guion de cada lámina, con el tiempo y quién habla, está en las **notas del orador del PPT**.
 
 ---
 
@@ -36,23 +40,27 @@
 
 **1 · Portada (Gerardo).** "Buenos días. Somos Gerardo Pérez y Santiago Salas, de Diseño y Desarrollo de Software. Presentamos HIDROFLUID SERVICE AI: un sistema web para la gestión de servicios y la automatización de marketing con agentes de inteligencia artificial, aplicado a HIDROFLUID SERVICE S.A.C., empresa de Santa Anita que da mantenimiento y reparación de equipos hidráulicos e industriales."
 
-**2 · Problemática (Gerardo).** "En el diagnóstico encontramos una empresa con buen trabajo técnico, pero que crece solo por recomendación. Tiene cuatro problemas. Uno: no sabe qué negocios de su zona usan los equipos que atiende. Dos: si invierte en publicidad, Meta le reporta clics, no ventas, así que no sabe cuánto invertir. Tres: WhatsApp se atiende a mano y tarde, y se pierden clientes. Cuatro: contactos, cotizaciones y órdenes están en Excel y en chats, sin estado y sin validar el comprobante. *(El detalle de causas está en el Ishikawa del respaldo.)*"
+**2 · Problemática (Gerardo).** "En el diagnóstico encontramos una empresa con buen trabajo técnico, pero que crece solo por recomendación. Tiene cuatro problemas. Uno: no sabe qué negocios de su zona usan los equipos que atiende. Dos: si invierte en publicidad, Meta le reporta clics, no ventas. Tres: WhatsApp se atiende a mano y tarde, y se pierden clientes. Cuatro: contactos, cotizaciones y órdenes están en Excel y en chats, sin estado y sin validar el comprobante."
 
-**3 · Objetivos (Gerardo).** "El objetivo general es implementar un sistema que integre todo el ciclo comercial y operativo con agentes de IA supervisados. Cada objetivo específico ataca un problema: prospección geográfica con OpenStreetMap; un proceso comercial único con etapas y tiempos; cotizaciones validadas según SUNAT, con su PDF y su orden de trabajo; la integración con Meta para medir campañas y atender WhatsApp; y agentes que proponen mientras el humano aprueba. Todo verificado con 163 pruebas unitarias y 144 de extremo a extremo."
+**3 · Objetivos (Gerardo).** "El objetivo general es implementar un sistema que integre todo el ciclo comercial y operativo con agentes de IA supervisados. Cada objetivo específico ataca un problema: prospección geográfica con OpenStreetMap; un proceso comercial único con etapas y tiempos; cotizaciones validadas según SUNAT, con su PDF y su orden de trabajo; la integración con Meta para medir campañas y atender WhatsApp; y agentes que proponen mientras el humano aprueba."
 
-**4 · Alcance (Gerardo).** "Son 18 módulos en tres pilares. Captar: prospección, campañas y solicitudes de la página web. Convertir: clientes, WhatsApp, cotizaciones y cartera. Operar: órdenes, calendario y mapa de obras. Encima, la IA supervisada: agentes, asistente y control del consumo. Queda fuera: otras plataformas publicitarias, contabilidad y la emisión electrónica ante SUNAT; el sistema indica qué comprobante corresponde, pero la emisión se hace por los medios de la empresa."
+**4 · Alcance (Gerardo).** "Son 18 módulos en tres pilares. Captar: prospección, campañas y solicitudes de la página web. Convertir: clientes, WhatsApp, cotizaciones y cartera. Operar: órdenes, calendario y mapa de obras. Encima, la IA supervisada. Queda fuera: otras plataformas publicitarias, contabilidad y la emisión electrónica ante SUNAT."
 
-**5 · Propuesta ARM (Gerardo).** "Lo llamamos ARM, Agentic Relationship Management. La innovación está en dos puntos. Primero, los agentes trabajan con los datos reales, pero ninguna acción se ejecuta sin aprobación humana. Segundo, el retorno de la publicidad se mide en soles efectivamente cobrados. *(Señalar la tabla del antes y el después.)* Ahora Santiago presenta cómo lo construimos."
+**5 · Propuesta ARM (Gerardo).** "Lo llamamos ARM, Agentic Relationship Management. Los agentes trabajan con los datos reales, pero ninguna acción se ejecuta sin aprobación humana, y el retorno de la publicidad se mide en soles cobrados. Ahora Santiago presenta cómo lo construimos."
 
-**6 · Requerimientos (Santiago).** "Estos son los requerimientos funcionales principales, cada uno con su criterio de aceptación. Por ejemplo: el RUC se valida con el dígito verificador de SUNAT; no se emite factura a un cliente sin RUC; el IGV se aplica según el medio de pago; una orden solo nace de una cotización aprobada; y el requisito central: ninguna acción de un agente se ejecuta sin aprobación. La tabla completa y los no funcionales están en el respaldo."
+**6 · Requerimientos (Santiago).** "Cada requerimiento tiene un criterio de aceptación: el RUC se valida con el dígito verificador de SUNAT; no se emite factura sin RUC; el IGV depende del medio de pago; una orden solo nace de una cotización aprobada; y ninguna acción de un agente se ejecuta sin aprobación."
 
-**7 · Arquitectura (Santiago).** "Es un monolito modular en tres capas. Presentación: Next.js en Vercel. Lógica: una API REST en NestJS, con 21 módulos, en Render. Datos: PostgreSQL administrado en Neon, con Prisma. Los servicios externos son Meta, Claude, OpenStreetMap y Brevo. La seguridad usa tokens JWT con rol, credenciales cifradas con AES-256-GCM y webhooks verificados por firma. Desde hoy está en producción."
+**7 · Arquitectura del sistema (Santiago).** "Esta es la arquitectura lógica. Los usuarios entran a una aplicación web en Next.js, organizada en los pilares captar, convertir, operar y supervisar. Todo pasa por una API REST con tokens JWT que incluyen el rol, hacia un servidor NestJS: un monolito modular de 21 módulos. Los agentes y el asistente solo proponen; el humano aprueba. Abajo, PostgreSQL con Prisma y los servicios externos: OpenStreetMap, Brevo, Meta y Claude."
 
-**8 · Metodología y Gantt (Santiago).** "Trabajamos con Scrum en dos fases. De marzo a julio, la base operativa. En agosto, la revisión de la monografía nos llevó a reorientar el proyecto hacia ARM. Luego vinieron siete sprints: reducción tecnológica y prospección; Meta y WhatsApp; agentes y datos reales; y el sprint 7, de despliegue. Los hitos son: 24 de setiembre, la reorientación; 25 de octubre, Meta conectada con la empresa; hoy, el sistema publicado. La entrega formal es en enero."
+**8 · Arquitectura de despliegue (Santiago).** "En despliegue: la web va en Vercel; la API en Render, que al iniciar aplica las migraciones; y la base PostgreSQL en Neon. El código está en GitHub como monorepo. La seguridad usa JWT con rol, cifrado AES-256-GCM de credenciales y webhooks verificados por firma. La base y la API ya están en producción; para la demo usamos el entorno local con la misma base."
 
-**9 · Resultados (Gerardo).** "163 pruebas unitarias y 144 de extremo a extremo, todas aprobadas. Validamos con documentos reales: 59 cotizaciones y 9 clientes, de 2023 a 2026. Son 18 módulos y 16 tablas en producción."
+**9 · Metodología y Gantt (Santiago).** "Trabajamos con Scrum en dos fases: de marzo a julio, la base operativa; en agosto, la revisión que nos llevó a reorientar el proyecto hacia ARM; y desde setiembre, siete sprints. Los hitos: 24 de setiembre, la reorientación; 25 de octubre, Meta conectada; hoy, la publicación. La entrega es en enero."
 
-**10 · Conclusiones (Gerardo).** "Concluimos que la empresa pasa a tener un solo proceso, de captar a operar; que la IA aporta con control humano; y que los documentos son confiables gracias a las reglas SUNAT. Recomendamos crear la cuenta comercial de Meta, probar con un presupuesto pequeño, pasar a un plan de pago con respaldos y, a futuro, sumar Google Places y Google Ads. Pasamos a la demostración."
+**10 · Sprints (Santiago).** "Sprint 1: reducimos la tecnología de 21 a 11. Sprint 2: prospección con OpenStreetMap, embudo, calendario y PDF oficial. Sprint 3: Meta Ads con retorno real. Sprint 4: WhatsApp y Lead Ads con webhook verificado. Sprints 5 y 6: los cinco agentes con aprobación, la Conversions API y la carga de datos reales. Sprint 7, en curso: el despliegue."
+
+**11 · Resultados (Gerardo).** "163 pruebas unitarias y 144 de extremo a extremo, todas aprobadas. Validamos con documentos reales: 59 cotizaciones y 9 clientes. Son 18 módulos y 16 tablas."
+
+**12 · Conclusiones (Gerardo).** "La empresa pasa a tener un solo proceso, de captar a operar; la IA aporta con control humano; y los documentos son confiables gracias a las reglas SUNAT. Recomendamos la cuenta comercial de Meta, un presupuesto de prueba, un plan de pago con respaldos y, a futuro, Google Places y Google Ads. Pasamos a la demostración."
 
 ---
 
