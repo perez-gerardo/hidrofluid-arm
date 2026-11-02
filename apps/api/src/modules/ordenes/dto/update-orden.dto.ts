@@ -1,5 +1,5 @@
 import { IsDateString, IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
-import { EstadoOT, Prioridad } from '@prisma/client';
+import { EstadoOT, Prioridad, TipoTrabajo } from '@prisma/client';
 
 export class UpdateOrdenDto {
   @IsOptional()
@@ -40,4 +40,13 @@ export class UpdateOrdenDto {
   @IsOptional()
   @IsString()
   tecnicosApoyo?: string;
+
+  @IsOptional()
+  @IsEnum(TipoTrabajo, { message: 'El tipo debe ser SERVICIO o FABRICACION' })
+  tipoTrabajo?: TipoTrabajo;
+
+  /// Dirección donde se hace el servicio (vacío = en el taller)
+  @IsOptional()
+  @IsString()
+  direccionServicio?: string;
 }

@@ -16,6 +16,7 @@ const RUTAS_RESTRINGIDAS: Record<string, string[]> = {
   '/leads': ['ADMIN', 'GERENTE'],
   '/whatsapp': ['ADMIN', 'GERENTE'],
   '/configuracion': ['ADMIN', 'GERENTE'],
+  '/obras': ['ADMIN', 'GERENTE'],
 };
 
 export default auth((req) => {

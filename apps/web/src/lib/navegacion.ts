@@ -5,6 +5,7 @@ import {
   FileText,
   Kanban,
   LayoutDashboard,
+  Map as IconoMapa,
   MapPinned,
   Megaphone,
   MessageCircle,
@@ -45,6 +46,7 @@ export const GRUPOS: NavGrupo[] = [
   ] },
   { id: 'operar', titulo: 'Operar', items: [
     { href: '/ordenes', label: 'Órdenes de trabajo', descripcion: 'Servicios en taller y en planta', icon: ClipboardList, roles: TODOS },
+    { href: '/obras', label: 'Mapa de obras', descripcion: 'Dónde se trabaja hoy y qué se fabrica', icon: IconoMapa, roles: GESTION },
     { href: '/calendario', label: 'Calendario', descripcion: 'Visitas, llamadas y actividades', icon: CalendarDays, roles: TODOS },
   ] },
 ];

@@ -6,5 +6,6 @@ import { OsmService } from './osm.service';
 @Module({
   controllers: [ProspeccionController],
   providers: [ProspeccionService, OsmService],
+  exports: [OsmService],
 })
 export class ProspeccionModule {}

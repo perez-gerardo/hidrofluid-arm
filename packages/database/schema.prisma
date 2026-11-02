@@ -68,6 +68,12 @@ enum OrigenContacto {
   WEB
 }
 
+/// Qué tipo de trabajo es una OT: servicio (mantenimiento o reparación) o fabricación de un equipo a medida
+enum TipoTrabajo {
+  SERVICIO
+  FABRICACION
+}
+
 enum TipoActividad {
   LLAMADA
   VISITA
@@ -341,6 +347,13 @@ model OrdenTrabajo {
 
   /// Puede diferir del total de la cotización (materiales extra, ajustes)
   costoEjecutado Decimal?  @db.Decimal(10, 2)
+
+  tipoTrabajo       TipoTrabajo @default(SERVICIO)
+  /// Dónde se ejecuta el servicio; vacío = en el taller de Santa Anita
+  direccionServicio String?
+  /// Coordenadas de direccionServicio (se calculan con OpenStreetMap la primera vez que se pide el mapa)
+  lat               Decimal?    @db.Decimal(9, 6)
+  lng               Decimal?    @db.Decimal(9, 6)
 
   fechaInicio DateTime
   fechaFin    DateTime?

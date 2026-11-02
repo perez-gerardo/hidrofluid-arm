@@ -106,7 +106,13 @@ export interface OrdenTrabajo {
   fechaInicio: string;
   fechaFin?: string;
   createdAt: string;
+  /** SERVICIO (mantenimiento o reparación) o FABRICACION de un equipo a medida */
+  tipoTrabajo?: TipoTrabajo;
+  /** Dónde se ejecuta; vacío = en el taller */
+  direccionServicio?: string | null;
 }
+
+export type TipoTrabajo = 'SERVICIO' | 'FABRICACION';
 
 /** Negocio encontrado por el geo-scraper (todavía no está en el CRM) */
 export interface NegocioEncontrado {

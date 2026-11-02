@@ -4,9 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EstadoCotizacion, EstadoOT, Prisma, Rol } from '@prisma/client';
+import { EstadoCotizacion, EstadoOT, Prisma, Rol, TipoTrabajo } from '@prisma/client';
 import { siguienteNumero } from '@/common/numeracion';
 import { PrismaService } from '@/modules/prisma/prisma.service';
+import { OsmService } from '@/modules/prospeccion/osm.service';
 import { UsuarioAutenticado } from '@/modules/auth/interfaces/jwt-payload.interface';
 import { CreateOrdenDto } from './dto/create-orden.dto';
 import { UpdateOrdenDto } from './dto/update-orden.dto';
@@ -21,13 +22,73 @@ const ORDEN_INCLUDE = {
 
 @Injectable()
 export class OrdenesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly osm: OsmService,
+  ) {}
 
   /** El técnico asignado tiene que existir y estar activo (antes se podía asignar una cuenta desactivada) */
   private async validarTecnico(tecnicoId: string, db: Pick<PrismaService, 'user'> = this.prisma) {
     const tecnico = await db.user.findUnique({ where: { id: tecnicoId } });
     if (!tecnico) throw new NotFoundException(`Técnico con id ${tecnicoId} no encontrado`);
     if (!tecnico.activo) throw new BadRequestException('El técnico seleccionado está desactivado');
+  }
+
+  /**
+   * Mapa de obras: órdenes pendientes o en proceso (y las cerradas en los últimos 15 días). Los servicios con
+   * dirección se ubican en el mapa; los que no tienen dirección se hacen en el taller. Las coordenadas que
+   * faltan se calculan con OpenStreetMap (Nominatim) y se guardan, así cada dirección se busca una sola vez.
+   */
+  async mapa(ahora = new Date()) {
+    const hace15Dias = new Date(ahora.getTime() - 15 * 24 * 3600 * 1000);
+    const ordenes = await this.prisma.ordenTrabajo.findMany({
+      where: {
+        OR: [
+          { estado: { in: [EstadoOT.PENDIENTE, EstadoOT.EN_PROCESO] } },
+          { estado: EstadoOT.COMPLETADA, fechaFin: { gte: hace15Dias } },
+        ],
+      },
+      orderBy: [{ estado: 'asc' }, { fechaInicio: 'desc' }],
+      take: 100,
+      select: {
+        id: true, numero: true, estado: true, prioridad: true, tipoTrabajo: true, problemaReportado: true,
+        direccionServicio: true, lat: true, lng: true, fechaInicio: true, fechaFin: true, tecnicosApoyo: true,
+        cliente: { select: { id: true, nombre: true, distrito: true, lat: true, lng: true } },
+        tecnico: { select: { nombre: true, apellido: true } },
+        cotizacion: { select: { numero: true, total: true, descripcion: true } },
+      },
+    });
+
+    // Geocodificar en serie (Nominatim pide máximo 1 consulta por segundo); las fallidas quedan sin punto
+    for (const o of ordenes) {
+      if (o.tipoTrabajo !== TipoTrabajo.SERVICIO || !o.direccionServicio || (o.lat !== null && o.lng !== null)) continue;
+      // Si OpenStreetMap no conoce la calle exacta, se ubica al menos en el distrito (lo que va tras la última coma)
+      const distrito = o.direccionServicio.split(',').pop()?.trim();
+      const candidatos = [o.direccionServicio, ...(distrito && distrito !== o.direccionServicio ? [distrito] : [])];
+      for (const lugar of candidatos) {
+        try {
+          const punto = await this.osm.geocodificar(/lima|per[uú]/i.test(lugar) ? lugar : `${lugar}, Lima, Perú`);
+          await this.prisma.ordenTrabajo.update({ where: { id: o.id }, data: { lat: punto.lat, lng: punto.lng } });
+          Object.assign(o, { lat: new Prisma.Decimal(punto.lat), lng: new Prisma.Decimal(punto.lng) });
+          break;
+        } catch {
+          // se prueba el siguiente; si ninguno funciona, la OT se lista sin punto en el mapa
+        }
+      }
+    }
+
+    return ordenes.map((o) => {
+      const lat = o.lat ?? o.cliente.lat;
+      const lng = o.lng ?? o.cliente.lng;
+      return {
+        ...o,
+        lat: lat === null ? null : Number(lat),
+        lng: lng === null ? null : Number(lng),
+        enTaller: o.tipoTrabajo === TipoTrabajo.FABRICACION || !o.direccionServicio,
+        cliente: { id: o.cliente.id, nombre: o.cliente.nombre, distrito: o.cliente.distrito },
+        cotizacion: { ...o.cotizacion, total: Number(o.cotizacion.total) },
+      };
+    });
   }
 
   async crear(dto: CreateOrdenDto) {
@@ -73,6 +134,9 @@ export class OrdenesService {
           tecnicosApoyo: dto.tecnicosApoyo,
           fechaInicio: new Date(dto.fechaInicio),
           observaciones: dto.observaciones,
+          // Sin tipo explícito, una cotización que habla de fabricar se toma como fabricación
+          tipoTrabajo: dto.tipoTrabajo ?? (/fabrica/i.test(`${dto.problemaReportado} ${cotizacion.descripcion ?? ''}`) ? TipoTrabajo.FABRICACION : TipoTrabajo.SERVICIO),
+          direccionServicio: dto.direccionServicio?.trim() || null,
         },
         include: ORDEN_INCLUDE,
       });
@@ -158,8 +222,14 @@ export class OrdenesService {
       await this.validarTecnico(dto.tecnicoId);
     }
 
-    const { fechaFin, ...resto } = dto;
+    const { fechaFin, direccionServicio, ...resto } = dto;
     const datos: Prisma.OrdenTrabajoUpdateInput = { ...resto };
+
+    // Cambiar el lugar borra las coordenadas: el mapa de obras vuelve a calcularlas con OpenStreetMap
+    if (direccionServicio !== undefined) {
+      const nueva = direccionServicio.trim() || null;
+      if (nueva !== orden.direccionServicio) Object.assign(datos, { direccionServicio: nueva, lat: null, lng: null });
+    }
 
     // fechaFin la fija el servidor en el momento en que la OT pasa a COMPLETADA — nunca se confía en el
     // valor del cliente, para que nadie pueda "adelantar" o "atrasar" el cierre y maquillar el KPI de días

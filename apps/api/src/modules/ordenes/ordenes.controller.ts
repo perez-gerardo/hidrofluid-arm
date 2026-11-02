@@ -43,6 +43,14 @@ export class OrdenesController {
   }
 
   // GET /api/v1/ordenes/mis-ordenes — técnico ve sus OTs asignadas (app mobile)
+  // GET /api/v1/ordenes/mapa — obras en curso y fabricaciones (antes de :id para que no lo capture)
+  @Get('mapa')
+  @UseGuards(RolesGuard)
+  @Roles(Rol.ADMIN, Rol.GERENTE)
+  mapa() {
+    return this.ordenesService.mapa();
+  }
+
   @Get('mis-ordenes')
   misOrdenes(@CurrentUser() usuario: UsuarioAutenticado) {
     return this.ordenesService.misOrdenes(usuario.id);

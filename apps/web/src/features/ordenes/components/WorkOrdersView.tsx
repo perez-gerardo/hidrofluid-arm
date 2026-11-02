@@ -8,7 +8,7 @@ import { aInputLocal, cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet } from '@/lib/api';
 import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
 import { useTiempoReal } from '@/lib/tiempo-real';
-import type { Cotizacion, EstadoOT, OrdenTrabajo, Prioridad, User } from '@/types/domain';
+import type { Cotizacion, EstadoOT, OrdenTrabajo, Prioridad, TipoTrabajo, User } from '@/types/domain';
 
 const estadoConfig: Record<EstadoOT, { label: string; icon: React.ElementType; color: string }> = {
   COMPLETADA: { label: 'Completada', icon: CheckCircle2, color: 'text-brand-verdigris' },
@@ -33,6 +33,9 @@ function NuevaOrdenModal({
   const [tecnicoId, setTecnicoId] = useState(tecnicos[0]?.id ?? '');
   const [prioridad, setPrioridad] = useState<Prioridad>('MEDIA');
   const [problemaReportado, setProblemaReportado] = useState('');
+  const [tipoTrabajo, setTipoTrabajo] = useState<TipoTrabajo>('SERVICIO');
+  const [enPlanta, setEnPlanta] = useState(false);
+  const [direccionServicio, setDireccionServicio] = useState('');
   const [fechaInicio, setFechaInicio] = useState(() => aInputLocal());
   const [observaciones, setObservaciones] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -59,6 +62,9 @@ function NuevaOrdenModal({
         tecnicoId,
         prioridad,
         problemaReportado,
+        tipoTrabajo,
+        // Las fabricaciones y los servicios en el taller no llevan dirección
+        direccionServicio: tipoTrabajo === 'SERVICIO' && enPlanta ? direccionServicio.trim() || undefined : undefined,
         fechaInicio: new Date(fechaInicio).toISOString(),
         observaciones,
       });
@@ -134,6 +140,41 @@ function NuevaOrdenModal({
             <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Problema reportado</span>
             <textarea value={problemaReportado} onChange={(e) => setProblemaReportado(e.target.value)} rows={3} placeholder="Describe el problema reportado por el cliente" className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none" />
           </label>
+
+          {/* Tipo y lugar: alimentan el Mapa de obras */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="space-y-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tipo de trabajo</span>
+              <div className="flex gap-1 rounded-xl border border-border-subtle bg-white/5 p-1">
+                {(['SERVICIO', 'FABRICACION'] as const).map((t) => (
+                  <button key={t} type="button" onClick={() => setTipoTrabajo(t)} className={cn('flex-1 rounded-lg py-1.5 text-xs font-semibold', tipoTrabajo === t ? 'bg-brand-copper' : 'text-text-secondary hover:bg-white/5')}>
+                    {t === 'SERVICIO' ? 'Mantenimiento / reparación' : 'Fabricación'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {tipoTrabajo === 'SERVICIO' ? (
+              <div className="space-y-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Lugar</span>
+                <div className="flex gap-1 rounded-xl border border-border-subtle bg-white/5 p-1">
+                  {[false, true].map((p) => (
+                    <button key={String(p)} type="button" onClick={() => setEnPlanta(p)} className={cn('flex-1 rounded-lg py-1.5 text-xs font-semibold', enPlanta === p ? 'bg-brand-copper' : 'text-text-secondary hover:bg-white/5')}>
+                      {p ? 'En la planta del cliente' : 'En el taller'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="self-end rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-xs text-text-secondary">Se fabrica en el taller de Santa Anita y aparece en «En fabricación».</p>
+            )}
+          </div>
+          {tipoTrabajo === 'SERVICIO' && enPlanta && (
+            <label className="block space-y-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">Dirección del servicio</span>
+              <input value={direccionServicio} onChange={(e) => setDireccionServicio(e.target.value)} placeholder="Ej.: Av. Nicolás Ayllón 1234, Ate" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary focus:outline-none" />
+              <span className="text-[11px] text-text-secondary">Con la dirección o el distrito el servicio se ubica en el Mapa de obras.</span>
+            </label>
+          )}
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="block space-y-1">
@@ -278,7 +319,8 @@ function OrdenDetalleModal({
 
           <div className="space-y-1.5 rounded-xl border border-border-subtle bg-white/5 p-4 text-sm text-text-secondary">
             <p><span className="font-bold text-text-primary">Problema reportado:</span> {orden.problemaReportado}</p>
-            <p><span className="font-bold text-text-primary">Dirección del servicio:</span> {orden.cliente?.direccion ?? 'No registrada — actualízala en la ficha del cliente'}</p>
+            <p><span className="font-bold text-text-primary">Tipo:</span> {orden.tipoTrabajo === 'FABRICACION' ? 'Fabricación en el taller' : 'Mantenimiento / reparación'}</p>
+            <p><span className="font-bold text-text-primary">Dirección del servicio:</span> {orden.direccionServicio ?? (orden.tipoTrabajo === 'FABRICACION' ? 'Taller de Santa Anita' : orden.cliente?.direccion ?? 'En el taller')}</p>
             <p><span className="font-bold text-text-primary">Teléfono del cliente:</span> {orden.cliente?.telefono ?? '-'}</p>
             {diasDemora !== null && (
               <p>
