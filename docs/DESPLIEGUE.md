@@ -4,14 +4,14 @@ Arquitectura en producción (todo con plan gratuito):
 
 | Pieza | Servicio | Región | Notas |
 |---|---|---|---|
-| Base de datos PostgreSQL 16 | **Neon** | AWS US East 1 (Virginia) | Sin caducidad; respaldos automáticos (restauración a un punto del tiempo) |
-| API NestJS | **Render** (`render.yaml`) | Virginia | Se duerme tras 15 min sin uso; el primer acceso tarda ~50 s |
+| Base de datos PostgreSQL 16 | **Neon** | AWS US East 2 (Ohio) | Sin caducidad; respaldos automáticos (restauración a un punto del tiempo) |
+| API NestJS | **Render** (`render.yaml`) | Ohio | Se duerme tras 15 min sin uso; el primer acceso tarda ~50 s |
 | Web Next.js | **Vercel** | Global (CDN) | Se publica sola en cada push a `main` |
 | Dominio | `app.hidrofluidservice.com` | — | CNAME hacia Vercel |
 
 ## 1. Base de datos en Neon
 
-1. Entrar a https://neon.tech con GitHub → **New project** → nombre `hidrofluid`, PostgreSQL 16, región **AWS US East 1 (N. Virginia)**.
+1. Entrar a https://neon.tech con GitHub → **New project** → nombre `hidrofluid`, PostgreSQL 16, región **AWS US East 2 (Ohio)**.
 2. Copiar la cadena de conexión (**Connection string**, con `?sslmode=require`). Es secreta: va solo en Render y en el `.env` local, nunca en el chat ni en git.
 3. Crear las tablas y cargar los datos reales (desde la raíz del repo, con la cadena en `DATABASE_URL`):
    ```bash

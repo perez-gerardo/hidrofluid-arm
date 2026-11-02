@@ -1,6 +1,6 @@
 ## Infraestructura de Render — Hidrofluid Service AI
 ## API NestJS en Render; la base de datos PostgreSQL vive en Neon (gratis, sin caducidad) y la web en Vercel.
-## Neon y Render van en la misma región (EE. UU. Este / Virginia) para que cada consulta tarde pocos milisegundos.
+## Neon y Render van en la misma región (EE. UU. Este / Ohio) para que cada consulta tarde pocos milisegundos.
 ## Render lo detecta automáticamente al conectar el repositorio.
 ## Documentación: https://render.com/docs/blueprint-spec
 
@@ -9,7 +9,7 @@ services:
   - type: web
     name: hidrofluid-api
     runtime: node
-    region: virginia
+    region: ohio
     plan: free            # gratis — duerme tras 15 min sin uso (cold start ~60s)
 
     rootDir: .
