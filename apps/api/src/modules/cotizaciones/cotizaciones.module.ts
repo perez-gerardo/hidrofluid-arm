@@ -9,6 +9,6 @@ import { CotizacionPdfService } from './pdf/cotizacion-pdf.service';
   imports: [MetaModule],
   controllers: [CotizacionesController],
   providers: [CotizacionesService, CotizacionDocxService, CotizacionPdfService],
-  exports: [CotizacionesService],
+  exports: [CotizacionesService, CotizacionPdfService],
 })
 export class CotizacionesModule {}

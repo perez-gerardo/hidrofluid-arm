@@ -50,6 +50,25 @@ export class MetaGraphService {
     return this.parsearOLanzarError<T>(res);
   }
 
+  /** Sube un archivo (multipart) a Graph API, por ejemplo a `{phone-number-id}/media` de WhatsApp */
+  async subirArchivo<T>(ruta: string, token: string, campos: Record<string, string>, archivo: { buffer: Buffer; mime: string; nombre: string }): Promise<T> {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(campos)) form.append(k, v);
+    form.append('file', new Blob([new Uint8Array(archivo.buffer)], { type: archivo.mime }), archivo.nombre);
+    let res: Response;
+    try {
+      res = await fetch(`${GRAPH_BASE}/${ruta.replace(/^\//, '')}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+        signal: AbortSignal.timeout(TIMEOUT_MS * 3),
+      });
+    } catch {
+      throw new MetaGraphError('No se pudo subir el archivo a Meta. Revisa la conexión a internet e inténtalo de nuevo.');
+    }
+    return this.parsearOLanzarError<T>(res);
+  }
+
   /** Recorre todas las páginas de una lista de Graph API (campo `paging.next`) */
   async listarTodo<T>(ruta: string, token: string, parametros: ParametrosGraph = {}, maxPaginas = 20): Promise<T[]> {
     const filas: T[] = [];

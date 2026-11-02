@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, ArrowRight, Building2, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Plus, Search, Trash2, User, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Building2, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Pencil, Plus, Search, Trash2, User, X } from 'lucide-react';
 import { cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet, clearApiCache } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
@@ -78,11 +78,29 @@ function BadgeTipo({ tipo }: { tipo: TipoCliente }) {
 function ModalNuevoCliente({
   onClose,
   onCreado,
+  editar,
 }: {
   onClose: () => void;
   onCreado: (cliente: Cliente) => void;
+  /** Si viene un cliente, el formulario lo edita en vez de crear uno nuevo */
+  editar?: Cliente;
 }) {
-  const [form, setForm] = useState<ClienteForm>(clienteInicial);
+  const [form, setForm] = useState<ClienteForm>(
+    editar
+      ? {
+          tipoCliente: editar.tipoCliente,
+          nombre: editar.nombre,
+          razonSocial: editar.razonSocial ?? '',
+          ruc: editar.ruc ?? '',
+          dni: editar.dni ?? '',
+          contactoPrincipal: editar.contactoPrincipal ?? '',
+          telefono: editar.telefono ?? '',
+          email: editar.email ?? '',
+          direccion: editar.direccion ?? '',
+          notas: editar.notas ?? '',
+        }
+      : clienteInicial,
+  );
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
 
@@ -96,7 +114,7 @@ function ModalNuevoCliente({
       setError('El nombre debe tener al menos 2 caracteres.');
       return;
     }
-    if (!/^\d{9}$/.test(form.telefono)) {
+    if (!(editar && form.telefono === '') && !/^\d{9}$/.test(form.telefono)) {
       setError('El teléfono debe tener exactamente 9 dígitos.');
       return;
     }
@@ -133,11 +151,13 @@ function ModalNuevoCliente({
           return true;
         })
       );
-      const { data } = await api.post<Cliente>('/api/v1/clientes', payload);
+      const { data } = editar
+        ? await api.patch<Cliente>(`/api/v1/clientes/${editar.id}`, payload)
+        : await api.post<Cliente>('/api/v1/clientes', payload);
       onCreado(data);
       onClose();
     } catch (err: unknown) {
-      setError(mensajeDeError(err, 'No se pudo crear el cliente. Revisa si el RUC o DNI ya existe.'));
+      setError(mensajeDeError(err, editar ? 'No se pudo guardar. Revisa si el RUC o DNI ya existe en otro cliente.' : 'No se pudo crear el cliente. Revisa si el RUC o DNI ya existe.'));
     } finally {
       setGuardando(false);
     }
@@ -149,8 +169,8 @@ function ModalNuevoCliente({
       <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-border-subtle bg-bg-sidebar shadow-2xl">
         <div className="flex items-center justify-between border-b border-border-subtle p-6">
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Nuevo Cliente</h2>
-            <p className="mt-1 text-xs text-text-secondary">Registra una empresa o persona natural.</p>
+            <h2 className="text-lg font-bold text-text-primary">{editar ? 'Editar Cliente' : 'Nuevo Cliente'}</h2>
+            <p className="mt-1 text-xs text-text-secondary">{editar ? 'Corrige los datos del cliente. Se actualizan en todo el sistema.' : 'Registra una empresa o persona natural.'}</p>
           </div>
           <button onClick={onClose} className="rounded-lg p-2 text-text-secondary hover:bg-white/5">
             <X className="h-4 w-4" />
@@ -194,13 +214,18 @@ function ModalNuevoCliente({
           <input value={form.direccion} onChange={(e) => setField('direccion', e.target.value)} placeholder="Dirección" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
           <textarea value={form.notas} onChange={(e) => setField('notas', e.target.value)} rows={2} placeholder="Notas" className="w-full resize-none rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
 
+          {editar && form.telefono !== (editar.telefono ?? '') && (
+            <p className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-amber-300">
+              Cambiar el teléfono cambia también el número de WhatsApp del cliente. Se pedirá de nuevo su consentimiento y la ventana de 24 h de la conversación se cierra.
+            </p>
+          )}
           {error && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
 
           <div className="flex justify-end gap-3">
             <button onClick={onClose} className="rounded-xl border border-border-subtle px-4 py-2 text-sm text-text-secondary hover:bg-white/5">Cancelar</button>
             <button onClick={guardar} disabled={guardando} className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-bg-main hover:bg-brand-copper-hover disabled:opacity-50">
               {guardando && <Loader2 className="h-4 w-4 animate-spin" />}
-              Crear Cliente
+              {editar ? 'Guardar cambios' : 'Crear Cliente'}
             </button>
           </div>
         </div>
@@ -222,6 +247,7 @@ export default function CRMView() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [mostrarModal, setMostrarModal] = useState(false);
+  const [editando, setEditando] = useState<Cliente | null>(null);
   const [clienteAccion, setClienteAccion] = useState<Cliente | null>(null);
   const [accion, setAccion] = useState<'detalle' | 'opciones' | null>(null);
   const [mensaje, setMensaje] = useState('');
@@ -448,6 +474,16 @@ export default function CRMView() {
         <Paginacion className="border-t border-border-subtle px-6" pagina={pagina} totalPaginas={totalPaginas} total={total} onCambiar={setPagina} etiqueta="contactos" />
       </div>
 
+      {editando && (
+        <ModalNuevoCliente
+          editar={editando}
+          onClose={() => setEditando(null)}
+          onCreado={(actualizado) => {
+            setClientes((actuales) => actuales.map((c) => (c.id === actualizado.id ? { ...c, ...actualizado } : c)));
+            setClienteAccion((c) => (c && c.id === actualizado.id ? { ...c, ...actualizado } : c));
+          }}
+        />
+      )}
       {mostrarModal && <ModalNuevoCliente onClose={() => setMostrarModal(false)} onCreado={(nuevo) => { setClientes((actuales) => [nuevo, ...actuales]); setTotal((actual) => actual + 1); }} />}
 
       {clienteAccion && accion && (
@@ -473,6 +509,11 @@ export default function CRMView() {
                 <p><span className="font-bold text-text-primary">Email:</span> {clienteAccion.email ?? 'Sin email'}</p>
                 <p><span className="font-bold text-text-primary">RUC:</span> {clienteAccion.ruc ?? 'No registrado'}{clienteAccion.dni ? ` · DNI ${clienteAccion.dni}` : ''}</p>
                 <p><span className="font-bold text-text-primary">Dirección:</span> {clienteAccion.direccion ?? 'No registrada'}</p>
+                <div className="pt-1">
+                  <button onClick={() => { setEditando(clienteAccion); setAccion(null); }} className="flex items-center gap-2 rounded-xl border border-brand-copper/40 px-4 py-2 text-sm font-bold text-brand-copper hover:bg-brand-copper/10">
+                    <Pencil className="h-4 w-4" />Editar cliente
+                  </button>
+                </div>
                 {clienteAccion.puntajeRazones && clienteAccion.puntajeRazones.length > 0 && (
                   <div className="rounded-xl border border-border-subtle p-3">
                     <p className="mb-1 font-bold text-text-primary">Puntaje {clienteAccion.puntaje}: por qué</p>

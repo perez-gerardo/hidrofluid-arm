@@ -142,13 +142,22 @@ export class WebhooksService {
     if (phoneNumberId && valor.metadata?.phone_number_id && String(valor.metadata.phone_number_id) !== phoneNumberId) return false;
 
     let cambio = false;
-    const nombres = new Map<string, string>((valor.contacts ?? []).map((c: any) => [String(c.wa_id), c.profile?.name ?? ''])); // eslint-disable-line @typescript-eslint/no-explicit-any
+    // Quien usa nombre de usuario puede no compartir su número: el contacto trae `user_id` en vez de `wa_id`
+    const nombres = new Map<string, string>(
+      (valor.contacts ?? []).flatMap((c: any) => [c.wa_id, c.user_id].filter(Boolean).map((id: string) => [String(id), c.profile?.name ?? ''] as [string, string])), // eslint-disable-line @typescript-eslint/no-explicit-any
+    );
 
     for (const m of valor.messages ?? []) {
       const referral = m.referral as { headline?: string; source_id?: string } | undefined;
+      const origen = m.from ?? m.from_user_id ?? m.user_id;
+      if (!origen) {
+        // Sin identificador no se puede crear ni buscar al contacto: se avisa en el registro y se ignora
+        this.logger.warn(`Mensaje de WhatsApp sin remitente reconocible (campos: ${Object.keys(m).join(', ')})`);
+        continue;
+      }
       const r = await this.whatsapp.recibirMensaje({
-        waId: String(m.from),
-        nombrePerfil: nombres.get(String(m.from)),
+        waId: String(origen),
+        nombrePerfil: nombres.get(String(origen)),
         waMessageId: String(m.id),
         tipo: String(m.type ?? 'text'),
         contenido: this.contenidoDe(m),

@@ -35,6 +35,23 @@ export class WhatsappCloudService {
     });
   }
 
+  /** Sube un archivo a WhatsApp y devuelve su id para enviarlo como documento o imagen */
+  async subirArchivo(buffer: Buffer, mime: string, nombre: string): Promise<string> {
+    const a = await this.credenciales.ajustes();
+    if (!a.phoneNumberId || !a.tokenApi) throw new ServiceUnavailableException('WhatsApp Cloud API no está conectada: falta el número y el token en Configuración.');
+    const r = await this.graph.subirArchivo<{ id?: string }>(`${a.phoneNumberId}/media`, a.tokenApi, { messaging_product: 'whatsapp', type: mime }, { buffer, mime, nombre });
+    if (!r.id) throw new ServiceUnavailableException('WhatsApp no confirmó la subida del archivo.');
+    return r.id;
+  }
+
+  async enviarDocumento(para: string, mediaId: string, nombre: string, texto?: string): Promise<string> {
+    return this.enviar(para, { type: 'document', document: { id: mediaId, filename: nombre, ...(texto && { caption: texto }) } });
+  }
+
+  async enviarImagen(para: string, mediaId: string, texto?: string): Promise<string> {
+    return this.enviar(para, { type: 'image', image: { id: mediaId, ...(texto && { caption: texto }) } });
+  }
+
   /** Lista las plantillas de la cuenta (nombre, idioma, estado) para elegirlas en pantalla */
   async plantillas(): Promise<{ nombre: string; idioma: string; estado: string; cuerpo: string }[]> {
     const a = await this.credenciales.ajustes();
@@ -60,7 +77,8 @@ export class WhatsappCloudService {
     const r = await this.graph.solicitar<{ messages?: { id: string }[] }>('POST', `${a.phoneNumberId}/messages`, a.tokenApi, {}, {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
-      to: para,
+      // Un número de teléfono va en `to`; el identificador de usuario de WhatsApp (nombre de usuario, sin número) en `recipient`
+      ...(/^\d{8,15}$/.test(para) ? { to: para } : { recipient: para }),
       ...contenido,
     });
     const id = r.messages?.[0]?.id;

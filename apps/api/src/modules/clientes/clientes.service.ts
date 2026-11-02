@@ -179,10 +179,16 @@ export class ClientesService {
       }
     }
 
-    const actualizado = await this.prisma.cliente.update({
-      where: { id },
-      data: dto,
-      select: CLIENTE_SELECT,
+    // Cambiar el teléfono cambia el número de WhatsApp: se mantiene sincronizado y se pide de nuevo el
+    // consentimiento, porque el aceptado era para el número anterior. La ventana de 24 h también se cierra.
+    const cambiaTelefono = dto.telefono !== undefined && dto.telefono !== actual.telefono;
+    const datos = cambiaTelefono
+      ? { ...dto, whatsapp: `51${dto.telefono}`, whatsappOptIn: false, optInAt: null }
+      : dto;
+
+    const actualizado = await this.prisma.$transaction(async (tx) => {
+      if (cambiaTelefono) await tx.conversacion.updateMany({ where: { clienteId: id }, data: { ventanaHasta: null } });
+      return tx.cliente.update({ where: { id }, data: datos, select: CLIENTE_SELECT });
     });
     await this.invalidarCache();
     return actualizado;

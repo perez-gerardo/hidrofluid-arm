@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bot, ExternalLink, FileText, Loader2, MessageCirclePlus, Search, Send, Sparkles, UserRound, X } from 'lucide-react';
+import { Bot, ExternalLink, FileText, Loader2, MessageCirclePlus, Paperclip, Pencil, Search, Send, Sparkles, Trash2, UserRound, X } from 'lucide-react';
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { LiveBadge, PageHeader, useToast } from '@/components/arm/ui';
@@ -197,13 +197,14 @@ export default function WhatsAppView() {
               {activaId ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Elige una conversación o abre una nueva.'}
             </div>
           ) : (
-            <Chat key={abierta.id} detalle={abierta} nube={conexion.nube} claude={conexion.claude} onRegistrado={async () => { await Promise.all([cargarLista(), cargarDetalle(abierta.id)]); }} toast={toast} />
+            <Chat key={abierta.id} detalle={abierta} nube={conexion.nube} claude={conexion.claude} onRegistrado={async () => { await Promise.all([cargarLista(), cargarDetalle(abierta.id)]); }} onEliminada={async () => { await cargarLista(); setDetalle(null); setActivaId(null); }} toast={toast} />
           )}
         </section>
       </div>
 
       {nueva && (
         <NuevaConversacion
+          nube={conexion.nube}
           onClose={() => setNueva(false)}
           onAbierta={async (id) => { setNueva(false); await cargarLista(); setActivaId(id); }}
         />
@@ -212,13 +213,24 @@ export default function WhatsAppView() {
   );
 }
 
-function Chat({ detalle, nube, claude, onRegistrado, toast }: { detalle: DetalleConversacion; nube: boolean; claude: boolean; onRegistrado: () => Promise<void>; toast: ReturnType<typeof useToast> }) {
+/** Mensajes predeterminados: tocar uno lo copia al cuadro de texto para revisarlo o editarlo antes de enviar */
+const RESPUESTAS_RAPIDAS = [
+  { titulo: 'Saludo', texto: 'Hola {nombre}, gracias por escribir a Hidrofluid Service. ¿En qué podemos ayudarte?' },
+  { titulo: 'Pedir datos', texto: 'Para ayudarte mejor, ¿nos indicas el equipo o servicio que necesitas, tu distrito y un número de contacto?' },
+  { titulo: 'Cotización', texto: 'Con gusto te preparamos una cotización. ¿Nos confirmas tu RUC o DNI y la dirección donde se haría el servicio?' },
+  { titulo: 'Visita técnica', texto: 'Podemos coordinar una visita técnica para revisar el equipo. ¿Qué día y hora te vienen mejor?' },
+  { titulo: 'Cotización enviada', texto: 'Te enviamos la cotización a tu correo. Si tienes alguna duda, escríbenos por aquí.' },
+  { titulo: 'Despedida', texto: 'Gracias por tu confianza, {nombre}. Quedamos atentos a lo que necesites.' },
+];
+
+function Chat({ detalle, nube, claude, onRegistrado, onEliminada, toast }: { detalle: DetalleConversacion; nube: boolean; claude: boolean; onRegistrado: () => Promise<void>; onEliminada: () => Promise<void>; toast: ReturnType<typeof useToast> }) {
   const [modo, setModo] = useState<'SALIENTE' | 'ENTRANTE'>('SALIENTE');
   const [texto, setTexto] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [sugiriendo, setSugiriendo] = useState(false);
   const [plantillas, setPlantillas] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
+  const enviandoRef = useRef(false);
   const { cliente } = detalle;
   const temp = temperaturaDe(cliente.puntaje);
   const ventanaAbierta = !!detalle.ventanaHasta && new Date(detalle.ventanaHasta).getTime() > Date.now();
@@ -229,7 +241,9 @@ function Chat({ detalle, nube, claude, onRegistrado, toast }: { detalle: Detalle
 
   const enviar = async () => {
     const contenido = texto.trim();
-    if (!contenido || guardando) return;
+    // El ref evita un doble envío (clic más Enter) antes de que React actualice "guardando"
+    if (!contenido || guardando || enviandoRef.current) return;
+    enviandoRef.current = true;
     // El enlace se abre antes del await: si no, el navegador bloquea la ventana emergente
     if (modo === 'SALIENTE' && cliente.numero && !nube) {
       window.open(`https://wa.me/${cliente.numero}?text=${encodeURIComponent(contenido)}`, '_blank', 'noopener,noreferrer');
@@ -242,7 +256,84 @@ function Chat({ detalle, nube, claude, onRegistrado, toast }: { detalle: Detalle
     } catch (e) {
       toast(mensajeDeError(e, 'No se pudo guardar el mensaje.'), 'error');
     } finally {
+      enviandoRef.current = false;
       setGuardando(false);
+    }
+  };
+
+  const archivoRef = useRef<HTMLInputElement>(null);
+  const [subiendo, setSubiendo] = useState(false);
+  const [cotizaciones, setCotizaciones] = useState<{ id: string; numero: string; estado: string }[] | null>(null);
+
+  const adjuntar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const archivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!archivo) return;
+    const form = new FormData();
+    form.append('archivo', archivo);
+    if (texto.trim()) form.append('texto', texto.trim());
+    setSubiendo(true);
+    try {
+      await api.post(`/api/v1/whatsapp/conversaciones/${detalle.id}/archivo`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setTexto('');
+      toast('Archivo enviado.');
+      await onRegistrado();
+    } catch (err) {
+      toast(mensajeDeError(err, 'No se pudo enviar el archivo.'), 'error');
+    } finally {
+      setSubiendo(false);
+    }
+  };
+
+  const abrirCotizaciones = async () => {
+    if (cotizaciones) return setCotizaciones(null);
+    try {
+      const { data } = await api.get<{ id: string; numero: string; estado: string }[]>('/api/v1/cotizaciones', { params: { clienteId: cliente.id } });
+      setCotizaciones(data);
+    } catch (err) {
+      toast(mensajeDeError(err, 'No se pudieron cargar las cotizaciones.'), 'error');
+    }
+  };
+
+  const enviarCotizacion = async (cotizacionId: string) => {
+    setSubiendo(true);
+    try {
+      await api.post(`/api/v1/whatsapp/conversaciones/${detalle.id}/cotizacion`, { cotizacionId });
+      setCotizaciones(null);
+      toast('Cotización enviada por WhatsApp.');
+      await onRegistrado();
+    } catch (err) {
+      toast(mensajeDeError(err, 'No se pudo enviar la cotización.'), 'error');
+    } finally {
+      setSubiendo(false);
+    }
+  };
+
+  const [editandoNombre, setEditandoNombre] = useState(false);
+  const [nombreNuevo, setNombreNuevo] = useState('');
+
+  // Mismo servicio que "editar cliente": el nombre cambia en toda la plataforma
+  const guardarNombre = async () => {
+    const nombre = nombreNuevo.trim();
+    if (nombre.length < 2) return toast('El nombre debe tener al menos 2 caracteres.', 'error');
+    try {
+      await api.patch(`/api/v1/clientes/${cliente.id}`, { nombre });
+      setEditandoNombre(false);
+      toast('Nombre actualizado.');
+      await onRegistrado();
+    } catch (e) {
+      toast(mensajeDeError(e, 'No se pudo cambiar el nombre.'), 'error');
+    }
+  };
+
+  const eliminarChat = async () => {
+    if (!confirm(`¿Borrar el chat con ${cliente.nombre}? Se eliminan todos sus mensajes. El cliente y sus cotizaciones se conservan.`)) return;
+    try {
+      await api.delete(`/api/v1/whatsapp/conversaciones/${detalle.id}`);
+      toast('Chat borrado.');
+      await onEliminada();
+    } catch (e) {
+      toast(mensajeDeError(e, 'No se pudo borrar el chat.'), 'error');
     }
   };
 
@@ -267,7 +358,20 @@ function Chat({ detalle, nube, claude, onRegistrado, toast }: { detalle: Detalle
     <>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
         <div>
-          <p className="font-semibold text-text-primary">{cliente.nombre}</p>
+          {editandoNombre ? (
+            <form onSubmit={(e) => { e.preventDefault(); void guardarNombre(); }} className="flex items-center gap-1.5">
+              <input autoFocus value={nombreNuevo} onChange={(e) => setNombreNuevo(e.target.value)} maxLength={150} className="rounded-lg border border-border-subtle bg-white/5 px-2 py-1 text-sm text-text-primary" />
+              <button type="submit" className="rounded-lg bg-brand-copper px-2.5 py-1 text-xs font-bold text-white">Guardar</button>
+              <button type="button" onClick={() => setEditandoNombre(false)} className="rounded-lg px-2 py-1 text-xs text-text-secondary hover:bg-white/5">Cancelar</button>
+            </form>
+          ) : (
+            <p className="flex items-center gap-1.5 font-semibold text-text-primary">
+              {cliente.nombre}
+              <button onClick={() => { setNombreNuevo(cliente.nombre); setEditandoNombre(true); }} title="Cambiar el nombre del cliente" className="rounded p-1 text-text-secondary hover:bg-white/10 hover:text-text-primary">
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </p>
+          )}
           <p className="text-xs text-text-secondary">
             {cliente.numero ? `+${cliente.numero}` : 'Sin número'} · {cliente.campana ? `Anuncio: ${cliente.campana}` : cliente.etapa.toLowerCase()}
           </p>
@@ -279,6 +383,9 @@ function Chat({ detalle, nube, claude, onRegistrado, toast }: { detalle: Detalle
           <Link href={`/clientes?id=${cliente.id}`} className="flex items-center gap-1.5 rounded-lg border border-border-subtle px-3 py-1.5 text-xs text-text-secondary hover:bg-white/5">
             <UserRound className="h-3.5 w-3.5" />Ver cliente
           </Link>
+          <button onClick={eliminarChat} title="Borrar este chat" className="flex items-center gap-1.5 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/10">
+            <Trash2 className="h-3.5 w-3.5" />Borrar chat
+          </button>
           {cliente.numero && (
             <a href={`https://wa.me/${cliente.numero}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/10">
               <ExternalLink className="h-3.5 w-3.5" />Abrir en WhatsApp
@@ -320,6 +427,11 @@ function Chat({ detalle, nube, claude, onRegistrado, toast }: { detalle: Detalle
             </button>
           ))}
         </div>
+        {nube && modo === 'ENTRANTE' && (
+          <p className="mb-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+            Esto solo anota en el sistema algo que el cliente dijo fuera de aquí. No abre la ventana de 24 h de WhatsApp: esa se abre cuando el cliente escribe de verdad al número de la empresa.
+          </p>
+        )}
         {soloPlantilla ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-300">
             <span>Pasaron más de 24 h desde el último mensaje del cliente. Solo puedes enviarle una plantilla aprobada.</span>
@@ -328,7 +440,48 @@ function Chat({ detalle, nube, claude, onRegistrado, toast }: { detalle: Detalle
             </button>
           </div>
         ) : (
+        <>
+        {modo === 'SALIENTE' && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {RESPUESTAS_RAPIDAS.map((r) => (
+              <button
+                key={r.titulo}
+                type="button"
+                onClick={() => setTexto(r.texto.replace('{nombre}', cliente.nombre.split(' ')[0]))}
+                title={r.texto}
+                className="rounded-full border border-border-subtle bg-white/5 px-3 py-1 text-[11px] font-semibold text-text-secondary hover:bg-white/10 hover:text-text-primary"
+              >
+                {r.titulo}
+              </button>
+            ))}
+          </div>
+        )}
         <form onSubmit={(e) => { e.preventDefault(); void enviar(); }} className="flex items-center gap-2">
+          {nube && modo === 'SALIENTE' && (
+            <>
+              <input ref={archivoRef} type="file" accept="application/pdf,image/jpeg,image/png" onChange={adjuntar} className="hidden" />
+              <button type="button" onClick={() => archivoRef.current?.click()} disabled={subiendo} title="Adjuntar un PDF o una imagen" className="rounded-xl border border-border-subtle p-2.5 text-text-secondary hover:bg-white/5 disabled:opacity-50">
+                {subiendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
+              </button>
+              <div className="relative">
+                <button type="button" onClick={abrirCotizaciones} disabled={subiendo} title="Enviar el PDF de una cotización de este cliente" className="rounded-xl border border-border-subtle p-2.5 text-text-secondary hover:bg-white/5 disabled:opacity-50">
+                  <FileText className="h-4 w-4" />
+                </button>
+                {cotizaciones && (
+                  <div className="absolute bottom-12 left-0 z-20 w-60 rounded-xl border border-border-subtle bg-bg-sidebar p-2 shadow-2xl">
+                    <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-text-secondary">Enviar PDF de cotización</p>
+                    {cotizaciones.length === 0 && <p className="px-2 py-2 text-xs text-text-secondary">Este cliente aún no tiene cotizaciones.</p>}
+                    {cotizaciones.map((c) => (
+                      <button key={c.id} type="button" onClick={() => void enviarCotizacion(c.id)} className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs text-text-primary hover:bg-white/10">
+                        <span className="font-semibold">{c.numero}</span>
+                        <span className="text-text-secondary">{c.estado.toLowerCase()}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
           {claude && modo === 'SALIENTE' && (
             <button type="button" onClick={sugerir} disabled={sugiriendo} title="Que Claude redacte una respuesta" className="rounded-xl border border-purple-500/30 p-2.5 text-purple-400 hover:bg-purple-500/10 disabled:opacity-50">
               {sugiriendo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -346,6 +499,7 @@ function Chat({ detalle, nube, claude, onRegistrado, toast }: { detalle: Detalle
             {modo === 'SALIENTE' ? 'Enviar' : 'Guardar'}
           </button>
         </form>
+        </>
         )}
         <p className="mt-1.5 text-[11px] text-text-secondary">
           {nube
@@ -365,11 +519,13 @@ function Chat({ detalle, nube, claude, onRegistrado, toast }: { detalle: Detalle
   );
 }
 
-function NuevaConversacion({ onClose, onAbierta }: { onClose: () => void; onAbierta: (id: string) => Promise<void> }) {
+function NuevaConversacion({ nube, onClose, onAbierta }: { nube: boolean; onClose: () => void; onAbierta: (id: string) => Promise<void> }) {
   const toast = useToast();
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
   const [q, setQ] = useState('');
   const [abriendo, setAbriendo] = useState<string | null>(null);
+  const [saludo, setSaludo] = useState(true);
+  const [consentimiento, setConsentimiento] = useState(false);
 
   useEffect(() => {
     api
@@ -385,7 +541,13 @@ function NuevaConversacion({ onClose, onAbierta }: { onClose: () => void; onAbie
   const abrir = async (c: Cliente) => {
     setAbriendo(c.id);
     try {
-      const { data } = await api.post<{ id: string }>('/api/v1/whatsapp/conversaciones', { clienteId: c.id });
+      const { data } = await api.post<{ id: string; bienvenida?: { enviada: boolean; error?: string } }>('/api/v1/whatsapp/conversaciones', {
+        clienteId: c.id,
+        bienvenida: nube && saludo,
+        consentimiento,
+      });
+      if (data.bienvenida?.enviada) toast('Chat abierto y saludo de bienvenida enviado.');
+      else if (data.bienvenida?.error) toast(data.bienvenida.error, 'error');
       await onAbierta(data.id);
     } catch (e) {
       toast(mensajeDeError(e, 'No se pudo abrir la conversación.'), 'error');
@@ -404,6 +566,20 @@ function NuevaConversacion({ onClose, onAbierta }: { onClose: () => void; onAbie
         <div className="p-4">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente con teléfono" className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary" />
         </div>
+        {nube && (
+          <div className="space-y-2 border-b border-border-subtle px-5 pb-4 text-xs text-text-secondary">
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={saludo} onChange={(e) => setSaludo(e.target.checked)} className="mt-0.5" />
+              <span>Enviar un saludo de bienvenida al abrir un chat nuevo (WhatsApp exige un primer mensaje con plantilla).</span>
+            </label>
+            {saludo && (
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={consentimiento} onChange={(e) => setConsentimiento(e.target.checked)} className="mt-0.5" />
+                <span>El cliente aceptó recibir mensajes por WhatsApp.</span>
+              </label>
+            )}
+          </div>
+        )}
         <ul className="flex-1 divide-y divide-border-subtle overflow-y-auto">
           {clientes === null && <li className="flex justify-center p-6"><Loader2 className="h-5 w-5 animate-spin text-text-secondary" /></li>}
           {clientes && visibles.length === 0 && <li className="p-6 text-center text-sm text-text-secondary">No hay clientes con teléfono que coincidan.</li>}
