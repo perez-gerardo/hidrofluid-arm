@@ -73,6 +73,18 @@ const SISTEMA_BORRADOR = `Eres el asistente de atención de HIDROFLUID SERVICE S
 Redacta UNA respuesta de WhatsApp en español peruano, cordial y de máximo 3 frases. No inventes precios ni plazos: ofrece coordinar una visita o diagnóstico y pide distrito y modelo del equipo si faltan.
 Devuelve solo el texto del mensaje.`;
 
+// Cómo llegó un lead entrante, para el razonamiento y el título de la propuesta
+const VIA_ENTRADA: Partial<Record<OrigenContacto, string>> = {
+  [OrigenContacto.META_LEAD]: 'un formulario de Meta',
+  [OrigenContacto.WHATSAPP]: 'WhatsApp',
+  [OrigenContacto.WEB]: 'el formulario de la página web',
+};
+const CANAL_CORTO: Partial<Record<OrigenContacto, string>> = {
+  [OrigenContacto.META_LEAD]: 'Meta',
+  [OrigenContacto.WHATSAPP]: 'WhatsApp',
+  [OrigenContacto.WEB]: 'la web',
+};
+
 @Injectable()
 export class AgentesService {
   private readonly logger = new Logger(AgentesService.name);
@@ -323,7 +335,7 @@ export class AgentesService {
         where: {
           activo: true,
           etapa: EtapaComercial.LEAD,
-          origen: { in: [OrigenContacto.META_LEAD, OrigenContacto.WHATSAPP] },
+          origen: { in: [OrigenContacto.META_LEAD, OrigenContacto.WHATSAPP, OrigenContacto.WEB] },
           createdAt: { gte: hace14Dias },
           actividades: { none: {} },
         },
@@ -334,7 +346,7 @@ export class AgentesService {
     ]);
 
     const deEntrada: PropuestaNueva[] = entrantes.map((c) => {
-      const via = c.origen === OrigenContacto.META_LEAD ? 'un formulario de Meta' : 'WhatsApp';
+      const via = VIA_ENTRADA[c.origen] ?? 'WhatsApp';
       return {
         tipo: TipoAccion.AGENDAR,
         clienteId: c.id,
@@ -343,7 +355,7 @@ export class AgentesService {
         payload: {
           agente: 'calificacion' as const,
           clave: `calificacion:${c.id}`,
-          titulo: `Llamar a ${c.nombre} (lead nuevo por ${c.origen === OrigenContacto.META_LEAD ? 'Meta' : 'WhatsApp'})`,
+          titulo: `Llamar a ${c.nombre} (lead nuevo por ${CANAL_CORTO[c.origen] ?? 'WhatsApp'})`,
           contexto: c.puntaje > 0 ? `Puntaje ${c.puntaje}/100` : 'Aún sin puntaje',
           evidencia: `Contacto entrante por ${via}`,
           clienteNombre: c.nombre,

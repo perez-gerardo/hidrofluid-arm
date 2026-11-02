@@ -22,6 +22,7 @@ const ETAPAS: { id: EtapaComercial; titulo: string; color: string }[] = [
 
 const ORIGENES: Record<OrigenContacto, { etiqueta: string; clase: string }> = {
   META_LEAD: { etiqueta: 'Meta Lead Ads', clase: 'bg-blue-500/15 text-blue-400' },
+  WEB: { etiqueta: 'Página web', clase: 'bg-pink-500/15 text-pink-500' },
   WHATSAPP: { etiqueta: 'WhatsApp', clase: 'bg-emerald-500/15 text-emerald-400' },
   GEO: { etiqueta: 'GeoScraper', clase: 'bg-cyan-500/15 text-cyan-400' },
   REFERIDO: { etiqueta: 'Referido', clase: 'bg-purple-500/15 text-purple-400' },

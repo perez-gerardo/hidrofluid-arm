@@ -21,6 +21,7 @@ import { WhatsappModule } from './modules/whatsapp/whatsapp.module';
 import { AgentesModule } from './modules/agentes/agentes.module';
 import { AiModule } from './modules/ai/ai.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
+import { PublicoModule } from './modules/publico/publico.module';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module';
     AgentesModule,
     AiModule,
     WebhooksModule,
+    PublicoModule,
   ],
   providers: [
     // ThrottlerModule.forRoot() solo registra la configuración — sin este guard global,

@@ -30,6 +30,7 @@ interface DashboardArm {
 
 const FUENTE: Record<OrigenContacto, { etiqueta: string; color: string; clase: string }> = {
   META_LEAD: { etiqueta: 'Meta Lead Ads', color: '#3B82F6', clase: 'bg-blue-500/15 text-blue-400' },
+  WEB: { etiqueta: 'Página web', color: '#EC4899', clase: 'bg-pink-500/15 text-pink-500' },
   WHATSAPP: { etiqueta: 'WhatsApp', color: '#10B981', clase: 'bg-emerald-500/15 text-emerald-400' },
   GEO: { etiqueta: 'GeoScraper', color: '#06B6D4', clase: 'bg-cyan-500/15 text-cyan-400' },
   REFERIDO: { etiqueta: 'Referido', color: '#A855F7', clase: 'bg-purple-500/15 text-purple-400' },

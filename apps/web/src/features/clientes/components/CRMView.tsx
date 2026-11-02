@@ -20,6 +20,7 @@ const ETAPAS: { valor: EtapaComercial; etiqueta: string; singular: string; clase
 const ORIGEN: Record<string, string> = {
   GEO: 'Prospección geográfica',
   META_LEAD: 'Formulario de Meta',
+  WEB: 'Página web',
   WHATSAPP: 'WhatsApp',
   REFERIDO: 'Referido',
   MANUAL: 'Registro manual',

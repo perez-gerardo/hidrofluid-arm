@@ -18,13 +18,19 @@ async function bootstrap(): Promise<void> {
 
   // CORS — permite solicitudes desde el frontend. La web vive en Render (*.onrender.com); Vercel ya no se usa.
   const frontendUrl = config.get<string>('FRONTEND_URL', 'http://localhost:3000');
+  // La página web pública también envía su formulario de cotización (solo a /publico)
+  const sitiosWeb = config
+    .get<string>('SITIO_WEB_URLS', 'https://hidrofluidservice.com,https://www.hidrofluidservice.com,http://localhost:4321')
+    .split(',')
+    .map((u) => u.trim());
   app.enableCors({
     origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
       if (!origin) return callback(null, true); // peticiones server-side (sin origin)
       if (
         origin === frontendUrl ||
         origin.endsWith('.onrender.com') ||
-        origin === 'http://localhost:3000'
+        origin === 'http://localhost:3000' ||
+        sitiosWeb.includes(origin)
       ) {
         return callback(null, true);
       }

@@ -64,6 +64,8 @@ enum OrigenContacto {
   WHATSAPP
   REFERIDO
   MANUAL
+  /// Formulario "Solicitar cotización" de la página web hidrofluidservice.com
+  WEB
 }
 
 enum TipoActividad {
