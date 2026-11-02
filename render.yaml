@@ -1,5 +1,6 @@
 ## Infraestructura de Render — Hidrofluid Service AI
-## Este archivo describe todos los servicios en un solo lugar.
+## API NestJS en Render; la base de datos PostgreSQL vive en Neon (gratis, sin caducidad) y la web en Vercel.
+## Neon y Render van en la misma región (EE. UU. Este / Virginia) para que cada consulta tarde pocos milisegundos.
 ## Render lo detecta automáticamente al conectar el repositorio.
 ## Documentación: https://render.com/docs/blueprint-spec
 
@@ -8,7 +9,7 @@ services:
   - type: web
     name: hidrofluid-api
     runtime: node
-    region: oregon
+    region: virginia
     plan: free            # gratis — duerme tras 15 min sin uso (cold start ~60s)
 
     rootDir: .
@@ -29,9 +30,7 @@ services:
       - key: PORT
         value: 3001
       - key: DATABASE_URL
-        fromDatabase:
-          name: hidrofluid-db
-          property: connectionString
+        sync: false           # cadena de conexión de Neon (con ?sslmode=require); se pega en el dashboard
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_EXPIRES_IN
@@ -41,22 +40,27 @@ services:
       - key: TZ
         value: America/Lima     # el servidor de Render va en UTC; Hidrofluid trabaja en hora de Lima
       - key: FRONTEND_URL
-        value: https://hidrofluid-web.onrender.com   # URL real de la web (la usa el logo del correo y el CORS)
+        sync: false           # URL pública de la web en Vercel (la usan el CORS y el logo del correo)
+      - key: SITIO_WEB_URLS
+        value: https://hidrofluidservice.com,https://www.hidrofluidservice.com   # landing que envía solicitudes
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_CREDITO_USD
+        sync: false
+      - key: ANTHROPIC_CREDITO_FECHA
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_FROM_EMAIL
+        sync: false
+      - key: BREVO_FROM_NAME
+        value: Hidrofluid Service S.A.C.
       # ── Agregar estas manualmente en el dashboard de Render ──────────────────
-      # ADMIN_PASSWORD                    (contraseña inicial del admin; si falta, el seed genera una y la muestra en los logs)
-      # BREVO_API_KEY
-      # BREVO_FROM_EMAIL                  (ej: noreply@hidrofluid.com)
-      # BREVO_FROM_NAME                   (ej: Hidrofluid Service S.A.C.)
       # META_APP_ID                       (Marketing API + WhatsApp Cloud API)
       # META_APP_SECRET
       # META_SYSTEM_USER_TOKEN / META_AD_ACCOUNT_ID / META_PHONE_NUMBER_ID / META_WABA_ID   (o pégalos en Configuración → Conectar Meta y WhatsApp)
       # META_DATASET_ID                   (Conversions API, opcional)
-      # ANTHROPIC_API_KEY                 (Claude: borradores y calificación de mensajes)
 
-# ─── Base de datos PostgreSQL ──────────────────────────────────────────────────
-databases:
-  - name: hidrofluid-db
-    databaseName: hidrofluid_prod
-    user: hidrofluid
-    region: oregon
-    plan: free            # 90 días gratis, luego $7/mes (1 GB storage)
+# La base de datos ya no se crea aquí: está en Neon (ver docs/DESPLIEGUE.md).
