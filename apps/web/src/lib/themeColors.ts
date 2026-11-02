@@ -186,7 +186,7 @@ function buildPaletteFromHex(hex: string, mode: ThemeMode): Palette {
       secondaryOn: textoSobre(legible2),
       bgMain: fondos[0],
       bgCard: 'rgba(255,255,255,0.045)',
-      bgSidebar: withAlphaHex(fondos[2], 0.8),
+      bgSidebar: withAlphaHex(fondos[2], 0.93),
       borderSubtle: 'rgba(255,255,255,0.09)',
       textPrimary: '#F1F5F9',
       textSecondary: '#94A3B8',

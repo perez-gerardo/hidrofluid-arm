@@ -15,6 +15,7 @@ const MODULOS = [
   { keys: ['cotizacion', 'cotizaciones', 'presupuesto', 'factura', 'boleta'], href: '/cotizaciones', label: 'Cotizaciones' },
   { keys: ['orden', 'ordenes', 'ot', 'trabajo', 'servicio'], href: '/ordenes', label: 'Órdenes de trabajo' },
   { keys: ['prospecto', 'prospeccion', 'geoscraper', 'mapa', 'geo'], href: '/prospeccion', label: 'GeoScraper' },
+  { keys: ['cartera', 'historial', 'empresas'], href: '/cartera', label: 'Cartera de clientes' },
   { keys: ['obra', 'obras', 'mapa', 'fabricacion', 'taller'], href: '/obras', label: 'Mapa de obras' },
   { keys: ['calendario', 'agenda', 'visita', 'llamada', 'actividad'], href: '/calendario', label: 'Calendario' },
   { keys: ['tecnico', 'usuario', 'usuarios', 'personal', 'staff'], href: '/staff', label: 'Usuarios' },

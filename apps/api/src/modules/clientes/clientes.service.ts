@@ -207,6 +207,45 @@ export class ClientesService {
   }
 
   /** Cantidad de contactos activos por etapa del embudo comercial */
+  /**
+   * Cartera: los clientes reales de la empresa (etapa CLIENTE), con lo que se les ha cotizado, lo aprobado,
+   * sus órdenes de trabajo y sus últimas cotizaciones. Se separa del embudo de prospectos y leads.
+   */
+  async cartera() {
+    const clientes = await this.prisma.cliente.findMany({
+      where: { activo: true, etapa: EtapaComercial.CLIENTE },
+      select: {
+        id: true, nombre: true, razonSocial: true, tipoCliente: true, ruc: true, dni: true, contactoPrincipal: true,
+        telefono: true, email: true, direccion: true, distrito: true, rubro: true, origen: true, notas: true, createdAt: true,
+        cotizaciones: {
+          orderBy: { numero: 'desc' },
+          select: { id: true, numero: true, descripcion: true, total: true, moneda: true, estado: true, createdAt: true },
+        },
+        ordenes: { select: { id: true, numero: true, estado: true, tipoTrabajo: true } },
+      },
+    });
+
+    const APROBADAS = new Set<string>(['APROBADA', 'CONVERTIDA_OT']);
+    return clientes
+      .map(({ cotizaciones, ordenes, notas, ...c }) => {
+        const enSoles = cotizaciones.filter((q) => q.moneda === 'PEN');
+        const suma = (lista: typeof cotizaciones) => lista.reduce((t, q) => t + Number(q.total), 0);
+        return {
+          ...c,
+          // Los que vienen de los documentos de la empresa (Drive) se marcan como cartera histórica
+          importado: /importado|fuentes/i.test(notas ?? ''),
+          cotizaciones: cotizaciones.length,
+          cotizadoSoles: suma(enSoles),
+          aprobadoSoles: suma(enSoles.filter((q) => APROBADAS.has(q.estado))),
+          cotizadoDolares: suma(cotizaciones.filter((q) => q.moneda === 'USD')),
+          ordenes: ordenes.length,
+          ordenesActivas: ordenes.filter((o) => o.estado === 'PENDIENTE' || o.estado === 'EN_PROCESO').length,
+          ultimas: cotizaciones.slice(0, 6).map((q) => ({ ...q, total: Number(q.total) })),
+        };
+      })
+      .sort((a, b) => b.cotizadoSoles - a.cotizadoSoles);
+  }
+
   async pipeline() {
     const grupos = await this.prisma.cliente.groupBy({
       by: ['etapa'],

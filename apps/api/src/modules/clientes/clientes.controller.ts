@@ -41,6 +41,12 @@ export class ClientesController {
     return this.clientesService.listar(query);
   }
 
+  // GET /api/v1/clientes/cartera — clientes reales con su historial (antes de :id)
+  @Get('cartera')
+  cartera() {
+    return this.clientesService.cartera();
+  }
+
   // GET /api/v1/clientes/pipeline — conteo por etapa del embudo comercial
   @Get('pipeline')
   pipeline() {

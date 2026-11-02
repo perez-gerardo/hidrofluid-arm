@@ -1,5 +1,6 @@
 import {
   Bot,
+  Building2,
   CalendarDays,
   ClipboardList,
   FileText,
@@ -42,6 +43,7 @@ export const GRUPOS: NavGrupo[] = [
     { href: '/leads', label: 'Leads', descripcion: 'Pipeline de oportunidades', icon: Kanban, roles: GESTION },
     { href: '/whatsapp', label: 'WhatsApp', descripcion: 'Conversaciones con clientes', icon: MessageCircle, roles: GESTION },
     { href: '/clientes', label: 'Clientes', descripcion: 'CRM y embudo comercial', icon: Users, roles: GESTION },
+    { href: '/cartera', label: 'Cartera', descripcion: 'Clientes reales y su historial', icon: Building2, roles: GESTION },
     { href: '/cotizaciones', label: 'Cotizaciones', descripcion: 'Propuestas, PDF y aprobación', icon: FileText, roles: GESTION },
   ] },
   { id: 'operar', titulo: 'Operar', items: [

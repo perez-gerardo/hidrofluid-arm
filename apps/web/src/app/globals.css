@@ -45,7 +45,7 @@
 
     --theme-bg-main:         #0B0A16;
     --theme-bg-card:         rgba(255,255,255,0.045);
-    --theme-bg-sidebar:      rgba(14,12,28,0.8);
+    --theme-bg-sidebar:      rgba(14,12,28,0.93);
     --theme-border-subtle:   rgba(255,255,255,0.09);
     --theme-text-primary:    #F1F5F9;
     --theme-text-secondary:  #94A3B8;
@@ -374,7 +374,9 @@ table tbody tr:hover { background-color: rgba(255,255,255,0.025); }
 
 /* Entrada suave del contenido al cambiar de pantalla */
 @keyframes entrada { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.animar-entrada { animation: entrada 320ms cubic-bezier(.2,.7,.2,1) both; }
+/* "backwards": al terminar se quita la animación; si quedara aplicada (both/forwards), el transform convertiría
+   el contenedor en referencia de los "fixed" de adentro y los modales y paneles laterales se desplazarían */
+.animar-entrada { animation: entrada 320ms cubic-bezier(.2,.7,.2,1) backwards; }
 
 /* Menú desplegable de la barra */
 @keyframes desplegar { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
