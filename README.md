@@ -20,7 +20,7 @@ Todo trabaja con la base de datos real. Meta, WhatsApp Cloud y Claude están pro
 | Meta Ads (cuenta publicitaria de pruebas) | Conectada: publica y sincroniza campañas |
 | Página de Facebook e Instagram | Conectadas |
 | WhatsApp Cloud API | Conectada con el **número de prueba de Meta**: envía y recibe mensajes y archivos. Pendiente el número real de la empresa |
-| Claude (sugerencias y agentes) | Falta `ANTHROPIC_API_KEY` |
+| Claude (sugerencias y agentes) | Conectado (`claude-haiku-5-5`): sugiere respuestas, redacta propuestas y puntúa mensajes |
 
 ### WhatsApp: qué hace la bandeja
 

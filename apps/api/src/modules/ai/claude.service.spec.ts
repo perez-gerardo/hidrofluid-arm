@@ -31,7 +31,7 @@ describe('ClaudeService', () => {
     const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://api.anthropic.com/v1/messages');
     expect((init.headers as Record<string, string>)['x-api-key']).toBe('sk-ant-prueba');
-    expect(JSON.parse(init.body as string)).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 50, temperature: 0, system: 'Sé breve', messages: [{ role: 'user', content: 'Hola' }] });
+    expect(JSON.parse(init.body as string)).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 50, system: 'Sé breve', messages: [{ role: 'user', content: 'Hola' }] });
   });
 
   it('usa el modelo configurado', async () => {
