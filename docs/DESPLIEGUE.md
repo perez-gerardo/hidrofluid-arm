@@ -32,21 +32,21 @@ Arquitectura en producción (todo con plan gratuito):
    - `ANTHROPIC_API_KEY` (y opcionalmente `ANTHROPIC_CREDITO_USD`, `ANTHROPIC_CREDITO_FECHA`).
    - `BREVO_API_KEY`, `BREVO_FROM_EMAIL`. En Brevo hay que autorizar la IP de Render o desactivar el bloqueo por IP.
    - Meta y WhatsApp: se cargan en **Configuración → Conectar Meta y WhatsApp** dentro del sistema.
-3. Al terminar, la API responde en `https://hidrofluid-api.onrender.com/api/v1/health`.
-4. En Meta, el webhook pasa a ser `https://hidrofluid-api.onrender.com/api/v1/webhooks/meta` (ya no hace falta el túnel).
+3. Al terminar, la API responde en `https://hidrofluid-api-lfs8.onrender.com/api/v1/health`.
+4. En Meta, el webhook pasa a ser `https://hidrofluid-api-lfs8.onrender.com/api/v1/webhooks/meta` (ya no hace falta el túnel).
 
 ## 3. Web en Vercel
 
 1. https://vercel.com con GitHub → **Add New → Project** → el repositorio → **Root Directory: `apps/web`** (Next.js se detecta solo).
 2. Variables de entorno:
-   - `NEXT_PUBLIC_API_URL` y `API_URL`: `https://hidrofluid-api.onrender.com`
+   - `NEXT_PUBLIC_API_URL` y `API_URL`: `https://hidrofluid-api-lfs8.onrender.com`
    - `NEXTAUTH_URL`: la URL pública de la web
    - `NEXTAUTH_SECRET` y `AUTH_SECRET`: un valor aleatorio largo (el mismo en ambas)
 3. **Deploy**. Después, en **Settings → Domains**, agregar `app.hidrofluidservice.com` y crear en el DNS del dominio el registro CNAME `app → cname.vercel-dns.com`.
 
 ## 4. Landing → CRM
 
-En el hosting de la landing definir `PUBLIC_CRM_API=https://hidrofluid-api.onrender.com` y volver a publicarla: desde ese momento el formulario de cotización también crea el lead en el CRM con origen «Página web». En la CSP de la landing (`connect-src`) hay que agregar ese mismo dominio.
+En el hosting de la landing definir `PUBLIC_CRM_API=https://hidrofluid-api-lfs8.onrender.com` y volver a publicarla: desde ese momento el formulario de cotización también crea el lead en el CRM con origen «Página web». En la CSP de la landing (`connect-src`) hay que agregar ese mismo dominio.
 
 ## 5. Comprobación
 
