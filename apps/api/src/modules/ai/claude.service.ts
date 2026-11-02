@@ -31,7 +31,7 @@ export class ClaudeService {
     return this.config.get<string>('ANTHROPIC_MODEL')?.trim() || MODELO_POR_DEFECTO;
   }
 
-  async generar(opciones: { sistema: string; usuario: string; maxTokens?: number; temperatura?: number }): Promise<RespuestaClaude> {
+  async generar(opciones: { sistema: string; usuario: string; maxTokens?: number; /** Se ignora: los modelos actuales ya no aceptan `temperature` */ temperatura?: number }): Promise<RespuestaClaude> {
     const clave = this.config.get<string>('ANTHROPIC_API_KEY')?.trim();
     if (!clave) throw new ServiceUnavailableException('Claude no está conectado: falta ANTHROPIC_API_KEY en el servidor.');
 
@@ -43,7 +43,6 @@ export class ClaudeService {
         body: JSON.stringify({
           model: this.modelo,
           max_tokens: opciones.maxTokens ?? 400,
-          ...(opciones.temperatura !== undefined && { temperature: opciones.temperatura }),
           system: opciones.sistema,
           messages: [{ role: 'user', content: opciones.usuario }],
         }),
