@@ -138,7 +138,7 @@ landing-page-hidrofluid/          repositorio aparte · Astro 7 · 288 páginas
 | Estilos | Tailwind 4 | Mantener | Extraer componentes base (botón, modal, tabla, campo) |
 | Gráficos | Recharts | Mantener | — |
 | Mapas | Leaflet + OpenStreetMap | Mantener | Gratis y suficiente |
-| PDF | pdfmake | Mantener | Quitar el generador DOCX: la web ya no lo usa |
+| PDF y Word | pdfmake + pizzip | Mantener | — |
 | Correo | Brevo (plan gratis) | Mantener | Autenticar el dominio propio |
 | IA | Claude por `fetch` directo | Mejorar | SDK oficial `@anthropic-ai/sdk`: reintentos y errores tipados |
 | Tiempo real | SSE en memoria | Mantener | Suficiente con un solo servidor |
@@ -603,7 +603,6 @@ Las tarifas de WhatsApp cambiaron en octubre o noviembre de 2026 y las fuentes n
 | Qué | Por qué |
 |---|---|
 | Visor de base de datos (del menú) | Herramienta de soporte; no es del negocio |
-| Generador DOCX (`cotizaciones/docx`, `pizzip`) | La web solo descarga PDF |
 | Acciones no ejecutables (`CREAR_COTIZACION`, `CAMBIAR_ETAPA`, `AJUSTAR_PRESUPUESTO`) | Prometen algo que no existe; implementarlas o quitarlas |
 | `PlataformaAds.GOOGLE` y `TIKTOK` | Sin uso |
 | Caché persistente en `api.ts` | Ningún llamador la activa |
