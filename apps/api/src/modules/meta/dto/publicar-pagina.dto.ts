@@ -10,3 +10,9 @@ export class PublicarPaginaDto {
   @IsUrl({ protocols: ['https'], require_protocol: true }, { message: 'La imagen debe ser una URL https pública' })
   imagenUrl?: string;
 }
+
+export class RedactarPublicacionDto {
+  @IsString()
+  @Length(3, 500, { message: 'Describe la idea en 3 a 500 caracteres' })
+  idea!: string;
+}

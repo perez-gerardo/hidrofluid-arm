@@ -151,8 +151,15 @@ export class CampanasService {
       dto.inicio ?? (actual.inicio ? isoDia(actual.inicio) : undefined),
       dto.fin ?? (actual.fin ? isoDia(actual.fin) : undefined),
     );
-    if (!esLocal(actual.externalId) && (dto.plataforma || dto.presupuestoMensual != null || dto.objetivo)) {
-      throw new BadRequestException('Esta campaña viene de la plataforma; cambia esos datos allá y se sincronizarán.');
+    if (!esLocal(actual.externalId) && (dto.plataforma || dto.objetivo)) {
+      throw new BadRequestException('Esta campaña viene de la plataforma; su objetivo se cambia allá y se sincroniza.');
+    }
+    // Invertir desde el sistema: en una campaña de Meta el presupuesto se cambia primero allá y solo si Meta lo acepta se guarda aquí
+    if (!esLocal(actual.externalId) && dto.presupuestoMensual != null) {
+      if (actual.plataforma !== 'META') throw new BadRequestException('Solo se puede cambiar desde aquí el presupuesto de campañas de Meta.');
+      const a = await this.credenciales.ajustes();
+      if (!a.tokenApi) throw new BadRequestException('Conecta Meta en Configuración para cambiar el presupuesto de esta campaña.');
+      await this.marketing.cambiarPresupuesto(actual.externalId, a.tokenApi, Math.round((dto.presupuestoMensual / DIAS_POR_MES) * 100));
     }
     if (dto.estado !== undefined && dto.estado !== actual.estado) await this.cambiarEstado(id, dto.estado);
     await this.prisma.campana.update({

@@ -99,6 +99,11 @@ export class MetaMarketingService {
     await this.graph.solicitar('POST', campanaId, token, { status: estado });
   }
 
+  /** Cambia el presupuesto diario de una campaña (presupuesto a nivel de campaña, en céntimos de la moneda de la cuenta) */
+  async cambiarPresupuesto(campanaId: string, token: string, presupuestoDiarioCentimos: number): Promise<void> {
+    await this.graph.solicitar('POST', campanaId, token, { daily_budget: presupuestoDiarioCentimos });
+  }
+
   /**
    * Crea la campaña en Meta, siempre PAUSADA: los anuncios (imágenes, textos, públicos) se arman en el
    * Administrador de anuncios y ahí se activa. Devuelve el id que le asignó Meta.

@@ -148,8 +148,8 @@ export default function CampanasView() {
   return (
     <div className="space-y-6">
       <PageHeader
-        seccion="Captar · Publicidad"
-        titulo="Campañas"
+        seccion="Marketing · Facebook y anuncios"
+        titulo="Facebook y anuncios"
         descripcion="Gestiona tus campañas y mide cuántos contactos y ventas genera cada sol invertido."
         badge={<LiveBadge texto="Datos de tu base de datos" />}
         acciones={
@@ -437,7 +437,7 @@ function FormCampana({ inicial, onClose, onGuardada }: { inicial: Campana | null
 
   const guardar = async () => {
     if (nombre.trim().length < 3) return setError('El nombre debe tener al menos 3 caracteres.');
-    if (!sincronizada && !(Number(presupuesto) > 0)) return setError('El presupuesto debe ser mayor a 0.');
+    if (!(Number(presupuesto) > 0)) return setError('El presupuesto debe ser mayor a 0.');
     setGuardando(true);
     setError('');
     try {
@@ -446,6 +446,8 @@ function FormCampana({ inicial, onClose, onGuardada }: { inicial: Campana | null
           nombre: nombre.trim(),
           estado,
           ...(!sincronizada && { plataforma, objetivo, presupuestoMensual: Number(presupuesto), inicio }),
+          // Campaña de Meta: solo se envía el presupuesto si cambió (se aplica también en Meta)
+          ...(sincronizada && Number(presupuesto) !== inicial.presupuesto && { presupuestoMensual: Number(presupuesto) }),
         });
       } else {
         await api.post('/api/v1/campanas', { nombre: nombre.trim(), plataforma, objetivo, presupuestoMensual: Number(presupuesto), inicio });
@@ -485,7 +487,7 @@ function FormCampana({ inicial, onClose, onGuardada }: { inicial: Campana | null
           <div className="grid grid-cols-2 gap-3">
             <label className="space-y-1 text-xs text-text-secondary">
               Presupuesto mensual (S/)
-              <input className={campo} disabled={sincronizada} type="number" min={1} value={presupuesto} onChange={(e) => setPresupuesto(e.target.value)} />
+              <input className={campo} type="number" min={1} value={presupuesto} onChange={(e) => setPresupuesto(e.target.value)} />
             </label>
             <label className="space-y-1 text-xs text-text-secondary">
               Fecha de inicio
@@ -505,7 +507,7 @@ function FormCampana({ inicial, onClose, onGuardada }: { inicial: Campana | null
           )}
           <p className="text-xs text-text-secondary">
             {sincronizada
-              ? 'Esta campaña viene de la plataforma: presupuesto y objetivo se cambian allá. Aquí solo puedes ajustar nombre y estado.'
+              ? `Campaña de Meta: al guardar, el presupuesto también cambia en Meta (≈ ${soles(Number(presupuesto) / 30 || 0)} por día). El objetivo se cambia allá.`
               : `≈ ${soles(Number(presupuesto) / 30 || 0)} por día.`}
           </p>
           {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}

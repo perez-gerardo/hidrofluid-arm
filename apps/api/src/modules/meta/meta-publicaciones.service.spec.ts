@@ -9,12 +9,13 @@ const json = (estado: number, cuerpo: unknown) =>
 describe('MetaPublicacionesService (Graph API simulada)', () => {
   let fetchSpy: jest.SpyInstance;
   const credenciales = { obtenerCredencialesDescifradas: jest.fn() };
+  const claude = { generar: jest.fn() };
   let servicio: MetaPublicacionesService;
 
   beforeEach(() => {
     fetchSpy = jest.spyOn(global, 'fetch');
     credenciales.obtenerCredencialesDescifradas.mockResolvedValue({ pageId: '123', pageAccessToken: 'TOKEN-SECRETO', igBusinessAccountId: null });
-    servicio = new MetaPublicacionesService(new MetaGraphService(), credenciales as unknown as MetaCredencialesService);
+    servicio = new MetaPublicacionesService(new MetaGraphService(), credenciales as unknown as MetaCredencialesService, claude as never);
   });
   afterEach(() => {
     fetchSpy.mockRestore();
@@ -67,5 +68,29 @@ describe('MetaPublicacionesService (Graph API simulada)', () => {
       { id: '123_1', mensaje: 'Hola', fecha: '2026-10-25T10:00:00+0000', enlace: 'https://fb.com/p/1', imagen: null },
       { id: '123_2', mensaje: '', fecha: '2026-10-24T10:00:00+0000', enlace: null, imagen: null },
     ]);
+  });
+
+  it('sube una foto desde la computadora como multipart en el campo "source"', async () => {
+    fetchSpy.mockResolvedValue(json(200, { id: '789', post_id: '123_789' }));
+    const r = await servicio.publicarFoto('Gata de 20 ton en oferta', { buffer: Buffer.from('img'), mimetype: 'image/jpeg', originalname: 'gata.jpg', size: 3 });
+    expect(r).toEqual({ id: '123_789', enlace: 'https://www.facebook.com/123_789' });
+    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('/123/photos');
+    const form = init.body as FormData;
+    expect(form.get('caption')).toBe('Gata de 20 ton en oferta');
+    expect(form.get('source')).toBeInstanceOf(Blob);
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer TOKEN-SECRETO');
+  });
+
+  it('rechaza archivos que no son imágenes', async () => {
+    await expect(servicio.publicarFoto('Texto válido', { buffer: Buffer.from('x'), mimetype: 'application/pdf', originalname: 'a.pdf', size: 1 })).rejects.toBeInstanceOf(BadRequestException);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('redacta un borrador con Claude sin publicar nada', async () => {
+    claude.generar.mockResolvedValue({ texto: '🔥 Gatas de 20 ton…', modelo: 'm', tokensEntrada: 1, tokensSalida: 1 });
+    expect(await servicio.redactar('gatas de 20 toneladas')).toEqual({ texto: '🔥 Gatas de 20 ton…' });
+    expect(claude.generar).toHaveBeenCalledWith(expect.objectContaining({ origen: 'facebook-redactar' }));
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

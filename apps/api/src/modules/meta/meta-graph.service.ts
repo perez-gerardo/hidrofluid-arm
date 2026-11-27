@@ -51,10 +51,17 @@ export class MetaGraphService {
   }
 
   /** Sube un archivo (multipart) a Graph API, por ejemplo a `{phone-number-id}/media` de WhatsApp */
-  async subirArchivo<T>(ruta: string, token: string, campos: Record<string, string>, archivo: { buffer: Buffer; mime: string; nombre: string }): Promise<T> {
+  async subirArchivo<T>(
+    ruta: string,
+    token: string,
+    campos: Record<string, string>,
+    archivo: { buffer: Buffer; mime: string; nombre: string },
+    /** WhatsApp lo espera como "file"; las fotos de una página de Facebook, como "source" */
+    campoArchivo = 'file',
+  ): Promise<T> {
     const form = new FormData();
     for (const [k, v] of Object.entries(campos)) form.append(k, v);
-    form.append('file', new Blob([new Uint8Array(archivo.buffer)], { type: archivo.mime }), archivo.nombre);
+    form.append(campoArchivo, new Blob([new Uint8Array(archivo.buffer)], { type: archivo.mime }), archivo.nombre);
     let res: Response;
     try {
       res = await fetch(`${GRAPH_BASE}/${ruta.replace(/^\//, '')}`, {
