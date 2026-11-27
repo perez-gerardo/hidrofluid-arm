@@ -3,13 +3,43 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUp, History, Loader2, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useSession } from 'next-auth/react';
+import { usePathname } from 'next/navigation';
 import api from '@/lib/api';
 import { cn, mensajeDeError } from '@/lib/utils';
 
-interface Turno {
+export interface Turno {
   rol: 'usuario' | 'asistente';
   texto: string;
   error?: boolean;
+  /** Herramientas que el Cerebro consultó para esta respuesta */
+  herramientas?: string[];
+}
+
+/** Nombre legible de cada herramienta del Cerebro (chips «Consultó: …») */
+export const HERRAMIENTAS: Record<string, string> = {
+  resumen_negocio: 'Resumen del negocio',
+  buscar_contactos: 'Contactos',
+  ficha_cliente: 'Ficha del cliente',
+  cotizaciones: 'Cotizaciones',
+  trabajos: 'Trabajos',
+  agenda: 'Agenda',
+  correos_recientes: 'Correo',
+  pagina_web: 'Página web',
+  catalogo_web: 'Catálogo web',
+  campanas: 'Campañas',
+  propuestas_agentes: 'Agentes',
+};
+
+export function ChipsHerramientas({ herramientas }: { herramientas?: string[] }) {
+  if (!herramientas?.length) return null;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-1 text-[10.5px] text-text-secondary">
+      <span>Consultó:</span>
+      {herramientas.map((h) => (
+        <span key={h} className="rounded-full border border-border-subtle bg-white/[0.04] px-2 py-0.5">{HERRAMIENTAS[h] ?? h}</span>
+      ))}
+    </div>
+  );
 }
 
 interface ConversacionResumen {
@@ -27,7 +57,7 @@ const SUGERENCIAS = [
 ];
 
 /** Texto con **negritas** y viñetas con guion; sin HTML, así que lo que escriba el modelo nunca se ejecuta */
-function Texto({ texto }: { texto: string }) {
+export function Texto({ texto }: { texto: string }) {
   return (
     <div className="space-y-1.5">
       {texto.split('\n').map((linea, i) => {
@@ -50,6 +80,7 @@ function Texto({ texto }: { texto: string }) {
 /** Chat con el sistema: responde con los datos reales del CRM (solo lectura). Solo para administración y gerencia. */
 export default function AsistenteChat() {
   const { data: session } = useSession();
+  const pathname = usePathname();
   const rol = (session?.user as { rol?: string } | undefined)?.rol;
   const [abierto, setAbierto] = useState(false);
   const [turnos, setTurnos] = useState<Turno[]>([]);
@@ -79,7 +110,8 @@ export default function AsistenteChat() {
     return () => window.removeEventListener('keydown', alTeclear);
   }, [abierto]);
 
-  if (!permitido) return null;
+  // En la pantalla del Cerebro el chat ya ocupa la página: el botón flotante sobra
+  if (!permitido || pathname.startsWith('/asistente')) return null;
 
   const verHistorial = async () => {
     setVista('historial');
@@ -122,13 +154,13 @@ export default function AsistenteChat() {
     setTexto('');
     setPensando(true);
     try {
-      const { data } = await api.post<{ respuesta: string; conversacionId: string }>('/api/v1/asistente/mensajes', {
+      const { data } = await api.post<{ respuesta: string; conversacionId: string; herramientas?: string[] }>('/api/v1/asistente/mensajes', {
         mensaje,
         conversacionId: conversacionId ?? undefined,
       });
       setConversacionId(data.conversacionId);
       setHistorial(null);
-      setTurnos((t) => [...t, { rol: 'asistente', texto: data.respuesta }]);
+      setTurnos((t) => [...t, { rol: 'asistente', texto: data.respuesta, herramientas: data.herramientas }]);
     } catch (err: unknown) {
       setTurnos((t) => [...t, { rol: 'asistente', texto: mensajeDeError(err, 'No pude responder ahora. Intenta de nuevo en unos segundos.'), error: true }]);
     } finally {
@@ -147,7 +179,7 @@ export default function AsistenteChat() {
           style={{ backgroundImage: 'var(--accent-gradient)', boxShadow: '0 18px 40px -14px var(--accent-primary-glow)' }}
         >
           <Sparkles className="h-[18px] w-[18px]" />
-          <span className="hidden sm:inline">Pregunta al sistema</span>
+          <span className="hidden sm:inline">Pregúntale al Cerebro</span>
         </button>
       )}
 
@@ -161,7 +193,7 @@ export default function AsistenteChat() {
               <Sparkles className="h-[18px] w-[18px]" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-text-primary">Asistente Hidrofluid</p>
+              <p className="text-sm font-semibold text-text-primary">Cerebro Hidrofluid</p>
               <p className="text-[11px] text-text-secondary">{disponible === false ? 'Claude no está conectado' : 'Claude con los datos reales · solo lectura'}</p>
             </div>
             {vista === 'chat' ? (
@@ -212,7 +244,7 @@ export default function AsistenteChat() {
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 text-[13.5px] leading-relaxed text-text-secondary">
             {turnos.length === 0 && (
               <div className="space-y-3">
-                <p className="text-text-primary">Hola 👋 Pregúntame por tus clientes, cotizaciones, órdenes, leads o lo que proponen los agentes.</p>
+                <p className="text-text-primary">Hola. Pregúntame por clientes, cotizaciones, trabajos, correos, la página web o las campañas: consulto los datos reales del sistema.</p>
                 <div className="flex flex-wrap gap-2">
                   {SUGERENCIAS.map((s) => (
                     <button key={s} type="button" disabled={disponible === false} onClick={() => void enviar(s)} className="rounded-full border border-border-subtle px-3 py-1.5 text-left text-xs text-text-primary transition-colors hover:bg-white/5 disabled:opacity-40">
@@ -235,6 +267,7 @@ export default function AsistenteChat() {
                   style={t.rol === 'usuario' ? { backgroundImage: 'var(--accent-gradient)' } : undefined}
                 >
                   {t.rol === 'usuario' ? t.texto : <Texto texto={t.texto} />}
+                  {t.rol === 'asistente' && <ChipsHerramientas herramientas={t.herramientas} />}
                 </div>
               </div>
             ))}

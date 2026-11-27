@@ -1,11 +1,10 @@
 import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import Anthropic from '@anthropic-ai/sdk';
 import { PrismaService } from '@/modules/prisma/prisma.service';
 
-const API_URL = 'https://api.anthropic.com/v1/messages';
-const VERSION_API = '2023-06-01';
 const MODELO_POR_DEFECTO = 'claude-haiku-5-5';
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 60_000;
 
 export interface RespuestaClaude {
   texto: string;
@@ -15,12 +14,13 @@ export interface RespuestaClaude {
 }
 
 /**
- * Cliente mínimo de la Claude API (Messages). Sin ANTHROPIC_API_KEY `disponible()` es false y el resto
- * del sistema sigue funcionando con reglas: ningún flujo depende de que Claude responda.
+ * Cliente de la Claude API con el SDK oficial (@anthropic-ai/sdk). Sin ANTHROPIC_API_KEY `disponible()` es
+ * false y el resto del sistema sigue funcionando con reglas: ningún flujo depende de que Claude responda.
  */
 @Injectable()
 export class ClaudeService {
   private readonly logger = new Logger(ClaudeService.name);
+  private clienteActual: { clave: string; cliente: Anthropic } | null = null;
 
   constructor(
     private readonly config: ConfigService,
@@ -36,6 +36,21 @@ export class ClaudeService {
     return this.config.get<string>('ANTHROPIC_MODEL')?.trim() || MODELO_POR_DEFECTO;
   }
 
+  /** Cliente del SDK con la clave actual (se vuelve a crear si la clave cambia) */
+  cliente(): Anthropic {
+    const clave = this.config.get<string>('ANTHROPIC_API_KEY')?.trim();
+    if (!clave) throw new ServiceUnavailableException('Claude no está conectado: falta ANTHROPIC_API_KEY en el servidor.');
+    if (this.clienteActual?.clave !== clave) {
+      this.clienteActual = { clave, cliente: this.crearCliente(clave) };
+    }
+    return this.clienteActual.cliente;
+  }
+
+  /** Separado para poder reemplazarlo en las pruebas */
+  protected crearCliente(clave: string): Anthropic {
+    return new Anthropic({ apiKey: clave, timeout: TIMEOUT_MS, maxRetries: 2 });
+  }
+
   async generar(opciones: {
     sistema: string;
     usuario: string;
@@ -45,57 +60,58 @@ export class ClaudeService {
     /** Qué función del sistema hace la llamada; se registra para medir el consumo */
     origen?: string;
   }): Promise<RespuestaClaude> {
-    const clave = this.config.get<string>('ANTHROPIC_API_KEY')?.trim();
-    if (!clave) throw new ServiceUnavailableException('Claude no está conectado: falta ANTHROPIC_API_KEY en el servidor.');
-
-    let res: Response;
+    const cliente = this.cliente();
+    let respuesta: Anthropic.Message;
     try {
-      res = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'x-api-key': clave, 'anthropic-version': VERSION_API, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: this.modelo,
-          max_tokens: opciones.maxTokens ?? 400,
-          system: opciones.sistema,
-          messages: [{ role: 'user', content: opciones.usuario }],
-        }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+      respuesta = await cliente.messages.create({
+        model: this.modelo,
+        max_tokens: opciones.maxTokens ?? 400,
+        system: opciones.sistema,
+        messages: [{ role: 'user', content: opciones.usuario }],
       });
-    } catch {
-      throw new ServiceUnavailableException('No se pudo comunicar con Claude. Inténtalo de nuevo en un momento.');
+    } catch (error) {
+      throw this.traducirError(error);
     }
 
-    const cuerpo = (await res.json().catch(() => null)) as {
-      content?: { type: string; text?: string }[];
-      usage?: { input_tokens?: number; output_tokens?: number };
-      error?: { message?: string };
-    } | null;
-
-    if (!res.ok) {
-      this.logger.warn(`Claude respondió ${res.status}: ${cuerpo?.error?.message ?? 'sin detalle'}`);
-      if (res.status === 401) throw new ServiceUnavailableException('Claude rechazó la clave de API (incorrecta o revocada).');
-      if (res.status === 429) throw new ServiceUnavailableException('Claude está limitando las peticiones. Espera un momento.');
-      if (res.status === 400 && /credit/i.test(cuerpo?.error?.message ?? '')) {
-        throw new ServiceUnavailableException('La cuenta de Claude no tiene créditos.');
-      }
-      throw new ServiceUnavailableException(`Claude respondió con el error ${res.status}.`);
-    }
-
-    const texto = (cuerpo?.content ?? [])
-      .filter((b) => b.type === 'text')
-      .map((b) => b.text ?? '')
+    const texto = respuesta.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text)
       .join('')
       .trim();
     const resultado = {
       texto,
       modelo: this.modelo,
-      tokensEntrada: cuerpo?.usage?.input_tokens ?? 0,
-      tokensSalida: cuerpo?.usage?.output_tokens ?? 0,
+      tokensEntrada: respuesta.usage?.input_tokens ?? 0,
+      tokensSalida: respuesta.usage?.output_tokens ?? 0,
     };
-    // El registro de consumo nunca debe romper la respuesta: si falla, solo se avisa en el log
-    void this.prisma?.usoIA
-      .create({ data: { origen: opciones.origen ?? 'otro', modelo: resultado.modelo, tokensEntrada: resultado.tokensEntrada, tokensSalida: resultado.tokensSalida } })
-      .catch((e: unknown) => this.logger.warn(`No se pudo registrar el consumo de Claude: ${e instanceof Error ? e.message : e}`));
+    this.registrarUso(opciones.origen ?? 'otro', resultado.tokensEntrada, resultado.tokensSalida);
     return resultado;
+  }
+
+  /** Guarda el consumo de tokens. Nunca rompe la respuesta: si falla, solo se avisa en el log */
+  registrarUso(origen: string, tokensEntrada: number, tokensSalida: number) {
+    void this.prisma?.usoIA
+      .create({ data: { origen, modelo: this.modelo, tokensEntrada, tokensSalida } })
+      .catch((e: unknown) => this.logger.warn(`No se pudo registrar el consumo de Claude: ${e instanceof Error ? e.message : e}`));
+  }
+
+  /** Errores del SDK → mensajes claros en español (del más específico al más general) */
+  traducirError(error: unknown): ServiceUnavailableException {
+    if (error instanceof ServiceUnavailableException) return error;
+    if (error instanceof Anthropic.AuthenticationError) return new ServiceUnavailableException('Claude rechazó la clave de API (incorrecta o revocada).');
+    if (error instanceof Anthropic.RateLimitError) return new ServiceUnavailableException('Claude está limitando las peticiones. Espera un momento.');
+    if (error instanceof Anthropic.PaymentRequiredError) return new ServiceUnavailableException('La cuenta de Claude no tiene créditos.');
+    if (error instanceof Anthropic.BadRequestError) {
+      this.logger.warn(`Claude respondió 400: ${error.message}`);
+      if (/credit/i.test(error.message)) return new ServiceUnavailableException('La cuenta de Claude no tiene créditos.');
+      return new ServiceUnavailableException('Claude no aceptó la consulta.');
+    }
+    if (error instanceof Anthropic.APIConnectionError) return new ServiceUnavailableException('No se pudo comunicar con Claude. Inténtalo de nuevo en un momento.');
+    if (error instanceof Anthropic.APIError) {
+      this.logger.warn(`Claude respondió ${error.status}: ${error.message}`);
+      return new ServiceUnavailableException(`Claude respondió con el error ${error.status ?? 'desconocido'}.`);
+    }
+    this.logger.warn(`Error inesperado con Claude: ${error instanceof Error ? error.message : error}`);
+    return new ServiceUnavailableException('No se pudo comunicar con Claude. Inténtalo de nuevo en un momento.');
   }
 }

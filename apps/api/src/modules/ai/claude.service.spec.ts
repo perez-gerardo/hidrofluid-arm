@@ -1,61 +1,67 @@
 import { ServiceUnavailableException } from '@nestjs/common';
+import Anthropic from '@anthropic-ai/sdk';
 import { ClaudeService } from './claude.service';
 
-const respuesta = (estado: number, cuerpo: unknown) =>
-  ({ ok: estado >= 200 && estado < 300, status: estado, json: () => Promise.resolve(cuerpo) }) as unknown as Response;
+/** Servicio con un cliente falso del SDK: las pruebas no salen a la red */
+class ClaudeDePrueba extends ClaudeService {
+  create = jest.fn();
+  clavesUsadas: string[] = [];
+  protected crearCliente(clave: string): Anthropic {
+    this.clavesUsadas.push(clave);
+    return { messages: { create: this.create } } as unknown as Anthropic;
+  }
+}
+
+const errorApi = (Clase: new (...a: any[]) => Error, status: number, mensaje: string) =>
+  new Clase(status, { type: 'error', error: { type: 'x', message: mensaje } }, mensaje, new Headers());
 
 describe('ClaudeService', () => {
   const entorno: Record<string, string | undefined> = {};
   const config = { get: (clave: string) => entorno[clave] };
-  const servicio = new ClaudeService(config as any);
-  let fetchSpy: jest.SpyInstance;
+  let servicio: ClaudeDePrueba;
 
   beforeEach(() => {
     entorno.ANTHROPIC_API_KEY = 'sk-ant-prueba';
     entorno.ANTHROPIC_MODEL = undefined;
-    fetchSpy = jest.spyOn(global, 'fetch');
+    servicio = new ClaudeDePrueba(config as any);
   });
-  afterEach(() => fetchSpy.mockRestore());
 
-  it('sin clave no está disponible y no llama a la red', async () => {
+  it('sin clave no está disponible y no crea el cliente', async () => {
     entorno.ANTHROPIC_API_KEY = undefined;
     expect(servicio.disponible()).toBe(false);
     await expect(servicio.generar({ sistema: 's', usuario: 'u' })).rejects.toThrow(/ANTHROPIC_API_KEY/);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(servicio.clavesUsadas).toEqual([]);
   });
 
-  it('envía clave, versión y mensaje; devuelve texto y tokens', async () => {
-    fetchSpy.mockResolvedValue(respuesta(200, { content: [{ type: 'text', text: ' Hola ' }, { type: 'tool_use' }], usage: { input_tokens: 11, output_tokens: 4 } }));
+  it('envía modelo, sistema y mensaje; devuelve solo el texto y los tokens', async () => {
+    servicio.create.mockResolvedValue({ content: [{ type: 'text', text: ' Hola ' }, { type: 'tool_use' }], usage: { input_tokens: 11, output_tokens: 4 } });
     const r = await servicio.generar({ sistema: 'Sé breve', usuario: 'Hola', maxTokens: 50, temperatura: 0 });
     expect(r).toEqual({ texto: 'Hola', modelo: 'claude-haiku-5-5', tokensEntrada: 11, tokensSalida: 4 });
-    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://api.anthropic.com/v1/messages');
-    expect((init.headers as Record<string, string>)['x-api-key']).toBe('sk-ant-prueba');
-    expect(JSON.parse(init.body as string)).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 50, system: 'Sé breve', messages: [{ role: 'user', content: 'Hola' }] });
+    expect(servicio.clavesUsadas).toEqual(['sk-ant-prueba']);
+    expect(servicio.create).toHaveBeenCalledWith({ model: 'claude-haiku-5-5', max_tokens: 50, system: 'Sé breve', messages: [{ role: 'user', content: 'Hola' }] });
   });
 
-  it('usa el modelo configurado', async () => {
+  it('usa el modelo configurado y reutiliza el cliente mientras la clave no cambie', async () => {
     entorno.ANTHROPIC_MODEL = 'claude-sonnet-5-5';
-    fetchSpy.mockResolvedValue(respuesta(200, { content: [{ type: 'text', text: 'ok' }] }));
+    servicio.create.mockResolvedValue({ content: [{ type: 'text', text: 'ok' }] });
     expect((await servicio.generar({ sistema: 's', usuario: 'u' })).modelo).toBe('claude-sonnet-5-5');
+    await servicio.generar({ sistema: 's', usuario: 'u' });
+    expect(servicio.clavesUsadas).toHaveLength(1);
+    entorno.ANTHROPIC_API_KEY = 'sk-ant-otra';
+    await servicio.generar({ sistema: 's', usuario: 'u' });
+    expect(servicio.clavesUsadas).toEqual(['sk-ant-prueba', 'sk-ant-otra']);
   });
 
   it.each([
-    [401, /rechazó la clave/],
-    [429, /limitando/],
-    [500, /error 500/],
-  ])('traduce el error HTTP %i a un mensaje claro', async (estado, patron) => {
-    fetchSpy.mockResolvedValue(respuesta(estado, { error: { message: 'x' } }));
+    [errorApi(Anthropic.AuthenticationError, 401, 'invalid x-api-key'), /rechazó la clave/],
+    [errorApi(Anthropic.RateLimitError, 429, 'rate limited'), /limitando/],
+    [errorApi(Anthropic.BadRequestError, 400, 'Your credit balance is too low'), /créditos/],
+    [errorApi(Anthropic.InternalServerError, 500, 'boom'), /error 500/],
+    [new Anthropic.APIConnectionError({ message: 'fetch failed' }), /No se pudo comunicar/],
+  ])('traduce el error del SDK a un mensaje claro (%#)', async (error, patron) => {
+    servicio.create.mockRejectedValue(error);
+    const promesa = servicio.generar({ sistema: 's', usuario: 'u' });
+    await expect(promesa).rejects.toBeInstanceOf(ServiceUnavailableException);
     await expect(servicio.generar({ sistema: 's', usuario: 'u' })).rejects.toThrow(patron);
-  });
-
-  it('avisa cuando la cuenta no tiene créditos', async () => {
-    fetchSpy.mockResolvedValue(respuesta(400, { error: { message: 'Your credit balance is too low' } }));
-    await expect(servicio.generar({ sistema: 's', usuario: 'u' })).rejects.toThrow(/créditos/);
-  });
-
-  it('si no hay red, lanza un mensaje claro', async () => {
-    fetchSpy.mockRejectedValue(new TypeError('fetch failed'));
-    await expect(servicio.generar({ sistema: 's', usuario: 'u' })).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });
