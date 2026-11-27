@@ -34,6 +34,7 @@ const CLIENTE_SELECT = {
   lat: true,
   lng: true,
   sitioWeb: true,
+  fotoUrl: true,
   whatsapp: true,
   whatsappOptIn: true,
   puntaje: true,
@@ -182,9 +183,15 @@ export class ClientesService {
     // Cambiar el teléfono cambia el número de WhatsApp: se mantiene sincronizado y se pide de nuevo el
     // consentimiento, porque el aceptado era para el número anterior. La ventana de 24 h también se cierra.
     const cambiaTelefono = dto.telefono !== undefined && dto.telefono !== actual.telefono;
+    // Una foto o web vacía se guarda como «sin dato»
+    const base = {
+      ...dto,
+      ...(dto.fotoUrl !== undefined && { fotoUrl: dto.fotoUrl.trim() || null }),
+      ...(dto.sitioWeb !== undefined && { sitioWeb: dto.sitioWeb.trim() || null }),
+    };
     const datos = cambiaTelefono
-      ? { ...dto, whatsapp: `51${dto.telefono}`, whatsappOptIn: false, optInAt: null }
-      : dto;
+      ? { ...base, whatsapp: `51${dto.telefono}`, whatsappOptIn: false, optInAt: null }
+      : base;
 
     const actualizado = await this.prisma.$transaction(async (tx) => {
       if (cambiaTelefono) await tx.conversacion.updateMany({ where: { clienteId: id }, data: { ventanaHasta: null } });

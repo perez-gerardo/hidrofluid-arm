@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { AlertCircle, CheckCircle2, Clock, LayoutGrid, List, Loader2, MoreVertical, Plus, Save, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, Factory, Flame, LayoutGrid, List, Loader2, MapPin, MoreVertical, Plus, Save, Warehouse, X } from 'lucide-react';
+import { PageHeader, StatCard } from '@/components/arm/ui';
+import Avatar from '@/components/arm/Avatar';
 import { aInputLocal, cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet } from '@/lib/api';
 import Paginacion, { usePaginacion } from '@/components/ui/Paginacion';
@@ -16,6 +18,58 @@ const estadoConfig: Record<EstadoOT, { label: string; icon: React.ElementType; c
   PENDIENTE: { label: 'Pendiente', icon: AlertCircle, color: 'text-orange-400' },
   CANCELADA: { label: 'Cancelada', icon: AlertCircle, color: 'text-red-400' },
 };
+
+const PESO_PRIORIDAD: Record<Prioridad, number> = { URGENTE: 4, ALTA: 3, MEDIA: 2, BAJA: 1 };
+const ETIQUETA_PRIORIDAD: Record<Prioridad, string> = { URGENTE: 'Urgente', ALTA: 'Alta', MEDIA: 'Media', BAJA: 'Baja' };
+const COLOR_PRIORIDAD: Record<Prioridad, string> = { URGENTE: '#EF4444', ALTA: '#F97316', MEDIA: '#2F8FF5', BAJA: '#64748B' };
+
+function hace(iso: string) {
+  const dias = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (dias <= 0) return 'hoy';
+  if (dias === 1) return 'ayer';
+  return `hace ${dias} días`;
+}
+
+/** Tarjeta del tablero: cliente con su logo, qué se hace, dónde, quién y desde cuándo */
+function TarjetaTrabajo({ orden, movible, onAbrir, onArrastrar, onSoltar }: { orden: OrdenTrabajo; movible: boolean; onAbrir: () => void; onArrastrar: () => void; onSoltar: () => void }) {
+  const fabricacion = orden.tipoTrabajo === 'FABRICACION';
+  const lugar = fabricacion ? 'Fabricación en taller' : orden.direccionServicio ? orden.direccionServicio : 'En el taller';
+  const LugarIcono = fabricacion ? Factory : orden.direccionServicio ? MapPin : Warehouse;
+  return (
+    <button
+      type="button"
+      draggable={movible}
+      onDragStart={onArrastrar}
+      onDragEnd={onSoltar}
+      onClick={onAbrir}
+      className={cn('glass-card group relative block w-full overflow-hidden p-3.5 text-left transition-all hover:-translate-y-0.5', movible && 'cursor-grab active:cursor-grabbing')}
+    >
+      <span className="absolute inset-y-0 left-0 w-1" style={{ background: COLOR_PRIORIDAD[orden.prioridad] }} />
+      <div className="flex items-start gap-3">
+        <Avatar nombre={orden.cliente?.nombre ?? '?'} sitioWeb={orden.cliente?.sitioWeb} correo={orden.cliente?.email} fotoUrl={orden.cliente?.fotoUrl} size={36} cuadrado />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="text-[10.5px] font-bold uppercase tracking-tight" style={{ color: 'var(--accent-primary)' }}>{orden.numero}</span>
+            {(orden.prioridad === 'URGENTE' || orden.prioridad === 'ALTA') && (
+              <span className="rounded-full px-1.5 py-px text-[9.5px] font-bold uppercase" style={{ color: COLOR_PRIORIDAD[orden.prioridad], background: `${COLOR_PRIORIDAD[orden.prioridad]}1f` }}>
+                {ETIQUETA_PRIORIDAD[orden.prioridad]}
+              </span>
+            )}
+          </div>
+          <p className="truncate text-[13.5px] font-semibold text-text-primary">{orden.cliente?.nombre ?? 'Cliente'}</p>
+        </div>
+      </div>
+      <p className="mt-2 line-clamp-2 text-[12.5px] leading-snug text-text-secondary">{orden.problemaReportado}</p>
+      <div className="mt-3 space-y-1 text-[11.5px] text-text-secondary">
+        <p className="flex items-center gap-1.5 truncate"><LugarIcono className="h-3.5 w-3.5 shrink-0" />{lugar}</p>
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate">{orden.tecnico ? `${orden.tecnico.nombre} ${orden.tecnico.apellido?.[0] ?? ''}.` : 'Sin técnico'}{orden.tecnicosApoyo ? ` + ${orden.tecnicosApoyo.split(',').length}` : ''}</span>
+          <span className="shrink-0">{orden.estado === 'COMPLETADA' && orden.fechaFin ? `terminó ${hace(orden.fechaFin)}` : `desde ${hace(orden.fechaInicio)}`}</span>
+        </div>
+      </div>
+    </button>
+  );
+}
 
 function NuevaOrdenModal({
   cotizaciones,
@@ -403,7 +457,7 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
   const esTecnico = (session?.user as { rol?: string })?.rol === 'TECNICO';
   const tecnicoIdFiltro = searchParams.get('tecnicoId');
   const hasInitialData = Boolean(initialOrdenes && initialCotizaciones && initialTecnicos);
-  const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'kanban'>('kanban');
   const [ordenes, setOrdenes] = useState<OrdenTrabajo[]>(initialOrdenes ?? []);
   const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>(initialCotizaciones ?? []);
   const [tecnicos, setTecnicos] = useState<User[]>(initialTecnicos ?? []);
@@ -490,47 +544,131 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
     });
   };
 
+  // Arrastrar una tarjeta: de «Por iniciar» a «En curso» cambia el estado al instante; para terminarla se
+  // abre la ficha (pide el trabajo realizado). Las OT cerradas no se mueven.
+  const [arrastrando, setArrastrando] = useState<string | null>(null);
+  const soltarEn = async (destino: EstadoOT) => {
+    const orden = ordenes.find((o) => o.id === arrastrando);
+    setArrastrando(null);
+    if (!orden || orden.estado === destino) return;
+    if (orden.estado === 'COMPLETADA' || orden.estado === 'CANCELADA') return;
+    if (destino === 'COMPLETADA' || destino === 'CANCELADA') {
+      setOrdenSeleccionada(orden);
+      return;
+    }
+    const anterior = orden.estado;
+    upsertOrden({ ...orden, estado: destino });
+    try {
+      const { data } = await api.patch<OrdenTrabajo>(`/api/v1/ordenes/${orden.id}`, { estado: destino });
+      upsertOrden(data);
+    } catch (err) {
+      upsertOrden({ ...orden, estado: anterior });
+      setMensaje(mensajeDeError(err, 'No se pudo mover el trabajo.'));
+    }
+  };
+
+  const hace30 = Date.now() - 30 * 86_400_000;
+  const columnas: { estado: EstadoOT; titulo: string; ayuda: string; color: string }[] = [
+    { estado: 'PENDIENTE', titulo: 'Por iniciar', ayuda: 'Asignados, aún sin empezar', color: '#F59E0B' },
+    { estado: 'EN_PROCESO', titulo: 'En curso', ayuda: 'Se están trabajando ahora', color: '#2F8FF5' },
+    { estado: 'COMPLETADA', titulo: 'Terminados', ayuda: 'Últimos 30 días', color: '#10B981' },
+  ];
+  const enColumna = (estado: EstadoOT) =>
+    ordenesFiltradas
+      .filter((o) => o.estado === estado && (estado !== 'COMPLETADA' || new Date(o.fechaFin ?? o.createdAt).getTime() >= hace30))
+      .sort((a, b) => PESO_PRIORIDAD[b.prioridad] - PESO_PRIORIDAD[a.prioridad] || new Date(a.fechaInicio).getTime() - new Date(b.fechaInicio).getTime());
+  const activas = ordenes.filter((o) => o.estado === 'PENDIENTE' || o.estado === 'EN_PROCESO');
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="eyebrow">Operar · Servicios</p>
-          <h1 className="mt-3 text-3xl font-semibold md:text-[34px] text-text-primary tracking-tight">Órdenes de trabajo</h1>
-          <p className="text-text-secondary mt-1">Gestiona servicios técnicos, asignación de trabajador y cierre de OT.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <select value={estadoFiltro} onChange={(e) => setEstadoFiltro(e.target.value as EstadoOT | 'TODAS')} className="rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-secondary">
-            <option value="TODAS">Todas</option>
-            <option value="PENDIENTE">Pendiente</option>
-            <option value="EN_PROCESO">En proceso</option>
-            <option value="COMPLETADA">Completada</option>
-            <option value="CANCELADA">Cancelada</option>
-          </select>
-          <div className="bg-white/5 p-1 rounded-xl border border-border-subtle flex">
-            <button title="Vista lista" onClick={() => setViewMode('list')} className={cn('p-2 rounded-lg transition-all', viewMode === 'list' ? 'bg-brand-copper text-bg-main' : 'text-text-secondary hover:text-text-primary')}>
-              <List className="w-4 h-4" />
-            </button>
-            <button title="Vista tablero" onClick={() => setViewMode('kanban')} className={cn('p-2 rounded-lg transition-all', viewMode === 'kanban' ? 'bg-brand-copper text-bg-main' : 'text-text-secondary hover:text-text-primary')}>
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-          </div>
-          {!esTecnico && (
-            <button onClick={() => setMostrarModal(true)} className="flex items-center gap-2 bg-brand-copper hover:bg-brand-copper-hover text-bg-main px-4 py-2 rounded-xl transition-all glow-copper font-bold">
-              <Plus className="w-4 h-4" />
-              Nueva Orden
-            </button>
-          )}
-        </div>
+      <PageHeader
+        seccion="Operación · Trabajos"
+        titulo="Trabajos"
+        descripcion={esTecnico ? 'Tus trabajos asignados. Toca una tarjeta para registrar el avance.' : 'Todo lo que se está haciendo: servicios en el taller y en planta, y fabricación. Arrastra una tarjeta para cambiar su estado.'}
+        acciones={
+          <>
+            <select value={estadoFiltro} onChange={(e) => setEstadoFiltro(e.target.value as EstadoOT | 'TODAS')} className="input-clean w-auto rounded-full py-2">
+              <option value="TODAS">Activos y terminados</option>
+              <option value="PENDIENTE">Por iniciar</option>
+              <option value="EN_PROCESO">En curso</option>
+              <option value="COMPLETADA">Terminados</option>
+              <option value="CANCELADA">Cancelados</option>
+            </select>
+            <div className="flex rounded-full border border-border-subtle bg-white/[0.03] p-1">
+              <button title="Tablero" onClick={() => setViewMode('kanban')} className={cn('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium', viewMode === 'kanban' ? 'nav-pill-active' : 'text-text-secondary hover:text-text-primary')}>
+                <LayoutGrid className="h-3.5 w-3.5" /> Tablero
+              </button>
+              <button title="Lista" onClick={() => setViewMode('list')} className={cn('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium', viewMode === 'list' ? 'nav-pill-active' : 'text-text-secondary hover:text-text-primary')}>
+                <List className="h-3.5 w-3.5" /> Lista
+              </button>
+            </div>
+            {!esTecnico && (
+              <button onClick={() => setMostrarModal(true)} className="btn-accent">
+                <Plus className="h-4 w-4" /> Nuevo trabajo
+              </button>
+            )}
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard titulo="En curso" valor={String(ordenes.filter((o) => o.estado === 'EN_PROCESO').length)} color="#2F8FF5" icono={Clock} detalle="trabajándose ahora" />
+        <StatCard titulo="Por iniciar" valor={String(ordenes.filter((o) => o.estado === 'PENDIENTE').length)} color="#F59E0B" icono={AlertCircle} detalle="asignados" />
+        <StatCard titulo="Urgentes o de prioridad alta" valor={String(activas.filter((o) => o.prioridad === 'URGENTE' || o.prioridad === 'ALTA').length)} color="#EF4444" icono={Flame} detalle="entre los activos" />
+        <StatCard titulo="Terminados en 30 días" valor={String(ordenes.filter((o) => o.estado === 'COMPLETADA' && new Date(o.fechaFin ?? o.createdAt).getTime() >= hace30).length)} color="#10B981" icono={CheckCircle2} detalle={activas.some((o) => o.tipoTrabajo === 'FABRICACION') ? `${activas.filter((o) => o.tipoTrabajo === 'FABRICACION').length} en fabricación` : 'servicios y fabricación'} />
       </div>
 
       {mensaje && (
-        <div className="flex items-center justify-between rounded-xl border border-brand-copper/20 bg-brand-copper/10 p-3 text-sm text-brand-copper">
+        <div className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm text-amber-300">
           <span>{mensaje}</span>
           <button onClick={() => setMensaje('')}><X className="h-4 w-4" /></button>
         </div>
       )}
 
-      {viewMode === 'list' ? (
+      {viewMode === 'kanban' ? (
+        cargando ? (
+          <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin" style={{ color: 'var(--accent-primary)' }} /></div>
+        ) : (
+          <div className={cn('grid gap-5', estadoFiltro === 'CANCELADA' ? 'grid-cols-1' : 'lg:grid-cols-3')}>
+            {(estadoFiltro === 'CANCELADA' ? [{ estado: 'CANCELADA' as EstadoOT, titulo: 'Cancelados', ayuda: 'No se ejecutaron', color: '#EF4444' }] : columnas)
+              .filter((c) => estadoFiltro === 'TODAS' || estadoFiltro === c.estado)
+              .map((col) => {
+                const lista = enColumna(col.estado);
+                return (
+                  <section
+                    key={col.estado}
+                    onDragOver={(e) => { if (arrastrando) e.preventDefault(); }}
+                    onDrop={() => void soltarEn(col.estado)}
+                    className={cn('flex min-h-[200px] flex-col rounded-[22px] border border-border-subtle bg-white/[0.02] p-3 transition-colors', arrastrando && 'border-dashed')}
+                  >
+                    <header className="mb-3 flex items-center gap-2 px-1.5 pt-1">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: col.color }} />
+                      <h3 className="text-sm font-semibold text-text-primary">{col.titulo}</h3>
+                      <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-semibold text-text-secondary">{lista.length}</span>
+                      <span className="ml-auto truncate text-[11px] text-text-secondary">{col.ayuda}</span>
+                    </header>
+                    <div className="space-y-2.5">
+                      {lista.length === 0 ? (
+                        <p className="rounded-2xl border border-dashed border-border-subtle p-5 text-center text-xs text-text-secondary">Nada aquí</p>
+                      ) : (
+                        lista.map((orden) => (
+                          <TarjetaTrabajo
+                            key={orden.id}
+                            orden={orden}
+                            movible={!esTecnico && orden.estado !== 'COMPLETADA' && orden.estado !== 'CANCELADA'}
+                            onAbrir={() => setOrdenSeleccionada(orden)}
+                            onArrastrar={() => setArrastrando(orden.id)}
+                            onSoltar={() => setArrastrando(null)}
+                          />
+                        ))
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
+          </div>
+        )
+      ) : (
         <div className="glass-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -546,25 +684,30 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {cargando ? (
-                  <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary"><Loader2 className="mx-auto h-6 w-6 animate-spin text-brand-copper" /></td></tr>
+                  <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary"><Loader2 className="mx-auto h-6 w-6 animate-spin" style={{ color: 'var(--accent-primary)' }} /></td></tr>
                 ) : ordenesFiltradas.length === 0 ? (
-                  <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary text-sm">Sin órdenes de trabajo</td></tr>
+                  <tr><td colSpan={6} className="px-6 py-16 text-center text-text-secondary text-sm">Sin trabajos</td></tr>
                 ) : (
                   pag.visibles.map((orden) => {
                     const cfg = estadoConfig[orden.estado];
                     const Icon = cfg.icon;
                     return (
-                      <tr key={orden.id} className="hover:bg-white/5 transition-colors group">
+                      <tr key={orden.id} className="hover:bg-white/5 transition-colors group cursor-pointer" onClick={() => setOrdenSeleccionada(orden)}>
                         <td className="px-6 py-4">
-                          <p className="text-xs font-bold text-brand-copper uppercase tracking-tighter">{orden.numero}</p>
-                          <p className="text-sm font-semibold text-text-primary">{orden.cliente?.nombre ?? orden.clienteId}</p>
+                          <div className="flex items-center gap-3">
+                            <Avatar nombre={orden.cliente?.nombre ?? '?'} sitioWeb={orden.cliente?.sitioWeb} correo={orden.cliente?.email} fotoUrl={orden.cliente?.fotoUrl} size={34} cuadrado />
+                            <div>
+                              <p className="text-[11px] font-bold uppercase tracking-tight" style={{ color: 'var(--accent-primary)' }}>{orden.numero}</p>
+                              <p className="text-sm font-semibold text-text-primary">{orden.cliente?.nombre ?? orden.clienteId}</p>
+                            </div>
+                          </div>
                         </td>
                         <td className="px-6 py-4 text-sm text-text-secondary">{orden.problemaReportado}</td>
                         <td className="px-6 py-4 text-sm text-text-secondary">{orden.tecnico ? `${orden.tecnico.nombre} ${orden.tecnico.apellido}` : orden.tecnicoId}</td>
                         <td className="px-6 py-4"><div className={cn('flex items-center gap-2 text-xs font-bold uppercase tracking-wider', cfg.color)}><Icon className="w-4 h-4" />{cfg.label}</div></td>
-                        <td className="px-6 py-4 text-sm text-text-secondary">{orden.prioridad}</td>
+                        <td className="px-6 py-4 text-sm text-text-secondary">{ETIQUETA_PRIORIDAD[orden.prioridad]}</td>
                         <td className="px-6 py-4 text-right">
-                          <button title="Ver y actualizar OT" onClick={() => setOrdenSeleccionada(orden)} className="p-2 hover:bg-white/10 rounded-lg text-text-secondary transition-colors"><MoreVertical className="w-4 h-4" /></button>
+                          <button title="Ver y actualizar" onClick={(e) => { e.stopPropagation(); setOrdenSeleccionada(orden); }} className="p-2 hover:bg-white/10 rounded-lg text-text-secondary transition-colors"><MoreVertical className="w-4 h-4" /></button>
                         </td>
                       </tr>
                     );
@@ -573,35 +716,7 @@ export default function WorkOrdersView({ initialOrdenes, initialCotizaciones, in
               </tbody>
             </table>
           </div>
-          {!cargando && <Paginacion className="border-t border-border-subtle px-6" pagina={pag.pagina} totalPaginas={pag.totalPaginas} total={pag.total} onCambiar={pag.setPagina} etiqueta="órdenes" />}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-          {(['PENDIENTE', 'EN_PROCESO', 'COMPLETADA', 'CANCELADA'] as EstadoOT[]).filter(
-            (status) => status !== 'CANCELADA' || estadoFiltro !== 'TODAS'
-          ).map((status) => {
-            const cfg = estadoConfig[status];
-            const filtered = ordenesFiltradas.filter((o) => o.estado === status);
-            return (
-              <div key={status} className="space-y-4">
-                <div className="flex items-center justify-between px-2">
-                  <h3 className="text-sm font-bold text-text-secondary uppercase tracking-widest">{cfg.label}</h3>
-                  <span className="text-xs font-bold text-text-secondary bg-white/5 px-2 py-0.5 rounded-full">{filtered.length}</span>
-                </div>
-                {filtered.length === 0 ? (
-                  <div className="glass-card p-6 text-center text-text-secondary text-xs">Vacio</div>
-                ) : (
-                  filtered.map((orden) => (
-                    <button key={orden.id} onClick={() => setOrdenSeleccionada(orden)} className="w-full text-left glass-card p-4 hover:border-brand-copper/30 transition-all">
-                      <span className="text-[10px] font-bold text-brand-copper uppercase">{orden.numero}</span>
-                      <h4 className="text-sm font-bold text-text-primary mt-1">{orden.cliente?.nombre ?? orden.clienteId}</h4>
-                      <p className="text-xs text-text-secondary mt-1">{orden.problemaReportado}</p>
-                    </button>
-                  ))
-                )}
-              </div>
-            );
-          })}
+          {!cargando && <Paginacion className="border-t border-border-subtle px-6" pagina={pag.pagina} totalPaginas={pag.totalPaginas} total={pag.total} onCambiar={pag.setPagina} etiqueta="trabajos" />}
         </div>
       )}
 

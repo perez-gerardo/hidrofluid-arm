@@ -42,6 +42,8 @@ export interface Cliente {
   lat?: number | string | null;
   lng?: number | string | null;
   sitioWeb?: string | null;
+  /** Logo o foto (URL pública); si falta se usa el ícono del sitio web o las iniciales */
+  fotoUrl?: string | null;
   whatsapp?: string | null;
   whatsappOptIn?: boolean;
   puntaje: number;

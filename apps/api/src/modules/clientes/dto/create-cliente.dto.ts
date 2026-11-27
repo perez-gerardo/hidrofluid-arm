@@ -1,4 +1,5 @@
 import {
+  MaxLength,
   IsEmail,
   IsEnum,
   IsOptional,
@@ -63,4 +64,17 @@ export class CreateClienteDto {
   @IsOptional()
   @IsString()
   distrito?: string;
+
+  /** Página web de la empresa (de aquí sale su logo en el sistema) */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  sitioWeb?: string;
+
+  /** Logo o foto del contacto: URL https pública; vacío para quitarla */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @Matches(/^$|^https:\/\/\S+$/, { message: 'La foto debe ser un enlace https' })
+  fotoUrl?: string;
 }
