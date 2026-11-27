@@ -1,0 +1,53 @@
+# Integración continua del sistema ARM: en cada push y pull request se revisan los tipos de la API y de la web
+# y se corren las pruebas unitarias de la API. Así un cambio que rompe algo se ve en GitHub antes de desplegarlo
+# (Render despliega la API desde main).
+name: CI
+
+on:
+  push:
+    branches: [main, 'gerardo/**', santiago]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Tipos y pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Valores solo para las pruebas: no conectan a ningún servicio real
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      JWT_SECRET: secreto-de-prueba-solo-para-ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Generar el cliente de Prisma
+        run: npx prisma generate --schema=packages/database/schema.prisma
+
+      - name: Tipos de la API
+        run: npx tsc --noEmit -p apps/api/tsconfig.json
+
+      - name: Tipos de la web
+        run: npx tsc --noEmit -p apps/web/tsconfig.json
+
+      - name: Pruebas unitarias de la API
+        run: npm test -w apps/api -- --ci
+
+      - name: Resumen
+        if: always()
+        run: echo "### CI del sistema ARM · commit \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
