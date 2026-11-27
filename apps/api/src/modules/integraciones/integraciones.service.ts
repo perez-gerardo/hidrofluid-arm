@@ -4,11 +4,12 @@ import { CacheService } from '@/modules/cache/cache.service';
 import { MetaCredencialesService } from '@/modules/meta/meta-credenciales.service';
 import { MetaGraphService } from '@/modules/meta/meta-graph.service';
 import { ClaudeService } from '@/modules/ai/claude.service';
+import { CredencialesService } from '@/common/credenciales/credenciales.service';
 
 export type EstadoIntegracion = 'CONECTADO' | 'ERROR' | 'PENDIENTE';
 
 export interface Integracion {
-  id: 'postgres' | 'osm' | 'brevo' | 'meta' | 'whatsapp' | 'claude';
+  id: 'postgres' | 'osm' | 'brevo' | 'meta' | 'whatsapp' | 'claude' | 'zoho' | 'github';
   estado: EstadoIntegracion;
   /** Qué se comprobó o qué falta, en español, para mostrarlo tal cual */
   detalle: string;
@@ -28,6 +29,8 @@ export class IntegracionesService {
     private readonly metaCredenciales: MetaCredencialesService,
     private readonly metaGraph: MetaGraphService,
     private readonly claude_: ClaudeService,
+    // Opcional: las pruebas antiguas construyen el servicio sin él
+    private readonly credenciales?: CredencialesService,
   ) {}
 
   async estado(): Promise<Integracion[]> {
@@ -41,6 +44,7 @@ export class IntegracionesService {
       this.meta(),
       this.whatsapp(),
       this.claude(),
+      ...(this.credenciales ? [this.zoho(), this.github()] : []),
     ]);
     await this.cache.guardar(CLAVE_CACHE, resultado, CACHE_SEGUNDOS);
     return resultado;
@@ -140,5 +144,35 @@ export class IntegracionesService {
     } catch {
       return { id: 'claude', estado: 'ERROR', detalle: 'No se pudo comunicar con Claude' };
     }
+  }
+
+  /** Bandejas de Zoho Mail conectadas (sin salir a la red: el estado lo actualiza la pantalla Correo al usarlas) */
+  async zoho(): Promise<Integracion> {
+    const cuentas = await this.credenciales!.listar<{ email?: string }>('zoho:cuenta:');
+    if (!cuentas.length) {
+      const app = await this.credenciales!.leer('zoho');
+      return {
+        id: 'zoho',
+        estado: 'PENDIENTE',
+        detalle: app || process.env.ZOHO_CLIENT_ID ? 'App de Zoho guardada: falta conectar las bandejas en Correo' : 'Crea la app en api-console.zoho.com y conéctala en la pantalla Correo',
+      };
+    }
+    const conError = cuentas.filter((c) => c.estado === 'ERROR');
+    return {
+      id: 'zoho',
+      estado: conError.length ? 'ERROR' : 'CONECTADO',
+      detalle: conError.length
+        ? `Revisar ${conError.map((c) => c.config.email).join(', ')}: ${conError[0].ultimoError ?? 'Zoho rechazó el acceso'}`
+        : `${cuentas.length} bandeja(s): ${cuentas.map((c) => c.config.email).join(', ')}`,
+    };
+  }
+
+  /** Token de GitHub para publicar la vitrina de la página web */
+  async github(): Promise<Integracion> {
+    const repo = process.env.GITHUB_LANDING_REPO || 'HidroFluid/landing-page-hidrofluid';
+    if (process.env.GITHUB_LANDING_TOKEN) return { id: 'github', estado: 'CONECTADO', detalle: `Token del servidor para ${repo}` };
+    const guardada = await this.credenciales!.leer<{ login?: string }>('github');
+    if (!guardada?.secretos.token) return { id: 'github', estado: 'PENDIENTE', detalle: 'Falta el token de GitHub (se pega en Página web)' };
+    return { id: 'github', estado: 'CONECTADO', detalle: `${repo}${guardada.config.login ? ` · conectado como ${guardada.config.login}` : ''}` };
   }
 }

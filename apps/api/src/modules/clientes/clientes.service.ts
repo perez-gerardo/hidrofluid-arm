@@ -224,6 +224,7 @@ export class ClientesService {
       select: {
         id: true, nombre: true, razonSocial: true, tipoCliente: true, ruc: true, dni: true, contactoPrincipal: true,
         telefono: true, email: true, direccion: true, distrito: true, rubro: true, origen: true, notas: true, createdAt: true,
+        sitioWeb: true, fotoUrl: true, whatsapp: true,
         cotizaciones: {
           orderBy: { numero: 'desc' },
           select: { id: true, numero: true, descripcion: true, total: true, moneda: true, estado: true, createdAt: true },

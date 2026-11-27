@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Bot, Building2, ChevronRight, Database, Loader2, Mail, Map, Megaphone, MessageCircle, UserCog } from 'lucide-react';
+import { Bot, Building2, ChevronRight, Database, Github, Inbox, Loader2, Mail, Map, Megaphone, MessageCircle, UserCog } from 'lucide-react';
 import { cachedGet } from '@/lib/api';
 import { LiveBadge, PageHeader, Panel } from '@/components/arm/ui';
 import { cn, legible } from '@/lib/utils';
 import ConexionesMeta from './ConexionesMeta';
 
 type Estado = 'CONECTADO' | 'ERROR' | 'PENDIENTE';
-type IdIntegracion = 'postgres' | 'osm' | 'brevo' | 'meta' | 'whatsapp' | 'claude';
+type IdIntegracion = 'postgres' | 'osm' | 'brevo' | 'meta' | 'whatsapp' | 'claude' | 'zoho' | 'github';
 
 interface EstadoIntegracion {
   id: IdIntegracion;
@@ -32,7 +32,9 @@ const INTEGRACIONES: {
   { id: 'brevo', nombre: 'Brevo', uso: 'Envío de cotizaciones por email', icono: Mail, color: '#06B6D4' },
   { id: 'meta', nombre: 'Meta Marketing API', uso: 'Campañas, métricas diarias, formularios de leads y Conversions API', icono: Megaphone, color: '#3B82F6', pasos: 'Business Manager + app de Meta + verificación del negocio' },
   { id: 'whatsapp', nombre: 'WhatsApp Cloud API', uso: 'Inbox, bot de atención y plantillas', icono: MessageCircle, color: '#10B981', pasos: 'Número dedicado + nombre visible aprobado' },
-  { id: 'claude', nombre: 'Claude API (Anthropic)', uso: 'Razonamiento de los agentes ARM', icono: Bot, color: '#A855F7', pasos: 'API key + créditos prepagados' },
+  { id: 'claude', nombre: 'Claude API (Anthropic)', uso: 'Cerebro (asistente con herramientas), agentes y redacción de publicaciones', icono: Bot, color: '#A855F7', pasos: 'API key + créditos prepagados' },
+  { id: 'zoho', nombre: 'Zoho Mail', uso: 'Bandejas de correo dentro del sistema (leer, responder y enviar)', icono: Inbox, color: '#F59E0B', pasos: 'App en api-console.zoho.com + conectar cada bandeja en Correo' },
+  { id: 'github', nombre: 'GitHub + Cloudflare', uso: 'Publicar destacados y avisos en la página web', icono: Github, color: '#94A3B8', pasos: 'Token fine-grained con permiso de escritura en el repositorio de la web' },
 ];
 
 const ESTILO: Record<Estado, string> = {

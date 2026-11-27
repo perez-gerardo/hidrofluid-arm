@@ -7,6 +7,7 @@ import api from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { cn, soles } from '@/lib/utils';
 import { PageHeader, Panel, StatCard } from '@/components/arm/ui';
+import Avatar from '@/components/arm/Avatar';
 
 interface CotizacionResumen {
   id: string;
@@ -27,6 +28,9 @@ interface ClienteCartera {
   contactoPrincipal: string | null;
   telefono: string | null;
   email: string | null;
+  sitioWeb?: string | null;
+  fotoUrl?: string | null;
+  whatsapp?: string | null;
   direccion: string | null;
   distrito: string | null;
   rubro: string | null;
@@ -51,7 +55,6 @@ const ESTADO_COT: Record<string, { etiqueta: string; clase: string }> = {
 
 const dolares = (n: number) => `US$ ${n.toLocaleString('es-PE', { maximumFractionDigits: 0 })}`;
 const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const iniciales = (n: string) => n.replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 
 export default function CarteraView() {
   const [clientes, setClientes] = useState<ClienteCartera[] | null>(null);
@@ -92,8 +95,8 @@ export default function CarteraView() {
   return (
     <div className="space-y-6">
       <PageHeader
-        seccion="Convertir · Cartera"
-        titulo="Cartera de clientes"
+        seccion="Ventas · Clientes"
+        titulo="Clientes"
         descripcion="Los clientes reales de Hidrofluid con todo lo que se les ha cotizado y trabajado, cargados desde los documentos de la empresa."
         acciones={
           <Link href="/cotizaciones/nueva" className="btn-accent">
@@ -121,9 +124,7 @@ export default function CarteraView() {
           {visibles.map((c) => (
             <button key={c.id} type="button" onClick={() => setAbierto(c)} className="glass-card group p-5 text-left transition-transform hover:-translate-y-0.5">
               <div className="flex items-start gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-bold text-white" style={{ backgroundImage: 'var(--accent-gradient)' }}>
-                  {iniciales(c.nombre) || '·'}
-                </span>
+                <Avatar nombre={c.nombre} fotoUrl={c.fotoUrl} sitioWeb={c.sitioWeb} correo={c.email} size={44} cuadrado={c.tipoCliente === 'EMPRESA'} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-semibold text-text-primary">{c.nombre}</p>
                   <p className="truncate text-xs text-text-secondary">{c.razonSocial && c.razonSocial !== c.nombre ? c.razonSocial : c.rubro ?? (c.tipoCliente === 'EMPRESA' ? 'Empresa' : 'Persona natural')}</p>
@@ -168,10 +169,13 @@ function FichaCliente({ cliente: c, onCerrar }: { cliente: ClienteCartera; onCer
       <div className="absolute inset-0 bg-black/60" onClick={onCerrar} />
       <aside className="animar-entrada relative z-10 h-full w-full max-w-lg overflow-y-auto border-l border-border-subtle bg-bg-sidebar p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="eyebrow">Ficha del cliente</p>
-            <h2 className="mt-3 text-2xl font-semibold tracking-tight text-text-primary">{c.nombre}</h2>
-            {c.razonSocial && c.razonSocial !== c.nombre && <p className="text-sm text-text-secondary">{c.razonSocial}</p>}
+          <div className="flex items-center gap-4">
+            <Avatar nombre={c.nombre} fotoUrl={c.fotoUrl} sitioWeb={c.sitioWeb} correo={c.email} size={60} cuadrado={c.tipoCliente === 'EMPRESA'} />
+            <div>
+              <p className="eyebrow">Ficha del cliente</p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-text-primary">{c.nombre}</h2>
+              {c.razonSocial && c.razonSocial !== c.nombre && <p className="text-sm text-text-secondary">{c.razonSocial}</p>}
+            </div>
           </div>
           <button onClick={onCerrar} aria-label="Cerrar" className="rounded-full border border-border-subtle p-2 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
         </div>
@@ -208,7 +212,10 @@ function FichaCliente({ cliente: c, onCerrar }: { cliente: ClienteCartera; onCer
         </ul>
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <Link href={buscarEn('/cotizaciones')} className="btn-accent">Ver todas sus cotizaciones</Link>
+          <Link href={`/cotizaciones/nueva?clienteId=${c.id}`} className="btn-accent">Nueva cotización</Link>
+          {c.email && <Link href={`/correo?para=${encodeURIComponent(c.email)}&cliente=${c.id}`} className="flex items-center gap-1.5 rounded-full border border-border-subtle px-4 py-2 text-sm text-text-primary hover:bg-white/5"><Mail className="h-4 w-4" /> Escribir correo</Link>}
+          {(c.whatsapp || c.telefono) && <a href={`https://wa.me/${c.whatsapp ?? `51${c.telefono}`}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 rounded-full border border-border-subtle px-4 py-2 text-sm text-text-primary hover:bg-white/5"><Phone className="h-4 w-4" /> WhatsApp</a>}
+          <Link href={buscarEn('/cotizaciones')} className="rounded-full border border-border-subtle px-4 py-2 text-sm text-text-primary hover:bg-white/5">Ver todas sus cotizaciones</Link>
           <Link href={buscarEn('/clientes')} className="rounded-full border border-border-subtle px-4 py-2 text-sm text-text-primary hover:bg-white/5">Editar en Clientes</Link>
         </div>
       </aside>
