@@ -13,11 +13,11 @@ const coincide = (q: string, ...campos: (string | null | undefined)[]) => campos
 const MODULOS = [
   { keys: ['cliente', 'clientes', 'crm', 'ruc'], href: '/clientes', label: 'Clientes' },
   { keys: ['cotizacion', 'cotizaciones', 'presupuesto', 'factura', 'boleta'], href: '/cotizaciones', label: 'Cotizaciones' },
-  { keys: ['orden', 'ordenes', 'ot', 'trabajo', 'servicio'], href: '/ordenes', label: 'Órdenes de trabajo' },
-  { keys: ['prospecto', 'prospeccion', 'geoscraper', 'mapa', 'geo'], href: '/prospeccion', label: 'GeoScraper' },
+  { keys: ['orden', 'ordenes', 'ot', 'trabajo', 'servicio'], href: '/ordenes', label: 'Trabajos' },
+  { keys: ['prospecto', 'prospeccion', 'reclutamiento', 'reclutar', 'geoscraper', 'mapa', 'geo'], href: '/prospeccion', label: 'Reclutamiento de clientes' },
   { keys: ['base', 'datos', 'tablas', 'registros', 'exportar'], href: '/base-datos', label: 'Base de datos' },
-  { keys: ['cartera', 'historial', 'empresas'], href: '/cartera', label: 'Cartera de clientes' },
-  { keys: ['obra', 'obras', 'mapa', 'fabricacion', 'taller'], href: '/obras', label: 'Mapa de obras' },
+  { keys: ['cartera', 'historial', 'empresas'], href: '/cartera', label: 'Clientes (cartera)' },
+  { keys: ['obra', 'obras', 'mapa', 'fabricacion', 'taller'], href: '/obras', label: 'Mapa de trabajos' },
   { keys: ['calendario', 'agenda', 'visita', 'llamada', 'actividad'], href: '/calendario', label: 'Calendario' },
   { keys: ['tecnico', 'usuario', 'usuarios', 'personal', 'staff'], href: '/staff', label: 'Usuarios' },
   { keys: ['agente', 'agentes', 'arm', 'decision'], href: '/agentes', label: 'Centro de Agentes' },
@@ -26,6 +26,9 @@ const MODULOS = [
   { keys: ['lead', 'leads', 'pipeline', 'kanban', 'embudo'], href: '/leads', label: 'Leads' },
   { keys: ['whatsapp', 'chat', 'mensaje', 'conversacion'], href: '/whatsapp', label: 'WhatsApp' },
   { keys: ['configuracion', 'integracion', 'empresa'], href: '/configuracion', label: 'Configuración' },
+  { keys: ['web', 'pagina', 'landing', 'destacados', 'aviso', 'vitrina'], href: '/pagina-web', label: 'Página web' },
+  { keys: ['correo', 'correos', 'email', 'zoho', 'bandeja', 'inbox'], href: '/correo', label: 'Correo' },
+  { keys: ['cerebro', 'asistente', 'ia', 'pregunta', 'claude'], href: '/asistente', label: 'Cerebro' },
 ];
 
 type Tipo = 'CLIENTE' | 'COTIZACION' | 'ORDEN' | 'TECNICO' | 'MODULO';

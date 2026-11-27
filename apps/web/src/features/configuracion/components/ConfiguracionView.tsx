@@ -28,7 +28,7 @@ const INTEGRACIONES: {
   pasos?: string;
 }[] = [
   { id: 'postgres', nombre: 'PostgreSQL', uso: 'Clientes, cotizaciones, órdenes, prospectos y calendario', icono: Database, color: '#3B82F6' },
-  { id: 'osm', nombre: 'OpenStreetMap', uso: 'GeoScraper: búsqueda de negocios por ubicación', icono: Map, color: '#10B981' },
+  { id: 'osm', nombre: 'OpenStreetMap', uso: 'Reclutamiento: empresas por zona en el mapa y mapa de trabajos', icono: Map, color: '#10B981' },
   { id: 'brevo', nombre: 'Brevo', uso: 'Envío de cotizaciones por email', icono: Mail, color: '#06B6D4' },
   { id: 'meta', nombre: 'Meta Marketing API', uso: 'Campañas, métricas diarias, formularios de leads y Conversions API', icono: Megaphone, color: '#3B82F6', pasos: 'Business Manager + app de Meta + verificación del negocio' },
   { id: 'whatsapp', nombre: 'WhatsApp Cloud API', uso: 'Inbox, bot de atención y plantillas', icono: MessageCircle, color: '#10B981', pasos: 'Número dedicado + nombre visible aprobado' },

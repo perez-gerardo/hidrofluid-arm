@@ -362,7 +362,7 @@ export default function CRMView() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <p className="eyebrow">Convertir · CRM</p>
+          <p className="eyebrow">Ventas · Todos los contactos</p>
           <h1 className="mt-3 text-3xl font-semibold md:text-[34px] text-text-primary tracking-tight">Clientes y leads</h1>
           <p className="text-text-secondary mt-1">{cargando ? 'Cargando...' : `${total} contactos en esta vista`}</p>
         </div>

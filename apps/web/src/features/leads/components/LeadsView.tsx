@@ -25,7 +25,7 @@ const ORIGENES: Record<OrigenContacto, { etiqueta: string; clase: string }> = {
   META_LEAD: { etiqueta: 'Meta Lead Ads', clase: 'bg-blue-500/15 text-blue-400' },
   WEB: { etiqueta: 'Página web', clase: 'bg-pink-500/15 text-pink-500' },
   WHATSAPP: { etiqueta: 'WhatsApp', clase: 'bg-emerald-500/15 text-emerald-400' },
-  GEO: { etiqueta: 'GeoScraper', clase: 'bg-cyan-500/15 text-cyan-400' },
+  GEO: { etiqueta: 'Mapa', clase: 'bg-cyan-500/15 text-cyan-400' },
   REFERIDO: { etiqueta: 'Referido', clase: 'bg-purple-500/15 text-purple-400' },
   MANUAL: { etiqueta: 'Manual', clase: 'bg-slate-500/15 text-slate-300' },
 };
@@ -322,7 +322,7 @@ function DrawerLead({ cliente, onClose, onMarcarCliente, onActualizado }: { clie
               ))}
             </ul>
           ) : (
-            <p className="mt-1 text-xs text-text-secondary">Sin puntaje todavía: solo los prospectos del GeoScraper se califican por ahora. La intención de compra la sumará el agente de Claude.</p>
+            <p className="mt-1 text-xs text-text-secondary">Sin puntaje todavía: solo los prospectos del mapa (Reclutamiento) se califican por ahora. La intención de compra la sumará el agente de Claude.</p>
           )}
         </div>
 

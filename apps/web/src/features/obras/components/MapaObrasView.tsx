@@ -68,8 +68,8 @@ export default function MapaObrasView() {
   return (
     <div className="space-y-6">
       <PageHeader
-        seccion="Operar · Obras"
-        titulo="Mapa de obras"
+        seccion="Operación · Trabajos"
+        titulo="Mapa de trabajos"
         descripcion="Dónde está trabajando hoy el equipo de Hidrofluid, qué servicio se hace en cada empresa y qué equipos se fabrican en el taller."
         acciones={
           <Link href="/ordenes?accion=nueva" className="btn-accent">

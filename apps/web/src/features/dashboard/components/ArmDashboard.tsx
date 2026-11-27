@@ -32,7 +32,7 @@ const FUENTE: Record<OrigenContacto, { etiqueta: string; color: string; clase: s
   META_LEAD: { etiqueta: 'Meta Lead Ads', color: '#3B82F6', clase: 'bg-blue-500/15 text-blue-400' },
   WEB: { etiqueta: 'Página web', color: '#EC4899', clase: 'bg-pink-500/15 text-pink-500' },
   WHATSAPP: { etiqueta: 'WhatsApp', color: '#10B981', clase: 'bg-emerald-500/15 text-emerald-400' },
-  GEO: { etiqueta: 'GeoScraper', color: '#06B6D4', clase: 'bg-cyan-500/15 text-cyan-400' },
+  GEO: { etiqueta: 'Mapa (reclutamiento)', color: '#06B6D4', clase: 'bg-cyan-500/15 text-cyan-400' },
   REFERIDO: { etiqueta: 'Referido', color: '#A855F7', clase: 'bg-purple-500/15 text-purple-400' },
   MANUAL: { etiqueta: 'Manual', color: '#94A3B8', clase: 'bg-slate-500/15 text-slate-300' },
 };
@@ -41,9 +41,9 @@ const FUENTE: Record<OrigenContacto, { etiqueta: string; color: string; clase: s
 // Accesos directos a lo que más se hace en el día
 const ACCIONES = [
   { href: '/cotizaciones/nueva', titulo: 'Nueva cotización', detalle: 'PDF con la plantilla oficial', icono: FilePlus2 },
-  { href: '/ordenes?accion=nueva', titulo: 'Nueva orden', detalle: 'Asigna técnico y prioridad', icono: ClipboardPlus },
-  { href: '/prospeccion', titulo: 'Buscar prospectos', detalle: 'Negocios por zona en el mapa', icono: MapPinned },
-  { href: '/leads', titulo: 'Ver pipeline', detalle: 'Mueve leads entre etapas', icono: Kanban },
+  { href: '/ordenes?accion=nueva', titulo: 'Nuevo trabajo', detalle: 'Asigna técnico y prioridad', icono: ClipboardPlus },
+  { href: '/prospeccion', titulo: 'Reclutar clientes', detalle: 'Empresas por zona en el mapa', icono: MapPinned },
+  { href: '/asistente', titulo: 'Preguntar al Cerebro', detalle: 'Qué atender hoy, clientes, correos…', icono: Kanban },
 ];
 
 function horasLegibles(h: number | null) {

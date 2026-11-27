@@ -69,7 +69,7 @@ export default function MetaAdsView() {
   return (
     <div className="space-y-6">
       <PageHeader
-        seccion="Captar · Publicidad"
+        seccion="Marketing · Rendimiento de anuncios"
         titulo="Meta Ads"
         descripcion="Rendimiento de Facebook e Instagram Ads de Hidrofluid."
         badge={<LiveBadge texto="Datos de tu base de datos" />}

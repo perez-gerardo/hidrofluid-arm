@@ -126,7 +126,7 @@ export default function WhatsAppView() {
   return (
     <div className="space-y-4">
       <PageHeader
-        seccion="Convertir · Conversaciones"
+        seccion="Comunicación · WhatsApp"
         titulo="WhatsApp"
         descripcion="Historial de conversaciones por cliente. Escribe desde aquí y queda registrado en el CRM."
         badge={<LiveBadge texto="Datos de tu base de datos" />}

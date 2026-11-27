@@ -48,7 +48,7 @@ const AGENTES: {
 }[] = [
   {
     id: 'calificacion', nombre: 'Agente de Calificación', rol: 'Prioriza a quién llamar', color: '#EF4444',
-    descripcion: 'Revisa los prospectos del GeoScraper y propone llamar primero a los mejor calificados que nadie ha contactado.',
+    descripcion: 'Revisa los prospectos del mapa de Reclutamiento y propone llamar primero a los mejor calificados que nadie ha contactado.',
     observa: 'Prospectos con puntaje alto y sin actividades', razona: 'Puntaje de rubro y cercanía', actua: 'Agenda la primera llamada',
   },
   {

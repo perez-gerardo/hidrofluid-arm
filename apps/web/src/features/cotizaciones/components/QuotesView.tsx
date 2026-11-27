@@ -616,7 +616,7 @@ export default function QuotesView() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="eyebrow">Convertir · Ventas</p>
+          <p className="eyebrow">Ventas · Cotizaciones</p>
           <h1 className="mt-3 text-3xl font-semibold md:text-[34px] tracking-tight text-text-primary">Cotizaciones</h1>
           <p className="mt-1 text-text-secondary">
             Aprueba con el check verde y la Orden de Trabajo se crea automáticamente.

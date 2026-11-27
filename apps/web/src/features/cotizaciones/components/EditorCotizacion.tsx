@@ -308,7 +308,7 @@ export default function EditorCotizacion({ clienteInicial }: { clienteInicial?: 
           <Link href="/cotizaciones" className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary">
             <ArrowLeft className="h-3.5 w-3.5" /> Cotizaciones
           </Link>
-          <p className="eyebrow">Convertir</p>
+          <p className="eyebrow">Ventas · Cotizaciones</p>
           <h1 className="mt-3 text-3xl font-semibold md:text-[34px] tracking-tight text-text-primary">Nueva cotización</h1>
           <p className="mt-1 text-text-secondary">Lo que ves a la derecha es exactamente el PDF que recibirá el cliente.</p>
         </div>

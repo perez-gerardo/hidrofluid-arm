@@ -113,7 +113,7 @@ export default function CalendarioView() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">Operar</p>
+          <p className="eyebrow">Operación · Calendario</p>
           <h1 className="mt-3 text-3xl font-semibold md:text-[34px] tracking-tight text-text-primary">Calendario</h1>
           <p className="mt-1 text-text-secondary">Llamadas, visitas y seguimientos comerciales junto con las órdenes de trabajo.</p>
         </div>
