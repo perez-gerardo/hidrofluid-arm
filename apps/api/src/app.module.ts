@@ -24,6 +24,9 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { PublicoModule } from './modules/publico/publico.module';
 import { AsistenteModule } from './modules/asistente/asistente.module';
 import { BaseDatosModule } from './modules/base-datos/base-datos.module';
+import { CredencialesModule } from './common/credenciales/credenciales.module';
+import { WebModule } from './modules/web/web.module';
+import { CorreoModule } from './modules/correo/correo.module';
 
 @Module({
   imports: [
@@ -47,6 +50,7 @@ import { BaseDatosModule } from './modules/base-datos/base-datos.module';
     // Caché en memoria (global) y cifrado AES-256-GCM de credenciales (global)
     CacheModule,
     CryptoModule,
+    CredencialesModule,
 
     // Módulos de dominio
     AuthModule,
@@ -72,6 +76,10 @@ import { BaseDatosModule } from './modules/base-datos/base-datos.module';
     PublicoModule,
     AsistenteModule,
     BaseDatosModule,
+
+    // Página web (vitrina de la landing vía GitHub) y correo de Zoho Mail
+    WebModule,
+    CorreoModule,
   ],
   providers: [
     // ThrottlerModule.forRoot() solo registra la configuración — sin este guard global,

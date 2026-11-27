@@ -1,8 +1,8 @@
 import { auth } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 
-// Mismo mapeo de permisos por módulo que apps/web/src/components/layout/Sidebar.tsx — el
-// Sidebar solo oculta el link, no impide navegar directo por URL. Cualquier ruta no listada
+// Mismo mapeo de permisos por módulo que apps/web/src/lib/navegacion.ts — la
+// barra lateral solo oculta el enlace, no impide navegar directo por URL. Cualquier ruta no listada
 // aquí (ej. /ordenes, /calendario) es accesible para todos los roles autenticados.
 const RUTAS_RESTRINGIDAS: Record<string, string[]> = {
   '/dashboard': ['ADMIN', 'GERENTE'],
@@ -17,6 +17,9 @@ const RUTAS_RESTRINGIDAS: Record<string, string[]> = {
   '/whatsapp': ['ADMIN', 'GERENTE'],
   '/configuracion': ['ADMIN', 'GERENTE'],
   '/obras': ['ADMIN', 'GERENTE'],
+  '/asistente': ['ADMIN', 'GERENTE'],
+  '/pagina-web': ['ADMIN', 'GERENTE'],
+  '/correo': ['ADMIN', 'GERENTE'],
   '/cartera': ['ADMIN', 'GERENTE'],
   '/base-datos': ['ADMIN', 'GERENTE'],
 };

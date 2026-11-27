@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Bell,
+  BrainCircuit,
   CalendarClock,
   ChevronDown,
   FileText,
@@ -20,7 +20,8 @@ import { signOut, useSession } from 'next-auth/react';
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { cn, mensajeDeError } from '@/lib/utils';
-import { estaActivo, gruposPara, sistemaPara, type NavGrupo } from '@/lib/navegacion';
+import { estaActivo, moduloActual, sistemaPara } from '@/lib/navegacion';
+import { useBarraLateral } from '@/components/layout/barra-lateral';
 import BuscadorGlobal from '@/components/layout/BuscadorGlobal';
 import AparienciaPanel from '@/components/layout/AparienciaPanel';
 import type { Rol } from '@/types/domain';
@@ -32,7 +33,7 @@ interface Pendiente {
   enlace: string;
 }
 
-type MenuAbierto = 'notificaciones' | 'apariencia' | 'cuenta' | `grupo:${string}` | null;
+type MenuAbierto = 'notificaciones' | 'apariencia' | 'cuenta' | null;
 
 const ROL_LABEL: Record<string, string> = { ADMIN: 'Administrador', GERENTE: 'Gerente', TECNICO: 'Técnico' };
 
@@ -55,14 +56,14 @@ function useClicFuera(ref: React.RefObject<HTMLElement | null>, activo: boolean,
   }, [ref, activo, cerrar]);
 }
 
-// ─── Barra superior: logo, pilares del ARM con menú desplegable, buscador, avisos y cuenta ───
+// ─── Barra superior: módulo actual y sus pestañas, buscador, Cerebro, avisos y cuenta (el menú vive en la barra lateral) ───
 
 export default function Header() {
   const pathname = usePathname();
   const { data: session, status, update } = useSession();
   const barra = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<MenuAbierto>(null);
-  const [cajon, setCajon] = useState(false);
+  const { abrirCajon } = useBarraLateral();
   const [pendientes, setPendientes] = useState<Pendiente[]>([]);
   const [showProfile, setShowProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({ nombre: '', apellido: '', telefono: '' });
@@ -72,10 +73,9 @@ export default function Header() {
   const nombre = session?.user?.name ?? 'Usuario';
   const inicial = nombre.charAt(0).toUpperCase();
   const rol = (session?.user as { rol?: Rol })?.rol;
-  const grupos = gruposPara(rol);
   const sistema = sistemaPara(rol);
-  const grupoActual = grupos.find((g) => g.items.some((i) => estaActivo(pathname, i.href)));
-  const inicio = rol === 'TECNICO' ? '/ordenes' : '/dashboard';
+  const modulo = moduloActual(pathname, rol);
+  const verCerebro = rol === 'ADMIN' || rol === 'GERENTE';
 
   const cerrar = useCallback(() => setMenu(null), []);
   useClicFuera(barra, menu !== null, cerrar);
@@ -83,7 +83,6 @@ export default function Header() {
   // Al cambiar de pantalla se cierra todo
   useEffect(() => {
     setMenu(null);
-    setCajon(false);
   }, [pathname]);
 
   // Los pendientes (cotizaciones sin respuesta y actividades vencidas) los calcula el servidor para el
@@ -155,38 +154,62 @@ export default function Header() {
   return (
     <>
     <header className="header-fade sticky top-0 z-40 px-3 pt-3 md:px-6">
-      <div ref={barra} className="mx-auto max-w-[1600px]">
-        <div className="glass-bar relative z-20 flex h-16 items-center gap-2 rounded-2xl pl-3 pr-2 md:gap-3 md:pl-4">
-          <Link href={inicio} className="flex shrink-0 items-center gap-2 pr-1" aria-label="Ir al inicio">
-            <Image
-              src="/hidrofluid-logo-recortado.png"
-              alt="Hidrofluid"
-              width={418}
-              height={152}
-              priority
-              className="logo-adaptive h-8 w-auto object-contain"
-            />
-          </Link>
+      <div ref={barra}>
+        <div className="glass-bar relative z-20 flex h-[60px] items-center gap-2 rounded-2xl pl-2 pr-2 md:gap-3 md:pl-3">
+          <BotonIcono titulo="Abrir menú" className="lg:hidden" onClick={abrirCajon}>
+            <Menu className="h-[18px] w-[18px]" />
+          </BotonIcono>
 
-          <span className="mx-1 hidden h-6 w-px bg-border-subtle lg:block" />
-
-          {/* Pilares */}
-          <nav aria-label="Principal" className="hidden items-center gap-1 lg:flex">
-            {grupos.map((g) => (
-              <ItemBarra
-                key={g.id}
-                grupo={g}
-                pathname={pathname}
-                abierto={menu === `grupo:${g.id}`}
-                onAlternar={() => alternar(`grupo:${g.id}`)}
-              />
-            ))}
-          </nav>
+          {/* Módulo actual y sus pantallas hermanas */}
+          <div className="flex min-w-0 items-center gap-3 pl-1">
+            {modulo && (
+              <span className="hidden items-center gap-2.5 sm:flex">
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border-subtle"
+                  style={{ backgroundColor: 'var(--accent-primary-bg)', color: 'var(--accent-primary)' }}
+                >
+                  <modulo.icon className="h-4 w-4" />
+                </span>
+                <span className="truncate text-sm font-semibold text-text-primary">{modulo.label}</span>
+              </span>
+            )}
+            {modulo?.tabs && modulo.tabs.length > 1 && (
+              <nav aria-label={modulo.label} className="flex min-w-0 gap-1 overflow-x-auto rounded-full border border-border-subtle bg-white/[0.03] p-1">
+                {modulo.tabs.map((t) => {
+                  const activo = estaActivo(pathname, t.href);
+                  return (
+                    <Link
+                      key={t.href}
+                      href={t.href}
+                      aria-current={activo ? 'page' : undefined}
+                      className={cn(
+                        'shrink-0 rounded-full px-3 py-1 text-[12.5px] font-medium transition-all',
+                        activo ? 'nav-pill-active' : 'text-text-secondary hover:bg-white/5 hover:text-text-primary',
+                      )}
+                    >
+                      {t.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            )}
+          </div>
 
           <div className="ml-auto flex min-w-0 items-center gap-1.5 md:gap-2">
-            <div className="hidden w-[min(28vw,340px)] md:block">
+            <div className="hidden w-[min(26vw,320px)] md:block">
               <BuscadorGlobal rol={rol ?? '-'} />
             </div>
+
+            {verCerebro && !estaActivo(pathname, '/asistente') && (
+              <Link
+                href="/asistente"
+                className="hidden items-center gap-2 rounded-full border border-border-subtle px-3 py-2 text-[13px] font-medium text-text-primary transition-colors hover:bg-white/5 xl:flex"
+                title="Pregúntale al Cerebro"
+              >
+                <BrainCircuit className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />
+                Preguntar
+              </Link>
+            )}
 
             {/* Avisos */}
             <div className="relative">
@@ -207,7 +230,7 @@ export default function Header() {
                   <div className="max-h-[60vh] space-y-1.5 overflow-y-auto">
                     {pendientes.length === 0 ? (
                       <p className="rounded-xl bg-white/5 p-3 text-xs text-text-secondary">
-                        {rol === 'TECNICO' ? 'Tus órdenes pendientes están en «Órdenes de trabajo».' : 'No hay nada pendiente: sin cotizaciones sin respuesta ni actividades vencidas.'}
+                        {rol === 'TECNICO' ? 'Tus trabajos pendientes están en «Trabajos».' : 'No hay nada pendiente: sin cotizaciones sin respuesta ni actividades vencidas.'}
                       </p>
                     ) : (
                       pendientes.map((p, i) => (
@@ -258,7 +281,7 @@ export default function Header() {
                 >
                   {inicial}
                 </span>
-                <span className="hidden text-left leading-tight xl:block">
+                <span className="hidden text-left leading-tight 2xl:block">
                   <span className="block max-w-[140px] truncate text-sm font-semibold text-text-primary">{nombre}</span>
                   <span className="block text-[11px] text-text-secondary">{ROL_LABEL[rol ?? ''] ?? '—'}</span>
                 </span>
@@ -275,90 +298,23 @@ export default function Header() {
                   {sistema.map((s) => (
                     <ItemMenu key={s.href} href={s.href} icono={s.icon} texto={s.label} activo={estaActivo(pathname, s.href)} />
                   ))}
+                  <div className="my-1 h-px bg-border-subtle sm:hidden" />
+                  <div className="px-2 py-2 sm:hidden">
+                    <AparienciaPanel compact />
+                  </div>
                   <div className="my-1 h-px bg-border-subtle" />
                   <ItemMenu onClick={() => signOut({ callbackUrl: '/login' })} icono={LogOut} texto="Cerrar sesión" peligro />
                 </div>
               )}
             </div>
-
-            <BotonIcono titulo="Abrir menú" className="lg:hidden" onClick={() => setCajon(true)}>
-              <Menu className="h-[18px] w-[18px]" />
-            </BotonIcono>
           </div>
         </div>
 
-        {/* Pestañas del pilar actual: saltar entre módulos hermanos sin abrir menús */}
-        {grupoActual && grupoActual.items.length > 1 && (
-          <nav aria-label={grupoActual.titulo} className="relative z-10 mt-2 flex justify-center">
-            <div className="glass-strong flex max-w-full gap-1 overflow-x-auto rounded-full p-1">
-              {grupoActual.items.map((item) => {
-                const activo = estaActivo(pathname, item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={activo ? 'page' : undefined}
-                    className={cn(
-                      'flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all',
-                      activo ? 'nav-pill-active' : 'text-text-secondary hover:bg-white/5 hover:text-text-primary',
-                    )}
-                  >
-                    <item.icon className="h-3.5 w-3.5" style={activo ? { color: 'var(--accent-primary)' } : undefined} />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </div>
-          </nav>
-        )}
+        <div className="mt-2 md:hidden">
+          <BuscadorGlobal rol={rol ?? '-'} />
+        </div>
       </div>
     </header>
-
-    {/* Menú de teléfono y tablet */}
-    {cajon && (
-      <div className="fixed inset-0 z-[70] lg:hidden">
-        <div className="absolute inset-0 bg-black/60" onClick={() => setCajon(false)} />
-        <div className="glass-bar animar-menu relative m-3 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <Image src="/hidrofluid-logo-recortado.png" alt="Hidrofluid" width={418} height={152} className="logo-adaptive h-7 w-auto" />
-            <BotonIcono titulo="Cerrar menú" onClick={() => setCajon(false)}>
-              <X className="h-[18px] w-[18px]" />
-            </BotonIcono>
-          </div>
-          <div className="mb-4 md:hidden">
-            <BuscadorGlobal rol={rol ?? '-'} />
-          </div>
-          <div className="space-y-4">
-            {seccionesCajon(grupos, sistema).map((g) => (
-              <div key={g.id}>
-                <p className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-text-secondary">{g.titulo}</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {g.items.map((item) => {
-                    const activo = estaActivo(pathname, item.href);
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={cn(
-                          'flex items-center gap-2.5 rounded-2xl border border-border-subtle p-3 text-sm transition-colors',
-                          activo ? 'nav-pill-active' : 'text-text-primary hover:bg-white/5',
-                        )}
-                      >
-                        <item.icon className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-                        <span className="truncate">{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 border-t border-border-subtle pt-4 sm:hidden">
-            <AparienciaPanel compact />
-          </div>
-        </div>
-      </div>
-    )}
 
     {showProfile && (
       <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
@@ -422,73 +378,7 @@ export default function Header() {
   );
 }
 
-// En el cajón los grupos de un solo módulo (Dashboard, Agentes) se juntan en "General" para no dejar filas a medias
-function seccionesCajon(grupos: NavGrupo[], sistema: NavGrupo['items']): NavGrupo[] {
-  const sueltos = grupos.filter((g) => g.items.length === 1).flatMap((g) => g.items);
-  const resto = grupos.filter((g) => g.items.length > 1);
-  return [
-    ...(sueltos.length ? [{ id: 'general', titulo: 'General', items: sueltos }] : []),
-    ...resto,
-    ...(sistema.length ? [{ id: 'sistema', titulo: 'Sistema', items: sistema }] : []),
-  ];
-}
-
 // ─── Piezas de la barra ───
-
-function ItemBarra({ grupo, pathname, abierto, onAlternar }: { grupo: NavGrupo; pathname: string; abierto: boolean; onAlternar: () => void }) {
-  const activo = grupo.items.some((i) => estaActivo(pathname, i.href));
-  const clase = cn(
-    'flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13.5px] font-medium transition-all',
-    activo ? 'nav-pill-active' : 'text-text-secondary hover:bg-white/5 hover:text-text-primary',
-    abierto && !activo && 'bg-white/5 text-text-primary',
-  );
-
-  // Un solo módulo: enlace directo
-  if (grupo.items.length === 1) {
-    const item = grupo.items[0];
-    return (
-      <Link href={item.href} className={clase} aria-current={activo ? 'page' : undefined}>
-        <item.icon className="h-4 w-4" style={activo ? { color: 'var(--accent-primary)' } : undefined} />
-        {grupo.titulo}
-      </Link>
-    );
-  }
-
-  return (
-    <div className="relative">
-      <button type="button" onClick={onAlternar} className={clase} aria-expanded={abierto}>
-        {grupo.titulo}
-        <ChevronDown className={cn('h-3.5 w-3.5 opacity-70 transition-transform', abierto && 'rotate-180')} />
-      </button>
-      {abierto && (
-        <div className="menu-panel animar-menu absolute left-0 top-[52px] w-[340px] rounded-2xl p-2">
-          <p className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-text-secondary">{grupo.titulo}</p>
-          {grupo.items.map((item) => {
-            const actual = estaActivo(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn('flex items-center gap-3 rounded-xl p-2.5 transition-colors', actual ? 'bg-white/[0.06]' : 'hover:bg-white/5')}
-              >
-                <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-subtle"
-                  style={{ backgroundColor: 'var(--accent-primary-bg)', color: 'var(--accent-primary)' }}
-                >
-                  <item.icon className="h-[18px] w-[18px]" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-text-primary">{item.label}</span>
-                  <span className="block truncate text-xs text-text-secondary">{item.descripcion}</span>
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function BotonIcono({
   titulo,

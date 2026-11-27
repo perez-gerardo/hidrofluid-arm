@@ -151,6 +151,7 @@ model User {
   busquedasGeo       BusquedaGeo[]
   accionesRevisadas  AccionAgente[] @relation("AccionesRevisadas")
   conversacionesAsistente ConversacionAsistente[]
+  cambiosWeb              CambioWeb[]
 
   @@map("users")
 }
@@ -186,6 +187,8 @@ model Cliente {
   /// Id del elemento en OpenStreetMap ("node/123") — evita importar dos veces el mismo negocio
   osmId            String?     @unique
   sitioWeb         String?
+  /// Logo o foto del contacto (URL pública). Si falta, la web usa el ícono de su sitio web o sus iniciales
+  fotoUrl          String?
   /// Número en formato internacional (51XXXXXXXXX) para WhatsApp Cloud API
   whatsapp         String?
   /// La política de WhatsApp Business exige consentimiento antes de escribirle
@@ -558,6 +561,7 @@ model ConversacionAsistente {
   usuario  User               @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   mensajes MensajeAsistente[]
 
+
   @@index([usuarioId, updatedAt])
   @@map("conversaciones_asistente")
 }
@@ -576,4 +580,38 @@ model MensajeAsistente {
 
   @@index([conversacionId, createdAt])
   @@map("mensajes_asistente")
+}
+
+/// Servicios externos que se conectan desde Configuración (hoy: Zoho Mail y el repositorio de la página web).
+/// Los secretos (client secret, tokens) van en `secretosCifrados` como JSON cifrado con AES-256-GCM.
+model Integracion {
+  /// "zoho" | "github"
+  clave            String       @id
+  /// Datos que no son secretos: ids de cuenta, correo, región, repositorio…
+  config           Json?
+  secretosCifrados String?
+  estado           EstadoAgente @default(NO_CONFIGURADO)
+  ultimoError      String?
+  conectadoAt      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@map("integraciones")
+}
+
+/// Cambio de la página web hecho desde el sistema (gestión de cambios): qué se publicó, quién y con qué commit
+model CambioWeb {
+  id         String   @id @default(cuid())
+  /// Commit creado en el repositorio de la web
+  sha        String
+  mensaje    String
+  /// Foto de lo publicado: { destacados: string[], aviso: { activo, texto, enlace } }
+  contenido  Json
+  usuarioId  String
+  createdAt  DateTime @default(now())
+
+  usuario User @relation(fields: [usuarioId], references: [id])
+
+  @@index([createdAt])
+  @@map("cambios_web")
 }

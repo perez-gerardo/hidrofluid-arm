@@ -522,3 +522,16 @@ table tbody tr:hover { background-color: rgba(255,255,255,0.025); }
   box-shadow: inset 0 1px 0 var(--glass-highlight), 0 24px 48px -18px rgba(0,0,0,0.55);
   z-index: 50;
 }
+
+/* ─── Barra lateral ─────────────────────────────────────────────────────
+   El contenido deja libre el ancho de la barra (fija a la izquierda) solo en escritorio */
+@media (min-width: 1024px) {
+  .barra-expandida .contenido-con-barra { padding-left: 264px; transition: padding-left 300ms ease; }
+  .barra-colapsada .contenido-con-barra { padding-left: 88px; transition: padding-left 300ms ease; }
+}
+.barra-lateral nav::-webkit-scrollbar { width: 0; }
+.animar-cajon { animation: cajon 220ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes cajon {
+  from { transform: translateX(-24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
