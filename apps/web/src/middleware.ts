@@ -19,6 +19,7 @@ const RUTAS_RESTRINGIDAS: Record<string, string[]> = {
   '/obras': ['ADMIN', 'GERENTE'],
   '/asistente': ['ADMIN', 'GERENTE'],
   '/pagina-web': ['ADMIN', 'GERENTE'],
+  '/imagenes': ['ADMIN', 'GERENTE'],
   '/correo': ['ADMIN', 'GERENTE'],
   '/cartera': ['ADMIN', 'GERENTE'],
   '/base-datos': ['ADMIN', 'GERENTE'],

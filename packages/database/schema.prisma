@@ -152,6 +152,8 @@ model User {
   accionesRevisadas  AccionAgente[] @relation("AccionesRevisadas")
   conversacionesAsistente ConversacionAsistente[]
   cambiosWeb              CambioWeb[]
+  imagenesGeneradas       ImagenGenerada[]
+  recargasCredito         RecargaCredito[]
 
   @@map("users")
 }
@@ -614,4 +616,53 @@ model CambioWeb {
 
   @@index([createdAt])
   @@map("cambios_web")
+}
+
+/// Imagen generada con IA (Higgsfield) para promociones en redes, la web y anuncios
+model ImagenGenerada {
+  id           String   @id @default(cuid())
+  /// Lo que se le pidió al modelo (en inglés, como lo entiende mejor)
+  prompt       String
+  /// Plantilla elegida en el sistema: fondo-taller, producto, servicio, libre…
+  plantilla    String?
+  /// Texto de la idea tal como la escribió el usuario
+  idea         String?
+  modelo       String
+  /// Proporción: 1:1, 4:5, 9:16, 16:9
+  formato      String
+  /// en_cola | generando | lista | fallida
+  estado       String   @default("en_cola")
+  requestId    String?  @unique
+  /// URL del proveedor: vence a los 7 días
+  urlProveedor String?
+  expiraAt     DateTime?
+  /// Copia guardada en la base para que la imagen no venza
+  datos        Bytes?
+  mime         String?
+  costoUsd     Decimal? @db.Decimal(8, 4)
+  error        String?
+  usuarioId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  usuario User @relation(fields: [usuarioId], references: [id])
+
+  @@index([createdAt])
+  @@map("imagenes_generadas")
+}
+
+/// Recargas de saldo hechas en la consola del proveedor. Higgsfield no informa el saldo por API:
+/// el sistema estima lo disponible restando lo gastado en cada imagen de lo recargado.
+model RecargaCredito {
+  id        String   @id @default(cuid())
+  proveedor String   @default("higgsfield")
+  montoUsd  Decimal  @db.Decimal(8, 2)
+  nota      String?
+  usuarioId String
+  createdAt DateTime @default(now())
+
+  usuario User @relation(fields: [usuarioId], references: [id])
+
+  @@index([createdAt])
+  @@map("recargas_credito")
 }

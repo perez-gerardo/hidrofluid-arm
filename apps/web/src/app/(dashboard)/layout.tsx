@@ -15,7 +15,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="fondo-foto" aria-hidden />
         <div className="aurora" aria-hidden><span /><i /></div>
         <Sidebar />
-        <div className="contenido-con-barra relative z-10 flex min-h-screen flex-col">
+        {/* Sin z-index propio: así los modales de las pantallas (z-[80]) quedan por encima de la barra lateral (z-50) */}
+        <div className="contenido-con-barra relative flex min-h-screen flex-col">
           <Header />
           <main className="mx-auto w-full max-w-[1560px] flex-1 px-3 pb-10 pt-5 md:px-6 md:pt-6">
             {children}

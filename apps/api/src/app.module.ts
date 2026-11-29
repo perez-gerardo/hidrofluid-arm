@@ -27,6 +27,7 @@ import { BaseDatosModule } from './modules/base-datos/base-datos.module';
 import { CredencialesModule } from './common/credenciales/credenciales.module';
 import { WebModule } from './modules/web/web.module';
 import { CorreoModule } from './modules/correo/correo.module';
+import { ImagenesModule } from './modules/imagenes/imagenes.module';
 
 @Module({
   imports: [
@@ -80,6 +81,8 @@ import { CorreoModule } from './modules/correo/correo.module';
     // Página web (vitrina de la landing vía GitHub) y correo de Zoho Mail
     WebModule,
     CorreoModule,
+    // Estudio de imágenes con IA (Higgsfield)
+    ImagenesModule,
   ],
   providers: [
     // ThrottlerModule.forRoot() solo registra la configuración — sin este guard global,
