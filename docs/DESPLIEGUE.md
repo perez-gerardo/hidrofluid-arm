@@ -1,3 +1,17 @@
+# Despliegue
+
+## Despliegue del 29 de noviembre de 2026 (orden exacto)
+
+1. **Respaldo de Neon** (obligatorio antes de migrar): `./scripts/respaldar-neon.sh`. Deja el volcado en `~/Documents/Hidrofluid-respaldos` (fuera del repositorio porque tiene datos reales).
+2. **Subir a main:** `git push origin gerardo/frontend-glass:main`. Render vuelve a desplegar la API y, al arrancar, aplica 3 migraciones aditivas (`integraciones_web_correo`, `estudio_imagenes` y la columna `fotoUrl`): solo crean tablas y una columna, no borran ni cambian datos.
+3. **Web en Render:** el `render.yaml` ahora incluye el servicio `hidrofluid-web` (Next.js). Si el Blueprint está conectado, Render lo crea solo; si no, en Render: **New → Blueprint →** este repositorio. El secreto de las sesiones (`NEXTAUTH_SECRET`) lo genera Render.
+4. **API → URL de la web:** en Render, servicio `hidrofluid-api` → Environment → `FRONTEND_URL` = la URL de la web (por ejemplo `https://hidrofluid-web.onrender.com`). La usan el regreso de Zoho y los enlaces de los correos. El CORS ya acepta cualquier `*.onrender.com`.
+5. **Conexiones en producción** (se pegan en el sistema, quedan cifradas):
+   - Página web → token de GitHub del repositorio de la landing.
+   - Correo → app de Zoho con la URL de retorno `https://hidrofluid-api-lfs8.onrender.com/api/v1/correo/oauth/callback`.
+   - Estudio de imágenes → clave de API de Higgsfield (saldo prepagado, mínimo US$ 5).
+6. **Antes de una demo:** abrir la API (`/api/v1/health`) y la web un minuto antes: el plan gratis las duerme tras 15 minutos sin uso.
+
 # Despliegue de Hidrofluid Service AI
 
 Arquitectura en producción (todo con plan gratuito):
