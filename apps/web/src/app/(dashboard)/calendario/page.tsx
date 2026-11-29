@@ -1,7 +1,7 @@
-import CalendarioView from '@/features/calendario/components/CalendarioView';
+import CalendarioCliente from '@/features/calendario/components/CalendarioCliente';
 
 export const metadata = { title: 'Calendario' };
 
 export default function CalendarioPage() {
-  return <CalendarioView />;
+  return <CalendarioCliente />;
 }
