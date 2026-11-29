@@ -117,11 +117,11 @@ export default function CalendarioView() {
           <h1 className="mt-3 text-3xl font-semibold md:text-[34px] tracking-tight text-text-primary">Calendario</h1>
           <p className="mt-1 text-text-secondary">Llamadas, visitas y seguimientos comerciales junto con las órdenes de trabajo.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => mover(-1)} className="rounded-xl border border-border-subtle p-2 text-text-secondary hover:bg-white/5" title="Mes anterior">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <p className="w-40 text-center text-sm font-bold text-text-primary">{MESES[mes.getMonth()]} {mes.getFullYear()}</p>
+          <p className="min-w-[8.5rem] text-center text-sm font-bold text-text-primary sm:w-40">{MESES[mes.getMonth()]} {mes.getFullYear()}</p>
           <button onClick={() => mover(1)} className="rounded-xl border border-border-subtle p-2 text-text-secondary hover:bg-white/5" title="Mes siguiente">
             <ChevronRight className="h-4 w-4" />
           </button>

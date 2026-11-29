@@ -198,7 +198,7 @@ export default function EstudioImagenesView() {
             </div>
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
             {/* Generador */}
             <Panel titulo="Nueva imagen">
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-text-secondary">Qué quieres</p>
@@ -408,7 +408,7 @@ function Conectar({ esAdmin, consolaUrl, onConectado }: { esAdmin: boolean; cons
     }
   };
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="glass-card p-5">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white" style={{ backgroundImage: 'var(--accent-gradient)' }}><Sparkles className="h-5 w-5" /></span>

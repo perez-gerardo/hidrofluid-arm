@@ -199,7 +199,7 @@ export default function EditorPromocion({ imagenUrl, formato, onCerrar }: { imag
           </div>
           <button onClick={onCerrar} className="rounded-lg p-2 text-text-secondary hover:bg-white/5" aria-label="Cerrar"><X className="h-4 w-4" /></button>
         </div>
-        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 md:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 md:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex items-center justify-center rounded-2xl bg-black/30 p-2">
             {!listo && !error && <Loader2 className="h-6 w-6 animate-spin text-text-secondary" />}
             {error && <p className="p-4 text-sm text-red-300">{error}</p>}
