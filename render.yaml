@@ -1,5 +1,5 @@
 ## Infraestructura de Render — Hidrofluid Service AI
-## API NestJS en Render; la base de datos PostgreSQL vive en Neon (gratis, sin caducidad) y la web en Vercel.
+## API NestJS y web Next.js en Render; la base de datos PostgreSQL vive en Neon (gratis, sin caducidad).
 ## Neon y Render van en la misma región (EE. UU. Este / Ohio) para que cada consulta tarde pocos milisegundos.
 ## Render lo detecta automáticamente al conectar el repositorio.
 ## Documentación: https://render.com/docs/blueprint-spec
@@ -52,5 +52,29 @@ services:
       # META_APP_SECRET
       # META_SYSTEM_USER_TOKEN / META_AD_ACCOUNT_ID / META_PHONE_NUMBER_ID / META_WABA_ID   (o pégalos en Configuración → Conectar Meta y WhatsApp)
       # META_DATASET_ID                   (Conversions API, opcional)
+
+  # ─── Web Next.js ─────────────────────────────────────────────────────────────
+  # Plan gratis: también duerme sin visitas. Antes de una demo, abrir la web y la API un minuto antes.
+  - type: web
+    name: hidrofluid-web
+    runtime: node
+    region: ohio
+    plan: free
+    rootDir: .
+    buildCommand: npm install --include=dev && npm run build -w apps/web
+    startCommand: npm run start -w apps/web
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        value: https://hidrofluid-api-lfs8.onrender.com
+      - key: API_URL
+        value: https://hidrofluid-api-lfs8.onrender.com
+      # Render genera el secreto de las sesiones: nadie tiene que escribirlo ni copiarlo
+      - key: NEXTAUTH_SECRET
+        generateValue: true
+      - key: AUTH_TRUST_HOST
+        value: "true"
 
 # La base de datos ya no se crea aquí: está en Neon (ver docs/DESPLIEGUE.md).

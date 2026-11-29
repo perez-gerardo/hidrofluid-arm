@@ -39,6 +39,26 @@ export default function PublicarEnPagina() {
     return () => URL.revokeObjectURL(url);
   }, [archivo]);
 
+  // Promoción armada en el Estudio de imágenes: llega por sessionStorage (?promocion=1)
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('promocion')) return;
+    try {
+      const datos = sessionStorage.getItem('hf-promocion');
+      const texto = sessionStorage.getItem('hf-promocion-texto');
+      sessionStorage.removeItem('hf-promocion');
+      sessionStorage.removeItem('hf-promocion-texto');
+      if (texto) setMensaje(texto.slice(0, MAX));
+      if (datos) {
+        void fetch(datos)
+          .then((r) => r.blob())
+          .then((b) => setArchivo(new File([b], 'promocion-hidrofluid.png', { type: 'image/png' })));
+      }
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch {
+      /* sin almacenamiento: se sube la imagen a mano */
+    }
+  }, []);
+
   const elegirArchivo = (f: File | undefined) => {
     if (!f) return;
     if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) return toast('Elige una imagen JPG, PNG, WEBP o GIF.', 'error');

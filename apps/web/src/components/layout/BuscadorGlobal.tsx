@@ -28,6 +28,7 @@ const MODULOS = [
   { keys: ['configuracion', 'integracion', 'empresa'], href: '/configuracion', label: 'Configuración' },
   { keys: ['web', 'pagina', 'landing', 'destacados', 'aviso', 'vitrina'], href: '/pagina-web', label: 'Página web' },
   { keys: ['correo', 'correos', 'email', 'zoho', 'bandeja', 'inbox'], href: '/correo', label: 'Correo' },
+  { keys: ['imagen', 'imagenes', 'higgsfield', 'promocion', 'diseño', 'estudio'], href: '/imagenes', label: 'Estudio de imágenes' },
   { keys: ['cerebro', 'asistente', 'ia', 'pregunta', 'claude'], href: '/asistente', label: 'Cerebro' },
 ];
 

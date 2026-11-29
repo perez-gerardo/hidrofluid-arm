@@ -161,7 +161,7 @@ export default function Header() {
           </BotonIcono>
 
           {/* Módulo actual y sus pantallas hermanas */}
-          <div className="flex min-w-0 items-center gap-3 pl-1">
+          <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden pl-1">
             {modulo && (
               <span className="hidden items-center gap-2.5 sm:flex">
                 <span
@@ -195,7 +195,7 @@ export default function Header() {
             )}
           </div>
 
-          <div className="ml-auto flex min-w-0 items-center gap-1.5 md:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2">
             <div className="hidden w-[min(26vw,320px)] md:block">
               <BuscadorGlobal rol={rol ?? '-'} />
             </div>

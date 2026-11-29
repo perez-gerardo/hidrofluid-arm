@@ -49,6 +49,8 @@ export default function CerebroView() {
   const [conversacionId, setConversacionId] = useState<string | null>(null);
   const [historial, setHistorial] = useState<ConversacionResumen[] | null>(null);
   const [filtro, setFiltro] = useState('');
+  // En el teléfono la lista de conversaciones se abre como panel encima del chat
+  const [verHistorial, setVerHistorial] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
 
@@ -70,6 +72,7 @@ export default function CerebroView() {
   useEffect(() => { fin.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [turnos, pensando]);
 
   const abrir = async (id: string) => {
+    setVerHistorial(false);
     try {
       const { data } = await api.get<{ id: string; mensajes: { rol: Turno['rol']; texto: string }[] }>(`/api/v1/asistente/conversaciones/${id}`);
       setConversacionId(data.id);
@@ -117,7 +120,7 @@ export default function CerebroView() {
   const visibles = (historial ?? []).filter((c) => !filtro.trim() || c.titulo.toLowerCase().includes(filtro.trim().toLowerCase()));
 
   return (
-    <div className="glass-card grid h-[calc(100dvh-120px)] min-h-[560px] overflow-hidden p-0 lg:grid-cols-[270px_minmax(0,1fr)]">
+    <div className="glass-card relative grid h-[calc(100dvh-120px)] min-h-[560px] grid-cols-1 overflow-hidden p-0 lg:grid-cols-[270px_minmax(0,1fr)]">
       {/* Conversaciones */}
       <aside className="hidden min-h-0 flex-col border-r border-border-subtle lg:flex">
         <div className="space-y-2 p-3">
@@ -153,8 +156,33 @@ export default function CerebroView() {
         </div>
       </aside>
 
+      {/* Historial en el teléfono */}
+      {verHistorial && (
+        <div className="absolute inset-0 z-20 flex flex-col bg-bg-sidebar lg:hidden">
+          <div className="flex items-center justify-between border-b border-border-subtle p-3">
+            <p className="text-sm font-semibold text-text-primary">Conversaciones</p>
+            <button onClick={() => setVerHistorial(false)} className="rounded-lg px-2 py-1 text-xs text-text-secondary hover:bg-white/5">Cerrar</button>
+          </div>
+          <ul className="flex-1 space-y-0.5 overflow-y-auto p-2">
+            {(historial ?? []).map((c) => (
+              <li key={c.id}>
+                <button onClick={() => void abrir(c.id)} className={cn('w-full rounded-xl px-3 py-2.5 text-left', c.id === conversacionId ? 'nav-pill-active' : 'hover:bg-white/5')}>
+                  <span className="block truncate text-[13px] text-text-primary">{c.titulo}</span>
+                  <span className="block text-[10.5px] text-text-secondary">{new Date(c.updatedAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })} · {c._count.mensajes} mensajes</span>
+                </button>
+              </li>
+            ))}
+            {historial?.length === 0 && <li className="p-3 text-xs text-text-secondary">Sin conversaciones todavía.</li>}
+          </ul>
+        </div>
+      )}
+
       {/* Chat */}
       <section className="flex min-h-0 flex-col">
+        <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-3 py-2 lg:hidden">
+          <button onClick={() => setVerHistorial(true)} className="rounded-full border border-border-subtle px-3 py-1.5 text-xs text-text-primary hover:bg-white/5">Historial</button>
+          <button onClick={nueva} className="flex items-center gap-1.5 rounded-full border border-border-subtle px-3 py-1.5 text-xs text-text-primary hover:bg-white/5"><MessageSquarePlus className="h-3.5 w-3.5" /> Nueva</button>
+        </div>
         <div className="flex-1 overflow-y-auto px-4 py-6 md:px-10">
           {turnos.length === 0 ? (
             <div className="mx-auto max-w-3xl">

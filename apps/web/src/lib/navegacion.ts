@@ -13,6 +13,7 @@ import {
   Settings,
   UserCog,
   Users,
+  Wand2,
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
@@ -84,6 +85,7 @@ export const SECCIONES: NavSeccion[] = [
     titulo: 'Marketing',
     items: [
       { href: '/pagina-web', label: 'Página web', descripcion: 'Destacados y avisos de la web', icon: Globe, roles: GESTION },
+      { href: '/imagenes', label: 'Estudio de imágenes', descripcion: 'Imágenes con IA para promociones', icon: Wand2, roles: GESTION },
       {
         href: '/campanas',
         label: 'Facebook y anuncios',

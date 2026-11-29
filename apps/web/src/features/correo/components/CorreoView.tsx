@@ -215,7 +215,7 @@ export default function CorreoView() {
       ) : !conectado ? (
         <Configurar estado={estado} esAdmin={esAdmin} onCambio={cargarEstado} />
       ) : (
-        <div className="glass-card grid h-[calc(100dvh-235px)] min-h-[520px] overflow-hidden p-0 lg:grid-cols-[230px_360px_minmax(0,1fr)]">
+        <div className="glass-card grid h-[calc(100dvh-235px)] min-h-[520px] grid-cols-1 overflow-hidden p-0 lg:grid-cols-[230px_360px_minmax(0,1fr)]">
           {/* Bandejas y carpetas */}
           <aside className="hidden flex-col border-r border-border-subtle lg:flex">
             <div className="p-3">
@@ -553,7 +553,7 @@ function Configurar({ estado, esAdmin, onCambio }: { estado: EstadoCorreo; esAdm
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <div className="glass-card p-5">
         <Paso n={1} titulo="Crea la app en la consola de Zoho" hecho={estado.app.configurada} />
         <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[13px] text-text-secondary">
@@ -562,7 +562,7 @@ function Configurar({ estado, esAdmin, onCambio }: { estado: EstadoCorreo; esAdm
           <li>En <b className="text-text-primary">Authorized Redirect URIs</b> pega esta dirección:</li>
         </ol>
         <div className="mt-2 flex items-center gap-2 rounded-xl border border-border-subtle bg-white/[0.03] px-3 py-2">
-          <code className="flex-1 truncate text-[12px] text-text-primary">{estado.redirectUri}</code>
+          <code className="min-w-0 flex-1 truncate text-[12px] text-text-primary">{estado.redirectUri}</code>
           <button onClick={() => { void navigator.clipboard.writeText(estado.redirectUri); toast('Dirección copiada.'); }} className="rounded-lg p-1.5 text-text-secondary hover:bg-white/5" aria-label="Copiar"><Copy className="h-3.5 w-3.5" /></button>
         </div>
         <p className="mt-3 text-[13px] text-text-secondary">4. Copia el <b className="text-text-primary">Client ID</b> y el <b className="text-text-primary">Client Secret</b> que te da Zoho:</p>
@@ -602,7 +602,7 @@ function Configurar({ estado, esAdmin, onCambio }: { estado: EstadoCorreo; esAdm
         </button>
         <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-text-secondary"><span className="h-px flex-1 bg-border-subtle" />o con un código<span className="h-px flex-1 bg-border-subtle" /></div>
         <p className="text-[13px] text-text-secondary">
-          Si usas una app <b className="text-text-primary">Self Client</b>: en la consola, pestaña <b className="text-text-primary">Generate Code</b>, pega los permisos <code className="text-text-primary">{estado.scopes}</code>, elige 10 minutos y pega el código aquí.
+          Si usas una app <b className="text-text-primary">Self Client</b>: en la consola, pestaña <b className="text-text-primary">Generate Code</b>, pega los permisos <code className="break-all text-text-primary">{estado.scopes}</code>, elige 10 minutos y pega el código aquí.
         </p>
         <div className="mt-3 flex gap-2">
           <input value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="1000.xxxxxxxx.xxxxxxxx" className="input-clean" autoComplete="off" />

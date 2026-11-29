@@ -53,6 +53,18 @@ interface Cambios {
 interface Solicitud { id: string; nombre: string; telefono: string | null; email: string | null; etapa: string; notas: string | null; createdAt: string }
 
 const MAX_DESTACADOS = 24;
+
+/** Formulario de GitHub con el token fine-grained prellenado (plantilla oficial por URL) */
+const urlToken = (repo: string) =>
+  `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
+    name: 'Sistema ARM Hidrofluid',
+    description: 'Publicar destacados y avisos de la web desde el sistema ARM',
+    target_name: repo.split('/')[0],
+    expires_in: '366',
+    contents: 'write',
+    checks: 'read',
+    statuses: 'read',
+  })}`;
 const MAX_AVISO = 160;
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
 const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -214,7 +226,7 @@ export default function PaginaWebView() {
 
       {despliegue && <EstadoDespliegue despliegue={despliegue} onCerrar={() => setDespliegue(null)} />}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           {/* Destacados elegidos */}
           <Panel
@@ -552,10 +564,13 @@ function Conexion({ estado, esAdmin, onConectado }: { estado: Estado; esAdmin: b
           {esAdmin ? (
             <>
               <ol className="mt-3 list-decimal space-y-1 pl-5 text-[13px] text-text-secondary">
-                <li>En GitHub abre <a className="underline" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Settings → Developer settings → Fine-grained tokens</a>.</li>
-                <li>Resource owner: <b className="text-text-primary">{estado.conexion.repo.split('/')[0]}</b> · Repository access: solo <b className="text-text-primary">{estado.conexion.repo.split('/')[1]}</b>.</li>
-                <li>Permisos: <b className="text-text-primary">Contents: Read and write</b>, <b className="text-text-primary">Checks: Read</b> y <b className="text-text-primary">Commit statuses: Read</b>.</li>
-                <li>Genera el token y pégalo aquí. Se guarda cifrado; nadie lo vuelve a ver.</li>
+                <li>
+                  Abre el{' '}
+                  <a className="font-semibold underline" href={urlToken(estado.conexion.repo)} target="_blank" rel="noopener noreferrer">formulario del token ya prellenado</a>{' '}
+                  (nombre, organización <b className="text-text-primary">{estado.conexion.repo.split('/')[0]}</b> y permisos: Contents de escritura, Checks y Commit statuses de lectura).
+                </li>
+                <li>En «Repository access» elige <b className="text-text-primary">Only select repositories</b> → <b className="text-text-primary">{estado.conexion.repo.split('/')[1]}</b> y pulsa <b className="text-text-primary">Generate token</b>.</li>
+                <li>Copia el token y pégalo aquí. Se guarda cifrado; nadie lo vuelve a ver.</li>
               </ol>
               <div className="mt-3 flex flex-wrap gap-2">
                 <div className="relative min-w-[260px] flex-1">
