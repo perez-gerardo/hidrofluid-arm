@@ -1,5 +1,59 @@
 # Guía de estudio · Pre-sustentación HIDROFLUID SERVICE AI
 
+## ⭐ Actualización para la sustentación final (30 de noviembre de 2026)
+
+Lo que sigue en esta guía es de la pre-sustentación del 2 de noviembre. **Esto es lo que cambió y lo que hay que decir ahora.**
+
+### Qué tiene el sistema hoy (y no tenía el 2 de noviembre)
+
+| Módulo nuevo | Qué decir en una frase |
+|---|---|
+| **Barra lateral por secciones** | «El menú sigue el recorrido del negocio: Ventas, Marketing, Operación y Comunicación.» |
+| **Cerebro** | «Un asistente con 11 consultas de solo lectura: Claude decide qué datos necesita (clientes, cotizaciones, trabajos, correos, web, campañas) y responde con cifras reales. Nunca modifica nada.» |
+| **Página web** | «Desde el sistema se eligen los equipos destacados y el aviso de la web. El cambio se guarda como un commit en GitHub, GitHub Actions lo valida y Cloudflare lo publica en uno o dos minutos. Queda registrado quién cambió qué.» |
+| **Correo (Zoho Mail)** | «Las bandejas corporativas dentro del CRM con OAuth 2.0. El correo enviado a un cliente queda en su historial.» |
+| **Estudio de imágenes** | «Imágenes con IA (Higgsfield) para promociones. Se ve el costo antes de generar y el saldo estimado; el editor agrega titular, "COTIZA", WhatsApp y logo, y la imagen pasa a Facebook.» |
+| **Facebook y anuncios** | «Publicar con foto desde la computadora, borrador redactado por IA y presupuesto de campaña que se cambia también en Meta.» |
+| **Trabajos (tablero)** | «Por iniciar, en curso y terminados; se arrastra la tarjeta para cambiar el estado.» |
+| **Leads y clientes con foto** | «Cada contacto se ve con su logo o con su ubicación en el mapa.» |
+| **Versión móvil** | «Se usa en el celular sin desbordes y sin efectos pesados.» |
+| **Integración continua** | «GitHub Actions revisa los tipos y corre las pruebas en cada cambio.» |
+
+**WhatsApp:** está oculto del menú. El código y la bandeja funcionan, pero Meta bloquea el envío hasta que la empresa agregue un método de pago y verifique el negocio. Si preguntan: *«Está construido y probado; lo activamos cuando Meta habilite la cuenta. Preferimos no mostrar algo que hoy depende de un tercero»* (el asesor pidió mostrar solo lo que funciona).
+
+### Números nuevos (reemplazan a los de la sección 7)
+
+| Dato | Valor |
+|---|---|
+| Módulos del servidor | **24** |
+| Tablas / migraciones | **20 / 18** |
+| Pruebas unitarias | **183 en 23 suites** (29-nov), más 144 de extremo a extremo (2-nov) |
+| Herramientas del Cerebro | **11**, todas de solo lectura |
+| Commits | **129**, desde el 27 de mayo de 2026 |
+
+### Preguntas nuevas probables
+
+- **«¿Cómo decide el Cerebro qué consultar?»** Usa *tool use* de Claude (Haiku 5.5): el modelo recibe la lista de consultas permitidas, pide las que necesita, el servidor las ejecuta y le devuelve los datos. Las consultas son de solo lectura; los resultados se tratan como datos, no como instrucciones (un correo con texto malicioso no puede darle órdenes).
+- **«¿Cómo publican la web desde el sistema sin entrar al servidor?»** Con la API de GitHub: el sistema escribe `vitrina.json` en el repositorio de la landing (commit con el nombre del usuario). Cloudflare despliega con cada cambio y GitHub Actions valida que los productos existan. El sistema muestra el avance leyendo los *checks* del commit.
+- **«¿Cómo protegen las credenciales de Zoho, GitHub y Higgsfield?»** Se pegan una sola vez en el sistema y se guardan cifradas con AES-256-GCM. Nunca vuelven al navegador; solo se ven enmascaradas.
+- **«¿Cómo controlan lo que se gasta en imágenes si Higgsfield no da el saldo?»** Antes de generar se pide el costo exacto a su endpoint de estimación. El sistema descuenta ese costo de las recargas registradas y avisa si no alcanza. Las fallidas no se cobran.
+- **«¿Por qué Render para la web y no Vercel?»** El Blueprint (`render.yaml`) crea la web y la API juntas y genera solo el secreto de las sesiones: nadie copia claves a mano. Vercel sigue siendo opción si se necesita CDN.
+
+### Demo de la sustentación final (solo lo que funciona)
+
+1. Entrar como **gerente**. Inicio: indicadores y pendientes.
+2. **Reclutamiento:** lavaderos de autos en 3 km de Santa Anita y enviar 2 al CRM.
+3. **Leads:** verlos con su mapa y moverlos a «Lead».
+4. **Cotizaciones:** cotización para un cliente real con vista previa del PDF.
+5. **Trabajos:** aprobar, crear la orden, asignarla y verla en el tablero.
+6. Entrar como **técnico:** solo ve sus trabajos; registrar el trabajo realizado.
+7. **Cerebro:** «¿Qué debo atender hoy?» y mostrar qué consultó.
+8. **Página web** y **Estudio de imágenes:** destacados, aviso y una promoción armada para Facebook (sin publicar).
+
+**Antes de entrar:** abrir la API y la web un minuto antes (Render duerme tras 15 minutos), sesión iniciada y pestañas en el orden de la demo.
+
+---
+
 **Formato (indicaciones de la profesora Montoya):** máximo 10 min de PPT, máximo 5 min de demo y unos 5 min de preguntas. El tope son 20 min desde que entran hasta que salen. Jurado: **Farfán** (arquitectura) y **León** (requerimientos y pensamiento analítico). Ropa formal, llegar antes y probar el sistema.
 
 ---
