@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Bot, Building2, ChevronRight, Database, Github, Inbox, Loader2, Mail, Map, Megaphone, MessageCircle, UserCog } from 'lucide-react';
+import { Bot, Building2, ChevronRight, Database, Github, Inbox, Loader2, Mail, Map, Megaphone, MessageCircle, UserCog, Wand2 } from 'lucide-react';
 import { cachedGet } from '@/lib/api';
 import { LiveBadge, PageHeader, Panel } from '@/components/arm/ui';
 import { cn, legible } from '@/lib/utils';
 import ConexionesMeta from './ConexionesMeta';
 
 type Estado = 'CONECTADO' | 'ERROR' | 'PENDIENTE';
-type IdIntegracion = 'postgres' | 'osm' | 'brevo' | 'meta' | 'whatsapp' | 'claude' | 'zoho' | 'github';
+type IdIntegracion = 'postgres' | 'osm' | 'brevo' | 'meta' | 'whatsapp' | 'claude' | 'zoho' | 'github' | 'higgsfield';
 
 interface EstadoIntegracion {
   id: IdIntegracion;
@@ -26,6 +26,8 @@ const INTEGRACIONES: {
   icono: typeof Bot;
   color: string;
   pasos?: string;
+  /** Pantalla donde se conecta (si no es esta) */
+  conectarEn?: string;
 }[] = [
   { id: 'postgres', nombre: 'PostgreSQL', uso: 'Clientes, cotizaciones, órdenes, prospectos y calendario', icono: Database, color: '#3B82F6' },
   { id: 'osm', nombre: 'OpenStreetMap', uso: 'Reclutamiento: empresas por zona en el mapa y mapa de trabajos', icono: Map, color: '#10B981' },
@@ -33,8 +35,9 @@ const INTEGRACIONES: {
   { id: 'meta', nombre: 'Meta Marketing API', uso: 'Campañas, métricas diarias, formularios de leads y Conversions API', icono: Megaphone, color: '#3B82F6', pasos: 'Business Manager + app de Meta + verificación del negocio' },
   { id: 'whatsapp', nombre: 'WhatsApp Cloud API', uso: 'Inbox, bot de atención y plantillas', icono: MessageCircle, color: '#10B981', pasos: 'Número dedicado + nombre visible aprobado' },
   { id: 'claude', nombre: 'Claude API (Anthropic)', uso: 'Cerebro (asistente con herramientas), agentes y redacción de publicaciones', icono: Bot, color: '#A855F7', pasos: 'API key + créditos prepagados' },
-  { id: 'zoho', nombre: 'Zoho Mail', uso: 'Bandejas de correo dentro del sistema (leer, responder y enviar)', icono: Inbox, color: '#F59E0B', pasos: 'App en api-console.zoho.com + conectar cada bandeja en Correo' },
-  { id: 'github', nombre: 'GitHub + Cloudflare', uso: 'Publicar destacados y avisos en la página web', icono: Github, color: '#94A3B8', pasos: 'Token fine-grained con permiso de escritura en el repositorio de la web' },
+  { id: 'zoho', nombre: 'Zoho Mail', uso: 'Bandejas de correo dentro del sistema (leer, responder y enviar)', icono: Inbox, color: '#F59E0B', pasos: 'App en api-console.zoho.com + conectar cada bandeja en Correo', conectarEn: '/correo' },
+  { id: 'github', nombre: 'GitHub + Cloudflare', uso: 'Publicar destacados y avisos en la página web', icono: Github, color: '#94A3B8', pasos: 'Token fine-grained con permiso de escritura en el repositorio de la web', conectarEn: '/pagina-web' },
+  { id: 'higgsfield', nombre: 'Higgsfield', uso: 'Estudio de imágenes con IA para promociones', icono: Wand2, color: '#EC4899', pasos: 'Clave de API y saldo prepagado (mínimo US$ 5)', conectarEn: '/imagenes' },
 ];
 
 const ESTILO: Record<Estado, string> = {
@@ -89,9 +92,9 @@ export default function ConfiguracionView() {
           <dl className="mt-4 space-y-2 text-sm">
             {[
               ['Dirección', 'Av. Colectora Mz C Lt 01, Urb. Sucre, Santa Anita'],
-              ['Teléfonos', '946 897 942 · 971 537 667'],
+              ['Teléfonos', 'WhatsApp 971 537 667 · Ventas 944 792 027 · 946 897 942 · 939 681 960'],
               ['Email', 'hidrofluidservice@hidrofluidservice.com'],
-              ['Rubro', 'Sistemas hidráulicos, eléctricos y aire acondicionado'],
+              ['Rubro', 'Mantenimiento y reparación hidráulica, fabricación y venta de equipos para taller, calibración de torquímetros'],
               ['Moneda', 'Soles (PEN) · IGV 18% con tarjeta'],
             ].map(([k, v]) => (
               <div key={k}>
@@ -139,6 +142,11 @@ export default function ConfiguracionView() {
                   )}
                   {real?.estado === 'CONECTADO' && <p className="mt-2 text-[11px] text-text-secondary">{real.detalle}</p>}
                   {real?.estado === 'PENDIENTE' && i.pasos && <p className="mt-1 text-[11px] text-amber-400/90">Requiere: {i.pasos}</p>}
+                  {i.conectarEn && (
+                    <Link href={i.conectarEn} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                      {real?.estado === 'CONECTADO' ? 'Abrir' : 'Conectar'} <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
                 </div>
               );
             })}

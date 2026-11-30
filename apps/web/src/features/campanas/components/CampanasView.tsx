@@ -470,7 +470,7 @@ function FormCampana({ inicial, onClose, onGuardada }: { inicial: Campana | null
           <button onClick={onClose} className="rounded-lg p-2 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
         </div>
         <div className="space-y-3 p-5">
-          <input className={campo} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. Mantenimiento de aire acondicionado · Surco" />
+          <input className={campo} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. Mantenimiento de gatas hidráulicas · Santa Anita" />
           <div className="grid grid-cols-2 gap-3">
             <select className={campo} disabled={sincronizada} value={plataforma} onChange={(e) => setPlataforma(e.target.value as Plataforma)}>
               <option value="META">Meta (FB + IG)</option>

@@ -69,7 +69,7 @@ const soles = (n: number) => `S/ ${n.toLocaleString('es-PE', { maximumFractionDi
 
 const MINUTOS_SIN_RESPONDER = 15;
 const DIAS_MAXIMOS_SIN_RESPONDER = 7;
-const SISTEMA_BORRADOR = `Eres el asistente de atención de HIDROFLUID SERVICE S.A.C. (Lima): mantenimiento y reparación de sistemas hidráulicos, eléctricos y aire acondicionado.
+const SISTEMA_BORRADOR = `Eres el asistente de atención de HIDROFLUID SERVICE S.A.C. (Lima): mantenimiento y reparación de equipos hidráulicos (gatas, prensas, bombas, transpaletas), hidrolavadoras y pistolas de impacto, calibración de torquímetros, y fabricación y venta de equipos para taller.
 Redacta UNA respuesta de WhatsApp en español peruano, cordial y de máximo 3 frases. No inventes precios ni plazos: ofrece coordinar una visita o diagnóstico y pide distrito y modelo del equipo si faltan.
 Devuelve solo el texto del mensaje.`;
 

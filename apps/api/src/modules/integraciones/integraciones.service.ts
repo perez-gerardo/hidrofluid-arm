@@ -9,7 +9,7 @@ import { CredencialesService } from '@/common/credenciales/credenciales.service'
 export type EstadoIntegracion = 'CONECTADO' | 'ERROR' | 'PENDIENTE';
 
 export interface Integracion {
-  id: 'postgres' | 'osm' | 'brevo' | 'meta' | 'whatsapp' | 'claude' | 'zoho' | 'github';
+  id: 'postgres' | 'osm' | 'brevo' | 'meta' | 'whatsapp' | 'claude' | 'zoho' | 'github' | 'higgsfield';
   estado: EstadoIntegracion;
   /** Qué se comprobó o qué falta, en español, para mostrarlo tal cual */
   detalle: string;
@@ -44,7 +44,7 @@ export class IntegracionesService {
       this.meta(),
       this.whatsapp(),
       this.claude(),
-      ...(this.credenciales ? [this.zoho(), this.github()] : []),
+      ...(this.credenciales ? [this.zoho(), this.github(), this.higgsfield()] : []),
     ]);
     await this.cache.guardar(CLAVE_CACHE, resultado, CACHE_SEGUNDOS);
     return resultado;
@@ -174,5 +174,27 @@ export class IntegracionesService {
     const guardada = await this.credenciales!.leer<{ login?: string }>('github');
     if (!guardada?.secretos.token) return { id: 'github', estado: 'PENDIENTE', detalle: 'Falta el token de GitHub (se pega en Página web)' };
     return { id: 'github', estado: 'CONECTADO', detalle: `${repo}${guardada.config.login ? ` · conectado como ${guardada.config.login}` : ''}` };
+  }
+
+  /** Clave de API de Higgsfield para el Estudio de imágenes */
+  async higgsfield(): Promise<Integracion> {
+    if (process.env.HF_CREDENTIALS) return { id: 'higgsfield', estado: 'CONECTADO', detalle: 'Clave de API definida en el servidor' };
+    const guardada = await this.credenciales!.leer('higgsfield');
+    return guardada?.secretos.keySecret
+      ? { id: 'higgsfield', estado: 'CONECTADO', detalle: 'Clave de API guardada; el saldo se lleva en el Estudio de imágenes' }
+      : { id: 'higgsfield', estado: 'PENDIENTE', detalle: 'Falta la clave de API (se pega en el Estudio de imágenes)' };
+  }
+
+  /**
+   * Módulos opcionales que tienen su conexión lista. El menú solo muestra los que funcionan
+   * (el asesor pidió no enseñar pantallas a medias). Consulta solo la base: no sale a la red.
+   */
+  async modulosActivos(): Promise<{ correo: boolean; imagenes: boolean }> {
+    if (!this.credenciales) return { correo: false, imagenes: false };
+    const [cuentas, higgsfield] = await Promise.all([this.credenciales.listar('zoho:cuenta:'), this.credenciales.leer('higgsfield')]);
+    return {
+      correo: cuentas.length > 0,
+      imagenes: Boolean(process.env.HF_CREDENTIALS || higgsfield?.secretos.keySecret),
+    };
   }
 }

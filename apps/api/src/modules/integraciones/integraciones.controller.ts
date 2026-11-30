@@ -16,4 +16,10 @@ export class IntegracionesController {
   estado() {
     return this.integraciones.estado();
   }
+
+  // GET /api/v1/integraciones/modulos — qué módulos opcionales ya están conectados (para el menú)
+  @Get('modulos')
+  modulos() {
+    return this.integraciones.modulosActivos();
+  }
 }

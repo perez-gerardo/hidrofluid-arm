@@ -240,8 +240,8 @@ export default function ProspeccionView() {
             className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2.5 text-sm text-text-primary"
           >
             {rubros.length === 0 && <option value="lavadero">Lavaderos de autos</option>}
-            {(['INDUSTRIAL', 'COMERCIAL'] as const).map((grupo) => (
-              <optgroup key={grupo} label={grupo === 'INDUSTRIAL' ? 'Clientes industriales' : 'Negocios cerca'}>
+            {(['COMERCIAL', 'INDUSTRIAL'] as const).map((grupo) => (
+              <optgroup key={grupo} label={grupo === 'INDUSTRIAL' ? 'Industria y logística' : 'Talleres y negocios automotrices'}>
                 {rubros.filter((r) => r.grupo === grupo).map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.nombre}

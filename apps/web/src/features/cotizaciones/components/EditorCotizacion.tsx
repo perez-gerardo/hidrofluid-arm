@@ -35,14 +35,15 @@ const METODOS: Record<Moneda, { value: string; label: string }[]> = {
 // Conceptos frecuentes de Hidrofluid para armar la cotización con un clic (precios base en soles)
 const CATALOGO = [
   { grupo: 'Hidráulica', concepto: 'Diagnóstico técnico en sitio', precio: 80 },
-  { grupo: 'Hidráulica', concepto: 'Mantenimiento de bomba centrífuga', precio: 350 },
-  { grupo: 'Hidráulica', concepto: 'Cambio de sello mecánico', precio: 180 },
-  { grupo: 'Eléctrico', concepto: 'Rebobinado de motor trifásico', precio: 650 },
-  { grupo: 'Eléctrico', concepto: 'Revisión de tablero eléctrico', precio: 220 },
-  { grupo: 'Refrigeración', concepto: 'Mantenimiento preventivo de aire acondicionado', precio: 150 },
-  { grupo: 'Refrigeración', concepto: 'Carga de gas refrigerante R410A', precio: 190 },
-  { grupo: 'Kärcher', concepto: 'Mantenimiento de hidrolavadora Kärcher', precio: 280 },
-  { grupo: 'Kärcher', concepto: 'Cambio de bomba de alta presión', precio: 520 },
+  { grupo: 'Hidráulica', concepto: 'Mantenimiento de gata hidráulica', precio: 180 },
+  { grupo: 'Hidráulica', concepto: 'Reparación de prensa hidráulica (cambio de retenes)', precio: 450 },
+  { grupo: 'Hidráulica', concepto: 'Mantenimiento de bomba hidráulica', precio: 350 },
+  { grupo: 'Hidráulica', concepto: 'Mantenimiento de transpaleta o estoca', precio: 280 },
+  { grupo: 'Torque', concepto: 'Calibración de torquímetro con certificado', precio: 120 },
+  { grupo: 'Torque', concepto: 'Mantenimiento de pistola de impacto neumática', precio: 150 },
+  { grupo: 'Hidrolavadoras', concepto: 'Mantenimiento de hidrolavadora', precio: 280 },
+  { grupo: 'Hidrolavadoras', concepto: 'Cambio de bomba de alta presión', precio: 520 },
+  { grupo: 'Fabricación', concepto: 'Fabricación de soporte o equipo de taller a medida', precio: 900 },
 ];
 
 let siguienteId = 1;

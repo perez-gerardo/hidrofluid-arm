@@ -13,6 +13,7 @@ import { VistaPreviaCotizacionDto } from './dto/vista-previa-cotizacion.dto';
 import { CotizacionPdfService, DatosPdfCotizacion } from './pdf/cotizacion-pdf.service';
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
 import { htmlCorreoCotizacion } from './correo-cotizacion';
+import { logoCorreo } from '@/common/correo/marca';
 
 const IGV = 0.18;
 const DIAS_RENOVACION = 15;
@@ -73,20 +74,6 @@ function resolverComprobante(pedido: TipoComprobante | undefined, ruc: string | 
     throw new BadRequestException('Para emitir factura el cliente debe tener RUC. Registra su RUC o emite boleta.');
   }
   return tipo;
-}
-
-const WEB_PUBLICA = 'https://hidrofluid-web.onrender.com';
-
-/**
- * URL del logo para el correo. Tiene que ser pública: Gmail/Outlook descargan la imagen desde sus
- * servidores, así que "localhost" nunca carga. Brevo no admite imágenes incrustadas (CID) en correos
- * transaccionales. EMAIL_LOGO_URL permite apuntar a un hosting permanente (p. ej. la galería de Brevo).
- */
-function logoUrl(): string {
-  if (process.env.EMAIL_LOGO_URL) return process.env.EMAIL_LOGO_URL;
-  const frontend = process.env.FRONTEND_URL ?? '';
-  const base = frontend.startsWith('https://') ? frontend : WEB_PUBLICA;
-  return `${base}/hidrofluid-logo-v2.png`;
 }
 
 /** Traduce los errores de Brevo (que vienen en inglés y en JSON crudo) a algo que el asesor entienda */
@@ -386,8 +373,8 @@ export class CotizacionesService {
       igv: datos.igv,
       total: datos.total,
       validaHasta: textoFecha(new Date(datos.validaHasta)),
-      logoUrl: logoUrl(),
-      logoAnimado: Boolean(process.env.EMAIL_LOGO_URL),
+      logoUrl: logoCorreo().url,
+      logoAnimado: logoCorreo().animado,
       bannerUrl: process.env.EMAIL_BANNER_URL,
     });
 
@@ -425,7 +412,7 @@ export class CotizacionesService {
 
     // La web gratuita de Render duerme y tarda ~45 s en despertar; Gmail no espera tanto al logo.
     // Se despierta ahora, sin bloquear la respuesta, para que el logo cargue al abrir el correo.
-    void fetch(logoUrl(), { method: 'HEAD' }).catch(() => undefined);
+    void fetch(logoCorreo().url, { method: 'HEAD' }).catch(() => undefined);
 
     return { enviado: true, emailDestino: emailCliente };
   }

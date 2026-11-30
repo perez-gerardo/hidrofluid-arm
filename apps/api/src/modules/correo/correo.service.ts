@@ -7,6 +7,7 @@ import { CredencialesService } from '@/common/credenciales/credenciales.service'
 import type { UsuarioAutenticado } from '@/modules/auth/interfaces/jwt-payload.interface';
 import { REGIONES_ZOHO, SCOPES_ZOHO, hostCorreo, hostCuentas, llamarZoho, pedirToken, type RegionZoho, type TokensZoho } from './zoho.client';
 import type { AppZohoDto, EnviarCorreoDto, ListarCorreosDto } from './dto/correo.dto';
+import { htmlCorreoMarca, parrafosHtml } from '@/common/correo/marca';
 
 const CLAVE_APP = 'zoho';
 const PREFIJO_CUENTA = 'zoho:cuenta:';
@@ -295,7 +296,7 @@ export class CorreoService {
       toAddress: dto.para.trim(),
       ...(dto.cc?.trim() && { ccAddress: dto.cc.trim() }),
       subject: dto.asunto.trim(),
-      content: textoAHtml(dto.mensaje),
+      content: htmlCorreoMarca({ cuerpoHtml: parrafosHtml(dto.mensaje) }),
       mailFormat: 'html',
       ...(dto.responderA && { action: 'reply' }),
     };

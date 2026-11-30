@@ -7,7 +7,8 @@ import { RUBROS, obtenerRubro } from './rubros';
 import { RazonPuntaje, SEDE_HIDROFLUID, calcularPuntajeAjuste, distanciaKm, normalizarTelefono } from './puntaje';
 import { BuscarProspectosDto } from './dto/buscar-prospectos.dto';
 import { EnviarPresentacionDto } from './dto/enviar-presentacion.dto';
-import { enviarCorreoBrevo, textoAHtml } from '@/common/correo/brevo';
+import { htmlCorreoMarca, parrafosHtml } from '@/common/correo/marca';
+import { enviarCorreoBrevo } from '@/common/correo/brevo';
 import { ImportarProspectosDto } from './dto/importar-prospectos.dto';
 
 export interface NegocioEncontrado {
@@ -157,7 +158,7 @@ export class ProspeccionService {
           para: email,
           nombre: d.nombre,
           asunto: dto.asunto.replaceAll('{negocio}', d.nombre),
-          html: textoAHtml(dto.mensaje.replaceAll('{negocio}', d.nombre)),
+          html: htmlCorreoMarca({ cuerpoHtml: parrafosHtml(dto.mensaje.replaceAll('{negocio}', d.nombre)), banner: true, pieBaja: true }),
         });
         const cliente = await this.prisma.cliente.findFirst({ where: { email }, select: { id: true, notas: true } });
         if (cliente) {

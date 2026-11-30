@@ -8,6 +8,7 @@ import { useSession } from 'next-auth/react';
 import { PanelLeftClose, Pin, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { itemActivo, seccionesPara, sistemaPara, type NavItem } from '@/lib/navegacion';
+import { useModulosActivos } from '@/lib/modulos-activos';
 import type { Rol } from '@/types/domain';
 import { useBarraLateral } from './barra-lateral';
 
@@ -129,7 +130,8 @@ function Contenido({
   alElegir?: () => void;
   children: React.ReactNode;
 }) {
-  const secciones = seccionesPara(rol);
+  const activos = useModulosActivos();
+  const secciones = seccionesPara(rol, activos);
   const sistema = sistemaPara(rol);
   const inicio = rol === 'TECNICO' ? '/ordenes' : '/dashboard';
 

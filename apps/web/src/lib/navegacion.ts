@@ -28,6 +28,8 @@ export type NavItem = {
   icon: LucideIcon;
   roles: Rol[];
   tabs?: NavTab[];
+  /** Solo aparece en el menú cuando su conexión está lista (Configuración → Integraciones) */
+  requiere?: 'correo' | 'imagenes';
 };
 export type NavSeccion = { id: string; titulo?: string; items: NavItem[] };
 
@@ -85,7 +87,7 @@ export const SECCIONES: NavSeccion[] = [
     titulo: 'Marketing',
     items: [
       { href: '/pagina-web', label: 'Página web', descripcion: 'Destacados y avisos de la web', icon: Globe, roles: GESTION },
-      { href: '/imagenes', label: 'Estudio de imágenes', descripcion: 'Imágenes con IA para promociones', icon: Wand2, roles: GESTION },
+      { href: '/imagenes', label: 'Estudio de imágenes', descripcion: 'Imágenes con IA para promociones', icon: Wand2, roles: GESTION, requiere: 'imagenes' },
       {
         href: '/campanas',
         label: 'Facebook y anuncios',
@@ -121,7 +123,7 @@ export const SECCIONES: NavSeccion[] = [
     id: 'comunicacion',
     titulo: 'Comunicación',
     items: [
-      { href: '/correo', label: 'Correo', descripcion: 'Bandejas de Zoho Mail', icon: Mail, roles: GESTION },
+      { href: '/correo', label: 'Correo', descripcion: 'Bandejas de Zoho Mail', icon: Mail, roles: GESTION, requiere: 'correo' },
       ...(MOSTRAR_WHATSAPP
         ? [{ href: '/whatsapp', label: 'WhatsApp', descripcion: 'Conversaciones con clientes', icon: MessageCircle, roles: GESTION }]
         : []),
@@ -142,17 +144,24 @@ export const estaActivo = (pathname: string, href: string) => pathname === href 
 export const itemActivo = (pathname: string, item: NavItem) =>
   estaActivo(pathname, item.href) || (item.tabs ?? []).some((t) => estaActivo(pathname, t.href));
 
-/** Secciones y módulos que el rol puede ver (sin rol todavía, se muestra todo para no parpadear) */
-export function seccionesPara(rol?: Rol): NavSeccion[] {
-  return SECCIONES.map((s) => ({ ...s, items: rol ? s.items.filter((i) => i.roles.includes(rol)) : s.items })).filter(
-    (s) => s.items.length > 0,
-  );
+export type ModulosActivos = Partial<Record<NonNullable<NavItem['requiere']>, boolean>>;
+
+/**
+ * Secciones y módulos que el rol puede ver. Los que dependen de una conexión se ocultan hasta que esté lista;
+ * mientras no se sabe (primera carga) también se ocultan, para no mostrar algo que luego desaparece.
+ */
+export function seccionesPara(rol?: Rol, activos: ModulosActivos = {}): NavSeccion[] {
+  return SECCIONES.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => (!rol || i.roles.includes(rol)) && (!i.requiere || activos[i.requiere])),
+  })).filter((s) => s.items.length > 0);
 }
 
 export const sistemaPara = (rol?: Rol) => (rol ? SISTEMA.filter((i) => i.roles.includes(rol)) : SISTEMA);
 
 /** Módulo de la pantalla actual (para el título y las pestañas de la barra superior) */
 export function moduloActual(pathname: string, rol?: Rol): NavItem | undefined {
-  const todos = [...seccionesPara(rol).flatMap((s) => s.items), ...sistemaPara(rol)];
+  // Incluye los módulos ocultos por falta de conexión: si se entra por enlace, igual tienen su título
+  const todos = [...SECCIONES.flatMap((s) => s.items).filter((i) => !rol || i.roles.includes(rol)), ...sistemaPara(rol)];
   return todos.find((i) => itemActivo(pathname, i));
 }
