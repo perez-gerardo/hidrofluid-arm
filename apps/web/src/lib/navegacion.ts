@@ -123,7 +123,7 @@ export const SECCIONES: NavSeccion[] = [
     id: 'comunicacion',
     titulo: 'Comunicación',
     items: [
-      { href: '/correo', label: 'Correo', descripcion: 'Bandejas de Zoho Mail', icon: Mail, roles: GESTION, requiere: 'correo' },
+      { href: '/correo', label: 'Correo', descripcion: 'Bandejas de Zoho Mail', icon: Mail, roles: GESTION },
       ...(MOSTRAR_WHATSAPP
         ? [{ href: '/whatsapp', label: 'WhatsApp', descripcion: 'Conversaciones con clientes', icon: MessageCircle, roles: GESTION }]
         : []),
