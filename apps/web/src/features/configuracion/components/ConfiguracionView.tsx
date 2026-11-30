@@ -90,7 +90,7 @@ export default function ConfiguracionView() {
             {[
               ['Dirección', 'Av. Colectora Mz C Lt 01, Urb. Sucre, Santa Anita'],
               ['Teléfonos', '946 897 942 · 971 537 667'],
-              ['Email', 'hidrofluid@hotmail.com'],
+              ['Email', 'hidrofluidservice@hidrofluidservice.com'],
               ['Rubro', 'Sistemas hidráulicos, eléctricos y aire acondicionado'],
               ['Moneda', 'Soles (PEN) · IGV 18% con tarjeta'],
             ].map(([k, v]) => (

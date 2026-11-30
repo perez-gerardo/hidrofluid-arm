@@ -429,7 +429,8 @@ table tbody tr:hover { background-color: rgba(255,255,255,0.025); }
 :root[data-theme="dark"] .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55);
 }
-.leaflet-container { background: var(--theme-bg-main); font-family: inherit; }
+/* Leaflet usa z-index de hasta 1000: se encierran en el mapa para que no tapen el menú, la barra ni los modales */
+.leaflet-container { background: var(--theme-bg-main); font-family: inherit; isolation: isolate; z-index: 0; }
 .leaflet-control-zoom a,
 .leaflet-bar a {
   background: var(--glass-strong) !important;
@@ -524,17 +525,12 @@ table tbody tr:hover { background-color: rgba(255,255,255,0.025); }
 }
 
 /* ─── Barra lateral ─────────────────────────────────────────────────────
-   El contenido deja libre el ancho de la barra (fija a la izquierda) solo en escritorio */
+   El contenido deja libre el ancho del menú solo en escritorio y cuando está fijo */
 @media (min-width: 1024px) {
-  .barra-expandida .contenido-con-barra { padding-left: 264px; transition: padding-left 300ms ease; }
-  .barra-colapsada .contenido-con-barra { padding-left: 88px; transition: padding-left 300ms ease; }
+  .contenido-con-barra { transition: padding-left 300ms ease; }
+  .barra-fija .contenido-con-barra { padding-left: 248px; }
 }
 .barra-lateral nav::-webkit-scrollbar { width: 0; }
-.animar-cajon { animation: cajon 220ms cubic-bezier(.2,.7,.2,1) both; }
-@keyframes cajon {
-  from { transform: translateX(-24px); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
 
 /* ─── Teléfonos: menos efectos costosos para que todo se desplace fluido ─────────────────────
    Lo que más cuesta pintar en un celular es el desenfoque del fondo (backdrop-filter) en cada tarjeta y las

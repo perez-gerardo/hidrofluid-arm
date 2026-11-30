@@ -63,7 +63,7 @@ export default function Header() {
   const { data: session, status, update } = useSession();
   const barra = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<MenuAbierto>(null);
-  const { abrirCajon } = useBarraLateral();
+  const { abrirCajon, guardada } = useBarraLateral();
   const [pendientes, setPendientes] = useState<Pendiente[]>([]);
   const [showProfile, setShowProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({ nombre: '', apellido: '', telefono: '' });
@@ -156,7 +156,7 @@ export default function Header() {
     <header className="header-fade sticky top-0 z-40 px-3 pt-3 md:px-6">
       <div ref={barra}>
         <div className="glass-bar relative z-20 flex h-[60px] items-center gap-2 rounded-2xl pl-2 pr-2 md:gap-3 md:pl-3">
-          <BotonIcono titulo="Abrir menú" className="lg:hidden" onClick={abrirCajon}>
+          <BotonIcono titulo="Abrir menú" className={guardada ? '' : 'lg:hidden'} onClick={abrirCajon}>
             <Menu className="h-[18px] w-[18px]" />
           </BotonIcono>
 

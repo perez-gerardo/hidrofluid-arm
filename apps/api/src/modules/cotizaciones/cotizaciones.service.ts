@@ -12,6 +12,7 @@ import { CreateCotizacionDto, ItemCotizacionDto } from './dto/create-cotizacion.
 import { VistaPreviaCotizacionDto } from './dto/vista-previa-cotizacion.dto';
 import { CotizacionPdfService, DatosPdfCotizacion } from './pdf/cotizacion-pdf.service';
 import { UpdateCotizacionDto } from './dto/update-cotizacion.dto';
+import { htmlCorreoCotizacion } from './correo-cotizacion';
 
 const IGV = 0.18;
 const DIAS_RENOVACION = 15;
@@ -64,16 +65,6 @@ function validarVigencia(validaHasta: string) {
 }
 
 const textoFecha = (d: Date) => d.toLocaleDateString('es-PE', { day: '2-digit', month: 'long', year: 'numeric' });
-
-/** Escapa texto de usuario antes de ponerlo en el HTML del correo (los nombres vienen de formularios y de OpenStreetMap) */
-function escaparHtml(texto: string): string {
-  return texto
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 /** Factura exige RUC (SUNAT); boleta se emite a quien no lo tiene */
 function resolverComprobante(pedido: TipoComprobante | undefined, ruc: string | null): TipoComprobante {
@@ -387,90 +378,18 @@ export class CotizacionesService {
       throw new BadRequestException(`Error al generar el documento: ${e instanceof Error ? e.message : 'error desconocido'}`);
     }
     const emailCliente = datos.cliente.email;
-    const fechaVence = textoFecha(new Date(datos.validaHasta));
-    const montoFormato = `${datos.moneda} ${datos.total.toFixed(2)}`;
-    const nombreHtml = escaparHtml(datos.cliente.nombre);
-
-    const htmlContent = `<!DOCTYPE html>
-<html lang="es">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background-color:#eef2f7;font-family:'Helvetica Neue',Arial,sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f7;padding:32px 16px;">
-<tr><td align="center">
-<table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;border-radius:16px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.12);">
-  <tr>
-    <td style="background:#ffffff;padding:32px 40px 24px;text-align:center;border-bottom:3px solid #1565c0;">
-      <img src="${logoUrl()}" alt="Hidrofluid Service S.A.C." style="height:90px;max-width:300px;object-fit:contain;display:block;margin:0 auto;" />
-    </td>
-  </tr>
-  <tr>
-    <td style="background:linear-gradient(90deg,#0d47a1 0%,#1565c0 50%,#1976d2 100%);padding:18px 40px;text-align:center;">
-      <p style="margin:0;color:#bbdefb;font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:600;">Cotización</p>
-      <p style="margin:4px 0 0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:1px;">${cotizacion.numero}</p>
-    </td>
-  </tr>
-  <tr>
-    <td style="background:#ffffff;padding:36px 40px 28px;">
-      <p style="margin:0 0 4px;color:#78909c;font-size:12px;text-transform:uppercase;letter-spacing:1.5px;font-weight:600;">Estimado/a</p>
-      <p style="margin:0 0 20px;color:#0d1b2a;font-size:22px;font-weight:700;">${nombreHtml}</p>
-      <p style="margin:0 0 28px;color:#546e7a;font-size:15px;line-height:1.7;">
-        Nos complace hacerle llegar la cotización por los servicios solicitados.
-        El documento PDF con el detalle completo está adjunto a este correo.
-      </p>
-      <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;border-radius:10px;overflow:hidden;border:1px solid #e1e8f0;">
-        <tr>
-          <td colspan="2" style="background:#0d47a1;padding:12px 20px;">
-            <span style="color:#ffffff;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;">Resumen de la cotización</span>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:13px 20px;color:#546e7a;font-size:14px;width:55%;border-bottom:1px solid #f0f4f8;">N° de Cotización</td>
-          <td style="padding:13px 20px;color:#0d1b2a;font-size:14px;font-weight:600;border-bottom:1px solid #f0f4f8;">${cotizacion.numero}</td>
-        </tr>
-        <tr style="background:#f8fafd;">
-          <td style="padding:13px 20px;color:#546e7a;font-size:14px;border-bottom:1px solid #f0f4f8;">Subtotal</td>
-          <td style="padding:13px 20px;color:#37474f;font-size:14px;border-bottom:1px solid #f0f4f8;">${datos.moneda} ${datos.subtotal.toFixed(2)}</td>
-        </tr>
-        <tr>
-          <td style="padding:13px 20px;color:#546e7a;font-size:14px;border-bottom:1px solid #f0f4f8;">${datos.igv > 0 ? 'IGV (18%)' : 'IGV'}</td>
-          <td style="padding:13px 20px;color:#37474f;font-size:14px;border-bottom:1px solid #f0f4f8;">${datos.igv > 0 ? `${datos.moneda} ${datos.igv.toFixed(2)}` : 'Sin IGV'}</td>
-        </tr>
-        <tr style="background:#e3f2fd;">
-          <td style="padding:16px 20px;color:#0d47a1;font-size:16px;font-weight:700;border-bottom:1px solid #bbdefb;">TOTAL A PAGAR</td>
-          <td style="padding:16px 20px;color:#0d47a1;font-size:22px;font-weight:800;border-bottom:1px solid #bbdefb;">${montoFormato}</td>
-        </tr>
-        <tr style="background:#fff8e1;">
-          <td style="padding:12px 20px;color:#546e7a;font-size:13px;">Válida hasta</td>
-          <td style="padding:12px 20px;color:#e65100;font-size:13px;font-weight:700;">${fechaVence}</td>
-        </tr>
-      </table>
-      <p style="margin:0 0 28px;color:#546e7a;font-size:14px;line-height:1.7;">
-        Para aprobar esta cotización, consultar precios o coordinar una visita técnica,
-        puede responder directamente a este correo.
-      </p>
-    </td>
-  </tr>
-  <tr>
-    <td style="background:#0d1b2a;padding:24px 40px;">
-      <table width="100%" cellpadding="0" cellspacing="0">
-        <tr>
-          <td style="color:#78909c;font-size:12px;line-height:1.8;">
-            <strong style="color:#b0bec5;font-size:13px;">Hidrofluid Service S.A.C.</strong><br>
-            Lima, Perú &nbsp;·&nbsp; Servicios Técnicos Industriales<br>
-            <span style="color:#546e7a;font-size:11px;">Este correo es confidencial y está dirigido exclusivamente al destinatario indicado.</span>
-          </td>
-          <td align="right" style="vertical-align:middle;">
-            <span style="color:#37474f;font-size:11px;">© ${new Date().getFullYear()}</span>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>`;
+    const htmlContent = htmlCorreoCotizacion({
+      numero: cotizacion.numero,
+      cliente: datos.cliente.nombre,
+      descripcion: cotizacion.descripcion,
+      moneda: datos.moneda,
+      igv: datos.igv,
+      total: datos.total,
+      validaHasta: textoFecha(new Date(datos.validaHasta)),
+      logoUrl: logoUrl(),
+      logoAnimado: Boolean(process.env.EMAIL_LOGO_URL),
+      bannerUrl: process.env.EMAIL_BANNER_URL,
+    });
 
     let resp: Response;
     try {

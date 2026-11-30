@@ -40,7 +40,7 @@ const EMPRESA = {
   lema: 'VENTA Y MANTENIMIENTO DE EQUIPOS INDUSTRIALES',
   ruc: '20556463680',
   direccion: 'AV. COLECTORA MZ C LT 01 URB. SUCRE SANTA ANITA',
-  email: 'hidrofluid@hotmail.com',
+  email: 'hidrofluidservice@hidrofluidservice.com',
   telefonos: '944792027',
   firmante: 'FRANCISCO HUACHACA',
   area: 'DEPARTAMENTO DE VENTAS',
