@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
-import { Bot, Building2, CalendarClock, Camera, ExternalLink, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Search, UserCheck, User, X } from 'lucide-react';
+import { Bot, Building2, CalendarClock, CalendarPlus, Camera, ExternalLink, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Search, User, UserCheck, X } from 'lucide-react';
 import Avatar, { MiniMapa } from '@/components/arm/Avatar';
 import api, { cachedGet } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
@@ -350,6 +350,12 @@ function DrawerLead({ cliente, onClose, onMarcarCliente, onActualizado }: { clie
             className="btn-accent w-full justify-center rounded-xl py-2.5"
           >
             <FileText className="h-4 w-4" /> Crear cotización
+          </Link>
+          <Link
+            href={`/calendario?nueva=visita&cliente=${cliente.id}`}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border-subtle px-4 py-2.5 text-sm font-semibold text-text-primary hover:bg-white/5"
+          >
+            <CalendarPlus className="h-4 w-4" /> Agendar visita técnica
           </Link>
           {cliente.etapa !== 'CLIENTE' && (
             <button

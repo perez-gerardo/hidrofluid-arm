@@ -3,11 +3,24 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { Check, ChevronLeft, ChevronRight, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Loader2, MapPin, Navigation, Plus, Trash2, X } from 'lucide-react';
 import api from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
 import { aInputLocal, cn } from '@/lib/utils';
 import type { Cliente, EventoCalendario, TipoActividad } from '@/types/domain';
+
+const TIPOS_ACTIVIDAD: TipoActividad[] = ['LLAMADA', 'VISITA', 'SEGUIMIENTO', 'REUNION'];
+
+const EJEMPLO_TITULO: Record<TipoActividad, string> = {
+  LLAMADA: 'Ej. Ofrecer mantenimiento de hidrolavadora',
+  VISITA: 'Ej. Diagnóstico de gata hidráulica en el local',
+  SEGUIMIENTO: 'Ej. Confirmar si aprobaron la cotización',
+  REUNION: 'Ej. Reunión con el jefe de mantenimiento',
+};
+
+/** Ruta en Google Maps hacia una dirección (para el técnico que va a la visita) */
+const rutaGoogleMaps = (direccion: string) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${direccion}, Lima, Perú`)}`;
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -51,8 +64,27 @@ export default function CalendarioView() {
   const [error, setError] = useState('');
   const [diaSeleccionado, setDiaSeleccionado] = useState<Date>(hoy);
   const [mostrarForm, setMostrarForm] = useState(false);
+  const [formInicial, setFormInicial] = useState<{ tipo?: TipoActividad; clienteId?: string }>({});
 
   const dias = useMemo(() => diasDeLaGrilla(mes), [mes]);
+
+  // Enlaces desde otras pantallas: ?dia=AAAA-MM-DD abre ese día; ?nueva=visita&cliente=<id> abre el formulario
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const dia = p.get('dia')?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dia) {
+      const fecha = new Date(Number(dia[1]), Number(dia[2]) - 1, Number(dia[3]));
+      setMes(new Date(fecha.getFullYear(), fecha.getMonth(), 1));
+      setDiaSeleccionado(fecha);
+    }
+    const nueva = p.get('nueva')?.toUpperCase() as TipoActividad | undefined;
+    if (nueva) {
+      setFormInicial({ tipo: TIPOS_ACTIVIDAD.includes(nueva) ? nueva : undefined, clienteId: p.get('cliente') ?? undefined });
+      setMostrarForm(true);
+    }
+    // Se limpia la dirección para que al recargar no se vuelva a abrir el formulario
+    if (dia || nueva) window.history.replaceState(null, '', window.location.pathname);
+  }, []);
 
   const cargar = useCallback(async (opciones?: { silencioso?: boolean }) => {
     if (!opciones?.silencioso) setCargando(true);
@@ -132,7 +164,7 @@ export default function CalendarioView() {
             Hoy
           </button>
           <button
-            onClick={() => setMostrarForm(true)}
+            onClick={() => { setFormInicial({}); setMostrarForm(true); }}
             className="flex items-center gap-2 rounded-xl bg-brand-copper px-4 py-2 text-sm font-bold text-white hover:opacity-90"
           >
             <Plus className="h-4 w-4" />
@@ -217,6 +249,24 @@ export default function CalendarioView() {
                 <p className="text-xs text-text-secondary">
                   {[e.clienteNombre ?? 'Sin cliente', e.responsable, e.estado.toLowerCase().replace('_', ' ')].filter(Boolean).join(' · ')}
                 </p>
+                {e.tipo === 'VISITA' && e.direccion && (
+                  <div className="mt-1.5 space-y-1">
+                    <p className="flex items-start gap-1 text-xs text-text-secondary">
+                      <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
+                      <span className="min-w-0 break-words">{e.direccion}</span>
+                    </p>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                      {!esTecnico && (
+                        <Link href={`/obras?visita=${e.id}`} className="font-semibold text-brand-copper hover:underline">
+                          Ver en el mapa →
+                        </Link>
+                      )}
+                      <a href={rutaGoogleMaps(e.direccion)} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-semibold text-brand-copper hover:underline">
+                        <Navigation className="h-3 w-3" /> Cómo llegar
+                      </a>
+                    </div>
+                  </div>
+                )}
                 <div className="mt-2 flex gap-2">
                   {e.origen === 'ACTIVIDAD' && e.estado === 'PENDIENTE' && (
                     <>
@@ -246,6 +296,8 @@ export default function CalendarioView() {
       {mostrarForm && (
         <NuevaActividadModal
           fechaInicial={diaSeleccionado}
+          tipoInicial={formInicial.tipo}
+          clienteInicial={formInicial.clienteId}
           puedeElegirCliente={!esTecnico}
           onClose={() => setMostrarForm(false)}
           onCreada={() => { setMostrarForm(false); void cargar(); }}
@@ -255,17 +307,22 @@ export default function CalendarioView() {
   );
 }
 
-function NuevaActividadModal({ fechaInicial, puedeElegirCliente, onClose, onCreada }: {
+function NuevaActividadModal({ fechaInicial, tipoInicial, clienteInicial, puedeElegirCliente, onClose, onCreada }: {
   fechaInicial: Date;
+  tipoInicial?: TipoActividad;
+  clienteInicial?: string;
   puedeElegirCliente: boolean;
   onClose: () => void;
   onCreada: () => void;
 }) {
   const inicioPorDefecto = new Date(fechaInicial);
   inicioPorDefecto.setHours(10, 0, 0, 0);
-  const [tipo, setTipo] = useState<TipoActividad>('LLAMADA');
+  const [tipo, setTipo] = useState<TipoActividad>(tipoInicial ?? 'LLAMADA');
   const [titulo, setTitulo] = useState('');
-  const [clienteId, setClienteId] = useState('');
+  const [clienteId, setClienteId] = useState(clienteInicial ?? '');
+  // Dirección de la visita: se llena con la del cliente hasta que el usuario la cambie
+  const [direccion, setDireccion] = useState('');
+  const [direccionEditada, setDireccionEditada] = useState(false);
   const [inicio, setInicio] = useState(aInputLocal(inicioPorDefecto));
   const [notas, setNotas] = useState('');
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -280,6 +337,12 @@ function NuevaActividadModal({ fechaInicial, puedeElegirCliente, onClose, onCrea
       .catch(() => setClientes([]));
   }, [puedeElegirCliente]);
 
+  const clienteElegido = clientes.find((c) => c.id === clienteId);
+  const direccionCliente = [clienteElegido?.direccion, clienteElegido?.distrito].filter(Boolean).join(', ');
+  useEffect(() => {
+    if (!direccionEditada) setDireccion(direccionCliente);
+  }, [direccionCliente, direccionEditada]);
+
   const guardar = async () => {
     if (titulo.trim().length < 3) { setError('Escribe un título de al menos 3 caracteres.'); return; }
     if (Number.isNaN(new Date(inicio).getTime())) { setError('Elige una fecha y hora válidas.'); return; }
@@ -291,6 +354,7 @@ function NuevaActividadModal({ fechaInicial, puedeElegirCliente, onClose, onCrea
         titulo: titulo.trim(),
         inicio: new Date(inicio).toISOString(),
         ...(clienteId && { clienteId }),
+        ...(tipo === 'VISITA' && direccion.trim() && { direccion: direccion.trim() }),
         ...(notas.trim() && { notas: notas.trim() }),
       });
       onCreada();
@@ -306,12 +370,12 @@ function NuevaActividadModal({ fechaInicial, puedeElegirCliente, onClose, onCrea
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative z-10 w-full max-w-md rounded-2xl border border-border-subtle bg-bg-sidebar shadow-2xl">
         <div className="flex items-center justify-between border-b border-border-subtle p-5">
-          <h2 className="text-lg font-bold text-text-primary">Nueva actividad</h2>
+          <h2 className="text-lg font-bold text-text-primary">{tipo === 'VISITA' ? 'Agendar visita técnica' : 'Nueva actividad'}</h2>
           <button onClick={onClose} className="rounded-lg p-2 text-text-secondary hover:bg-white/5"><X className="h-4 w-4" /></button>
         </div>
         <div className="space-y-3 p-5">
           <div className="grid grid-cols-2 gap-2">
-            {(['LLAMADA', 'VISITA', 'SEGUIMIENTO', 'REUNION'] as TipoActividad[]).map((t) => (
+            {TIPOS_ACTIVIDAD.map((t) => (
               <button
                 key={t}
                 onClick={() => setTipo(t)}
@@ -324,7 +388,7 @@ function NuevaActividadModal({ fechaInicial, puedeElegirCliente, onClose, onCrea
           <input
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
-            placeholder="Ej. Ofrecer mantenimiento de hidrolavadora"
+            placeholder={EJEMPLO_TITULO[tipo]}
             className="w-full rounded-xl border border-border-subtle bg-white/5 px-3 py-2 text-sm text-text-primary"
           />
           {puedeElegirCliente && (
@@ -340,6 +404,26 @@ function NuevaActividadModal({ fechaInicial, puedeElegirCliente, onClose, onCrea
                 </option>
               ))}
             </select>
+          )}
+          {tipo === 'VISITA' && (
+            <div>
+              <label className="relative block">
+                <span className="sr-only">Dirección de la visita</span>
+                <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
+                <input
+                  value={direccion}
+                  onChange={(e) => { setDireccion(e.target.value); setDireccionEditada(true); }}
+                  placeholder="Dirección del local o planta (ej. Av. Los Frutales 120, Ate)"
+                  maxLength={200}
+                  className="w-full rounded-xl border border-border-subtle bg-white/5 py-2 pl-9 pr-3 text-sm text-text-primary"
+                />
+              </label>
+              <p className="mt-1 text-xs text-text-secondary">
+                {direccionEditada || !direccionCliente
+                  ? 'Se marcará en el Mapa de trabajos.'
+                  : 'Es la dirección del cliente; cámbiala si la visita es en otro local. Se marcará en el Mapa de trabajos.'}
+              </p>
+            </div>
           )}
           <input
             type="datetime-local"

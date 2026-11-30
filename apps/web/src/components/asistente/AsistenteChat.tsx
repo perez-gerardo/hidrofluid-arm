@@ -175,7 +175,7 @@ export default function AsistenteChat() {
           type="button"
           onClick={() => setAbierto(true)}
           aria-label="Abrir el asistente"
-          className="fixed bottom-5 right-5 z-[60] flex h-14 items-center gap-2 rounded-full px-5 text-sm font-semibold text-white shadow-2xl transition-transform hover:-translate-y-0.5"
+          className="fixed bottom-5 right-5 z-40 flex h-14 items-center gap-2 rounded-full px-5 text-sm font-semibold text-white shadow-2xl transition-transform hover:-translate-y-0.5"
           style={{ backgroundImage: 'var(--accent-gradient)', boxShadow: '0 18px 40px -14px var(--accent-primary-glow)' }}
         >
           <Sparkles className="h-[18px] w-[18px]" />

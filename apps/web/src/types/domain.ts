@@ -170,5 +170,7 @@ export interface EventoCalendario {
   estado: string;
   clienteNombre?: string | null;
   responsable?: string | null;
+  /** Lugar de la visita técnica o del servicio */
+  direccion?: string | null;
   enlace: string;
 }

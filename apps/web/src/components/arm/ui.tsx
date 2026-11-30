@@ -14,6 +14,7 @@ export function StatCard({
   detalle,
   progreso,
   icono: Icono,
+  className,
 }: {
   titulo: string;
   valor: string;
@@ -23,11 +24,12 @@ export function StatCard({
   /** 0–100: dibuja una barra de avance bajo la cifra */
   progreso?: number;
   icono?: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+  className?: string;
 }) {
   const positivo = (variacion ?? 0) >= 0;
   const tono = legible(color);
   return (
-    <div className="glass-card group relative overflow-hidden p-5 transition-transform duration-300 hover:-translate-y-0.5">
+    <div className={cn('glass-card group relative overflow-hidden p-5 transition-transform duration-300 hover:-translate-y-0.5', className)}>
       <div
         className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-25 blur-3xl transition-opacity duration-300 group-hover:opacity-40"
         style={{ backgroundColor: color }}

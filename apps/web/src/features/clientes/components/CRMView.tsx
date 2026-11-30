@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, ArrowRight, Building2, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Pencil, Plus, Search, Trash2, User, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Building2, CalendarPlus, Eye, FileText, Filter, Loader2, Mail, MoreHorizontal, Pencil, Plus, Search, Trash2, User, X } from 'lucide-react';
 import { cn, mensajeDeError } from '@/lib/utils';
 import api, { cachedGet, clearApiCache } from '@/lib/api';
 import { useTiempoReal } from '@/lib/tiempo-real';
@@ -530,6 +530,7 @@ export default function CRMView() {
                 {mensaje && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">{mensaje}</p>}
                 <button onClick={() => setAccion('detalle')} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><Eye className="h-4 w-4 text-brand-copper" />Ver datos completos</button>
                 <button onClick={() => clienteAccion && router.push(`/cotizaciones/nueva?clienteId=${clienteAccion.id}`)} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><FileText className="h-4 w-4 text-brand-verdigris" />Crear cotización</button>
+                <button onClick={() => clienteAccion && router.push(`/calendario?nueva=visita&cliente=${clienteAccion.id}`)} className="w-full flex items-center gap-3 rounded-xl border border-border-subtle bg-white/5 px-4 py-3 text-left text-sm text-text-secondary hover:bg-white/10"><CalendarPlus className="h-4 w-4 text-violet-400" />Agendar visita técnica</button>
                 <div className="rounded-xl border border-border-subtle p-3">
                   <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-secondary"><ArrowRight className="h-3.5 w-3.5" />Mover en el embudo</p>
                   <div className="flex flex-wrap gap-2">

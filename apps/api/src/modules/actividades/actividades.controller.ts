@@ -6,7 +6,7 @@ import { Roles } from '@/common/decorators/roles.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { UsuarioAutenticado } from '@/modules/auth/interfaces/jwt-payload.interface';
 import { ActividadesService } from './actividades.service';
-import { CreateActividadDto, RangoCalendarioDto, UpdateActividadDto } from './dto/actividad.dto';
+import { CreateActividadDto, MapaVisitasDto, RangoCalendarioDto, UpdateActividadDto } from './dto/actividad.dto';
 
 // Todos los roles usan el calendario; un TECNICO solo ve y edita lo suyo (se valida en el servicio)
 @Controller()
@@ -18,6 +18,14 @@ export class ActividadesController {
   @Get('calendario')
   calendario(@Query() rango: RangoCalendarioDto, @CurrentUser() usuario: UsuarioAutenticado) {
     return this.actividades.calendario(rango.desde, rango.hasta, usuario);
+  }
+
+  // GET /api/v1/actividades/visitas/mapa?dias=30 — visitas técnicas con su ubicación (mapa de trabajos)
+  @Get('actividades/visitas/mapa')
+  @UseGuards(RolesGuard)
+  @Roles(Rol.ADMIN, Rol.GERENTE)
+  mapaVisitas(@Query() q: MapaVisitasDto) {
+    return this.actividades.mapaVisitas(q.dias);
   }
 
   // POST /api/v1/actividades

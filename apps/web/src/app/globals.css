@@ -551,4 +551,22 @@ table tbody tr:hover { background-color: rgba(255,255,255,0.025); }
   }
   .glass-card { background: color-mix(in srgb, var(--theme-bg-main) 84%, var(--theme-text-primary) 5%); }
   :root[data-theme="light"] .glass-card { background: rgba(255, 255, 255, 0.92); }
+  /* Sin desenfoque, lo que flota encima (modales, menús, barra superior) tiene que ser opaco:
+     si no, el texto de atrás se mezcla con el de adelante */
+  .bg-bg-sidebar,
+  .menu-panel,
+  .glass-strong,
+  .glass-bar::before {
+    background: color-mix(in srgb, var(--theme-bg-main) 94%, var(--theme-text-primary) 6%) !important;
+  }
+  :root[data-theme="light"] .bg-bg-sidebar,
+  :root[data-theme="light"] .menu-panel,
+  :root[data-theme="light"] .glass-strong,
+  :root[data-theme="light"] .glass-bar::before {
+    background: #ffffff !important;
+  }
+  /* El buscador de la segunda fila queda sobre fondo sólido; el desvanecido empieza debajo de la barra */
+  .header-fade::before {
+    background: linear-gradient(to bottom, var(--theme-bg-main) calc(100% - 18px), transparent 100%);
+  }
 }

@@ -256,6 +256,11 @@ model Actividad {
   fin           DateTime?
   estado        EstadoActividad @default(PENDIENTE)
   notas         String?
+  /// Visitas técnicas: dónde se hace (por defecto, la dirección del cliente)
+  direccion     String?
+  /// Coordenadas de `direccion` (se calculan con OpenStreetMap la primera vez que se pide el mapa)
+  lat           Decimal?        @db.Decimal(9, 6)
+  lng           Decimal?        @db.Decimal(9, 6)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
