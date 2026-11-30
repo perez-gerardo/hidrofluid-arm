@@ -50,7 +50,6 @@ hidrofluid-service-ai/
 ├── packages/database/      Esquema de Prisma y migraciones
 ├── scripts/                arranque (start-demo, start-dev) y utilidades (simulacion, generar-cotizaciones)
 ├── docs/                   documentación, monografía y capturas (ver docs/README.md)
-├── CEREBRO TESIS/          Bóveda Obsidian: estado actual, plan, diario y sprints
 ├── docker-compose.yml      PostgreSQL 16 para desarrollo
 ├── render.yaml             Despliegue en Render
 └── turbo.json              Monorepo (workspaces apps/* y packages/*)
