@@ -1,11 +1,11 @@
 CARPETA DE LA MONOGRAFÍA
 
-1-ACTUALIZADA       La versión que vale (V5): PDF para leer y entregar, Word para editar,
+1-ACTUALIZADA       La versión que vale (V6): PDF para leer y entregar, Word para editar,
                     y los procesos para abrir en Bizagi.
 2-EJEMPLO           La tesis de ejemplo que dio el profesor (HistoriAR). Es solo guía.
 3-ASESORIAS         Transcripciones del 30/10 y del 26/11, y el video del 26/11.
 4-ORIGINAL          La primera monografía.
-5-DESACTUALIZADAS   V3 y V4. No usar.
+5-DESACTUALIZADAS   V3, V4 y V5. No usar.
 6-PARA_GERARDO      Guía de APIs y avances.
 
 El video pesa 1.2 GB: no subirlo a GitHub.
